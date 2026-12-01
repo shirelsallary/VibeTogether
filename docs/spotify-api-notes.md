@@ -35,20 +35,25 @@ Legend used in this file:
 | S19 | [pub.dev: flutter_spotify_remote](https://pub.dev/packages/flutter_spotify_remote) | 2026-12-01 |
 | S20 | [Spotify Developer Terms](https://developer.spotify.com/terms) (Version 10, effective 15 May 2025) | 2026-12-01 |
 | S21 | [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) | 2026-12-01 |
-| S22 | [Concepts: Scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) | 2026-12-01 |
-| S23 | [Concepts: Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits) | 2026-12-01 |
-| S24 | [Tutorial: Authorization Code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow) | 2026-12-01 |
-| S25 | [Reference: Get Artist's Albums](https://developer.spotify.com/documentation/web-api/reference/get-an-artists-albums) | 2026-12-01 |
-| S26 | [Reference: Get User's Top Items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks) | 2026-12-01 |
-| S27 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/documentation/web-api/reference/get-recently-played) | 2026-12-01 |
-| S28 | [Reference: Create Playlist](https://developer.spotify.com/documentation/web-api/reference/create-playlist) | 2026-12-01 |
-| S29 | [Reference: Add Items to Playlist](https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist) | 2026-12-01 |
-| S30 | [Reference: Get Playlist](https://developer.spotify.com/documentation/web-api/reference/get-playlist) (scopes section not confirmed, see 1.6) | 2026-12-01 |
-| S31 | [Reference: Get Current User's Profile](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile) | 2026-12-01 |
+| S22 | [Concepts: Playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists) | 2026-12-01 |
+| S23 | Library reference: [Save to Library](https://developer.spotify.com/documentation/web-api/reference/save-library-items), [Remove from Library](https://developer.spotify.com/documentation/web-api/reference/remove-library-items), [Check Library Contains](https://developer.spotify.com/documentation/web-api/reference/check-library-contains) | 2026-12-01 |
+| S24 | Playlist reference: [Create Playlist](https://developer.spotify.com/documentation/web-api/reference/create-playlist), [Change Playlist Details](https://developer.spotify.com/documentation/web-api/reference/change-playlist-details), [Add Items](https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist), [Update Items](https://developer.spotify.com/documentation/web-api/reference/reorder-or-replace-playlists-items), [Remove Items](https://developer.spotify.com/documentation/web-api/reference/remove-items-playlist) | 2026-12-01 |
+| S25 | Player reference: [Start/Resume Playback](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback), [Add to Queue](https://developer.spotify.com/documentation/web-api/reference/add-to-queue), [Get Available Devices](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices), [Transfer Playback](https://developer.spotify.com/documentation/web-api/reference/transfer-a-users-playback), [Get Playback State](https://developer.spotify.com/documentation/web-api/reference/get-information-about-the-users-current-playback), [Skip to Next](https://developer.spotify.com/documentation/web-api/reference/skip-users-playback-to-next-track), [Seek](https://developer.spotify.com/documentation/web-api/reference/seek-to-position-in-currently-playing-track) | 2026-12-01 |
+| S26 | [Concepts: Scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) | 2026-12-01 |
+| S27 | [Android SDK reference](https://developer.spotify.com/documentation/android/reference) | 2026-12-01 |
+| S28 | [Concepts: Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits) | 2026-12-01 |
+| S29 | [Tutorial: Authorization Code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow) | 2026-12-01 |
+| S30 | [Reference: Get Artist's Albums](https://developer.spotify.com/documentation/web-api/reference/get-an-artists-albums) | 2026-12-01 |
+| S31 | [Reference: Get User's Top Items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks) | 2026-12-01 |
+| S32 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/documentation/web-api/reference/get-recently-played) | 2026-12-01 |
+| S33 | [Reference: Get Playlist](https://developer.spotify.com/documentation/web-api/reference/get-playlist) (scopes section not confirmed, see 1.8) | 2026-12-01 |
+| S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile) | 2026-12-01 |
 
 None of the Spotify pages show their own "last updated" date (only "© 2026 Spotify AB"), which is why the check date matters.
 
-**Not read yet** (linked from the pages above, needed later): the Android application-fingerprints page, the Get Artist reference (`genres`/`images`), and the Player endpoint reference pages (Premium requirement). S22–S31 were added on 2026-12-01 for the reviewed-client notes in `docs/research/spotify-client-review.md`.
+S28–S34 were added on 2026-12-01 for `docs/research/spotify-client-review.md`.
+
+**Not read yet** (linked from the pages above, needed later): the Android application-fingerprints page, the App Remote Javadoc on spotify.github.io, and endpoint reference pages other than those in S23–S25.
 
 ---
 
@@ -75,11 +80,11 @@ Spotify publishes an explicit "Endpoints still available" list (S2). Treat **any
 |-------|-----------|-----------------|
 | Personalisation | `GET /me/top/{type}` (artists or tracks) | **Core.** Top artists and top tracks per participant. |
 | Player | `GET /me/player/recently-played` | **Core.** Recently played per participant. |
-| Player | `GET /me/player`, `GET /me/player/currently-playing`, `GET /me/player/devices`, `GET /me/player/queue`, `POST /me/player/queue`, `PUT /me/player/play`, `PUT /me/player/pause`, `POST /me/player/next`, `POST /me/player/previous`, `PUT /me/player/seek`, `PUT /me/player/repeat`, `PUT /me/player/shuffle`, `PUT /me/player/volume`, `PUT /me/player` (transfer) | Live queue on the host's device (if we ever add it). |
-| Library | `POST /me/playlists` (create), `PUT /playlists/{id}` (details), `GET /me/playlists`, `GET /me/tracks`, `GET /me/albums`, `GET /me/following`, `GET /me/episodes`, `GET /me/shows`, `GET /me/audiobooks`, `PUT /me/library`, `DELETE /me/library` | **Core for MVP output:** create the saved playlist in the host's account. |
+| Player | `GET /me/player`, `GET /me/player/currently-playing`, `GET /me/player/devices`, `GET /me/player/queue`, `POST /me/player/queue`, `PUT /me/player/play`, `PUT /me/player/pause`, `POST /me/player/next`, `POST /me/player/previous`, `PUT /me/player/seek`, `PUT /me/player/repeat`, `PUT /me/player/shuffle`, `PUT /me/player/volume`, `PUT /me/player` (transfer) **Core for MVP live playback** if the ADR picks the Web API mechanism (see 1.7). |
+| Library | `POST /me/playlists` (create), `PUT /playlists/{id}` (details), `GET /me/playlists`, `GET /me/tracks`, `GET /me/albums`, `GET /me/following`, `GET /me/episodes`, `GET /me/shows`, `GET /me/audiobooks`, `PUT /me/library`, `DELETE /me/library` **Core:** create the session playlist; save / remove playlists in a user's library (see 1.6). |
 | Playlist | `GET /playlists/{id}`, `GET /playlists/{id}/images`, `PUT /playlists/{id}/images` | Read back / customise the session playlist. |
 | Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. |
-| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters | Artist names/images for the shared list; search is limited (see 1.4). |
+| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Artist names/images for the shared list. We do **not** use search or artist albums as track sources (see 1.3). |
 | User | `GET /me` | Identify the logged-in Spotify user. |
 
 All verified in S2 on 2026-12-01.
@@ -97,18 +102,16 @@ All verified in S2 on 2026-12-01.
 
 **Not on the "still available" list (S2), so unavailable [Inference from S2]:** recommendations, audio features / audio analysis, related artists, genre seeds. The pages read today do not describe when these were removed, only that they are absent from the list. The handoff's assumption that we cannot design around them holds.
 
-**[Inference] for VibeTogether:** We cannot ask Spotify for "more songs like this", for an artist's top tracks, or for audio mood features. All tracks in a session must come from the participants' own top tracks and recently played tracks, plus (sparingly) artist albums / search. That matches the idea as written in the handoff.
+**[Inference] for VibeTogether:** We cannot ask Spotify for "more songs like this", for an artist's top tracks, or for audio mood features. **Decided (decisions update, 2026-12-01):** tracks come **only** from the participants' own top tracks (all three time ranges) and recently played tracks. We do not use artist albums or search as track sources.
 
 ### 1.4 Field and parameter changes
 
 | Object / endpoint | Change | Source |
 |-------------------|--------|--------|
 | Search `GET /search` | `limit` max 50 → **10**; default 20 → **5**. Paginate with `offset` for more. | S1, S2 |
-| Artist albums `GET /artists/{id}/albums` | `limit` **max 10, default 5** on the reference page. **[Verified]** (S25). The page is inconsistent on the minimum ("Minimum: 1" and "Range: `0` - `10`"). An open-source client says this was cut from 50 to 10 in February 2026 and that a higher value returns `400 "Invalid limit"`; **[Not stated]** in S1 or S2, which list only Search as having a new limit, so the date and old value are unconfirmed. Either way: send `limit` ≤ 10 and paginate with `offset`. | S25 |
-| Top items `GET /me/top/{type}` | `limit` max 50, default 20; `time_range` = `short_term`, `medium_term` (default), `long_term`. **[Verified]** | S26 |
-| Recently played `GET /me/player/recently-played` | `limit` max 50, default 20; cursors `after` / `before` (Unix ms), mutually exclusive. **[Verified]** | S27 |
-| Add items `POST /playlists/{id}/items` | Max 100 items per request. **[Verified]** | S29 |
-| Create playlist `POST /me/playlists` | `public` **defaults to `true`**: we must send `public: false` explicitly. **[Verified]** | S28 |
+| Artist albums `GET /artists/{id}/albums` | `limit` **max 10, default 5** on the reference page. **[Verified]** The page is inconsistent on the minimum ("Minimum: 1" and "Range: `0` - `10`"). An open-source client says this was cut from 50 to 10 in February 2026 and that a higher value returns `400 "Invalid limit"`; that history is **[Not stated]** in S1 or S2, which list only Search as having a new limit. Not a track source for us (1.3), but relevant if we ever read it. | S30 |
+| Top items `GET /me/top/{type}` | `limit` max 50, default 20; `time_range` = `short_term`, `medium_term` (default), `long_term`. **[Verified]** | S31 |
+| Recently played `GET /me/player/recently-played` | `limit` max 50, default 20; cursors `after` / `before` (Unix ms), mutually exclusive. **[Verified]** | S32 |
 | Track | Removed `available_markets`, `linked_from`, `popularity`. `external_ids` (ISRC) was removed in February, then **reverted** in March: still available. | S1, S2, S3 |
 | Album | Removed `album_group`, `available_markets`, `label`, `popularity`. `external_ids` reverted (still available). | S1, S2, S3 |
 | Artist | Removed `followers`, `popularity`. | S1, S2 |
@@ -132,27 +135,82 @@ All verified in S2 on 2026-12-01.
 | PKCE details | `GET https://accounts.spotify.com/authorize` with `response_type=code`, `code_challenge_method=S256`, `code_challenge`, `state` (recommended), `scope`. Exchange at `POST https://accounts.spotify.com/api/token` with `code_verifier` (43–128 chars) and no secret. **[Verified]** | S10 |
 | Token lifetime | Access token 1 hour. Refresh token valid **6 months from the user's authorization**, not extended by refreshing; then the user must log in again. A refresh may or may not return a new refresh token (store it if returned). Revoked/expired returns `invalid_grant`. **[Verified]** | S11 |
 | Redirect URIs | Must match the registered URI exactly. HTTPS required, except loopback IP literals (`http://127.0.0.1:PORT`, `http://[::1]:PORT`). **`localhost` is not allowed.** Enforced for new apps since 2025-04-09. **[Verified]** | S8 |
-| Custom URI schemes (e.g. `vibetogether://callback`) | **[Not stated]** on the Web API redirect page. The Apps page (S6) gives iOS custom-scheme rules, and the Android docs (S14) use `yourcustomprotocol://callback`. Must be tested in our dashboard before we design the Android login around it. | S6, S8, S14 |
-| Authorization Code flow (server) | `state` is "Optional, but strongly recommended" against CSRF; on mismatch the app "should reject the request and stop the authentication flow." Token exchange: `POST /api/token` with `Authorization: Basic <base64 client_id:client_secret>`, form-encoded `grant_type=authorization_code`, `code`, `redirect_uri`. `expires_in` is in **seconds**. **[Verified]** | S24 |
+| Custom URI schemes (e.g. `vibetogether://callback`) | **[Not stated]** on the Web API redirect page. **No longer blocking:** D2 is final (Authorization Code flow, Spotify redirects to an HTTPS Edge Function URL). Only relevant again if App Remote's own authorization needs a redirect URI on the phone. | S6, S8, S14 |
+| Authorization Code flow (server) | `state` is "Optional, but strongly recommended" against CSRF; on mismatch the app "should reject the request and stop the authentication flow." Token exchange: `POST /api/token` with `Authorization: Basic <base64 client_id:client_secret>`, form-encoded `grant_type=authorization_code`, `code`, `redirect_uri`. `expires_in` is in **seconds**. **[Verified]** | S29 |
 | Refresh request | `POST /api/token`, `grant_type=refresh_token`, `refresh_token`; Basic header for Authorization Code apps, `client_id` in the body only for PKCE. Response fields are snake_case (`access_token`, `expires_in`, `refresh_token`, `scope`). If `refresh_token` is absent, keep the old one. **[Verified]** | S11 |
-| Rate limits | Counted per app over a **rolling 30-second window**; exceeding it returns `429`, normally with `Retry-After` **in seconds**. Limit is lower in Development Mode (no numbers given). Dev Mode quota is a separate mechanism (see 1.1). Suggested strategies: back off for `Retry-After`, store playlist `snapshot_id` to skip refetches, lazy loading. (The page still recommends batch endpoints such as Get Multiple Albums, which S2 lists as removed.) **[Verified]** | S23 |
+| Rate limits | Counted per app over a **rolling 30-second window**; exceeding it returns `429`, normally with `Retry-After` **in seconds**. Lower in Development Mode (no numbers given). Dev Mode quota is a separate mechanism (see 1.1). Suggested strategies: back off for `Retry-After`, store playlist `snapshot_id` to skip refetches, lazy loading. (The page still recommends batch endpoints such as Get Multiple Albums, which S2 lists as removed.) **[Verified]** | S28 |
 | Android registration | Dashboard needs the Android package name and app fingerprint (SHA). **[Verified]**, details on a page not yet read. | S6, S13 |
 
-**[Inference] for VibeTogether:** The project rule "tokens are managed server-side" fits the plain Authorization Code flow done by a Supabase Edge Function (secret in function secrets, never in the app). PKCE from the app is the alternative if we want no secret at all, but then refresh tokens would need to be sent to the server anyway. This is a decision for the architecture ADR. Also, the 6-month refresh limit means stored tokens expire on their own, which is good for privacy.
+**Decided (D2, final):** Authorization Code flow with the token exchange in a Supabase Edge Function (secret in function secrets, never in the app), redirecting to an HTTPS Edge Function URL. Also, the 6-month refresh limit means stored tokens expire on their own, which is good for privacy.
 
-### 1.6 Scopes per endpoint we plan to use
+### 1.6 Playlists and library: what the lifecycle needs
+
+Checked 2026-12-01 against S22, S23, S24. None of these pages mention Development Mode, and all are on the "still available" list (S2), so they should work in Development Mode. Final proof is a test with our own app.
+
+| Need | Answer | Source |
+|------|--------|--------|
+| Create the playlist **private** at playback start | `POST /me/playlists` with `public: false`. Default is **public**, so we must send `false`. Private needs scope `playlist-modify-private`. Fields: `name` (required), `public`, `collaborative`, `description`. **[Verified]** | S24 |
+| Rename, make public, set description at session end | `PUT /playlists/{id}` with `name`, `public`, `description`. "The user must, of course, own the playlist." Scopes `playlist-modify-public` / `playlist-modify-private`. **[Verified]** | S24 |
+| Replace only unplayed tracks (recalculation) | `DELETE /playlists/{id}/items` (up to 100 per call, body `items: [{uri}]`, optional `snapshot_id`) then `POST /playlists/{id}/items` (up to 100, optional zero-based `position`). `PUT .../items` with `uris` **overwrites the whole playlist** (max 100), so it is not the tool for a partial rebuild. **[Verified]** | S24 |
+| **Remove the playlist from the host's library** (toggle off) | **Supported.** `DELETE /me/library` accepts `spotify:playlist:{id}` URIs (max 40). Spotify has no true delete: "Even if you are the playlist's owner and you choose to manually remove it from your own list of playlists, you are simply unfollowing it." Scopes listed for the endpoint: `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. **[Verified]**, Development Mode behaviour **[Not stated]**. | S22, S23 |
+| **"Save to my Spotify"** (a participant saves the host's playlist) | **Supported.** `PUT /me/library` accepts `spotify:playlist:{id}` (max 40), with the same three scopes. The playlist must be public by then (it is, once saved at session end). **[Verified]**, Development Mode behaviour **[Not stated]**. | S23 |
+| Check whether a user already saved it | `GET /me/library/contains` accepts playlist URIs (scopes `user-library-read`, `user-follow-read`, `playlist-read-private`). **[Verified]** | S23 |
+| Transfer playlist ownership | **No endpoint.** **[Verified by absence]** in S22–S24. | S22, S24 |
+| Add collaborators | Not possible: S22 says adding/removing collaborators "is currently not possible through the WebAPI." **[Verified]** | S22 |
+| Collaborators editing via the API | **[Not stated]**: S22 says that on a collaborative playlist "anyone with the link can add to or remove a track from it", and the item endpoints do not say "owner only". The claim that collaborators get 403 is **not** in the docs. It does not change the host-transfer design, because we cannot add collaborators via the API anyway. | S22, S24 |
+| Playlist limit | "Each user is generally limited to a maximum of 11000 playlists." | S24 |
+
+**[Inference]:** Every scope the lifecycle needs must be requested at the first Spotify connection, or the user must reconnect later: `playlist-modify-private`, `playlist-modify-public`, `user-library-modify`, `user-follow-modify`, `user-library-read` (plus the read and playback scopes in 1.7).
+
+### 1.7 Live playback: what each mechanism needs
+
+The mechanism is a decision for the architecture ADR. Facts checked 2026-12-01.
+
+**Option A: Web API Player endpoints (server or app calls Spotify Connect)** (S25, S26)
+
+| Topic | Detail |
+|-------|--------|
+| Premium | Start/Resume, Add to Queue, Skip to Next, Seek and Transfer each say: "This API only works for users who have Spotify Premium." Get Playback State and Get Available Devices do not. **[Verified]** |
+| Error for non-Premium | **[Not stated]**: the pages list only 204/401/403/429 and do not name a reason like `PREMIUM_REQUIRED`. The decision to detect Premium "at the first playback command" must be tested to learn the actual response. |
+| Scopes | `user-modify-playback-state` (play, queue, skip, seek, transfer); `user-read-playback-state` (state, devices); `user-read-currently-playing`. **[Verified]** |
+| Device | Commands target the user's **currently active device** unless a `device_id` is given. Transfer needs exactly one `device_id`. Device IDs are "not guaranteed" to be persistent, so fetch them fresh. The host's Spotify app must be open on some device. **[Verified]** |
+| Playing the playlist | `PUT /me/player/play` with `context_uri` = the playlist and `offset.position` (zero-based) to start at a given track. Add to Queue accepts only track/episode URIs. **[Verified]** |
+| Ordering | "The order of execution is not guaranteed when you use this API with other Player API endpoints." **[Verified]** |
+| Stability | Not marked beta. Can run from an Edge Function, so it fits "tokens server-side". |
+
+**Option B: Android SDK App Remote on the host's phone** (S12, S13, S27)
+
+| Topic | Detail |
+|-------|--------|
+| Status | **Beta** ("Android SDK Reference Beta"). **[Verified]** |
+| Requirements | Spotify app installed and logged in on the host's phone; scope `app-remote-control` ("currently available to Spotify iOS and Android SDKs"); package name + fingerprint in the dashboard. **[Verified]** |
+| Premium | **[Not stated]** on the Android pages, and free-user behaviour is not described. |
+| API | `playerApi.play("spotify:playlist:...")` and `subscribeToPlayerState()` are shown. Queue, skip, skip-to-index are **not named** on the developer.spotify.com pages (only in the GitHub release notes, S15); the Javadoc was not read. |
+| Flutter | Needs a community package or our own platform channel (section 2.3), which is a new dependency. |
+| Tokens | Its own authorization on the phone, separate from our server-side Web API tokens (D2 unchanged). |
+
+**Untested behaviour that matters for either option:** what the Spotify client does when the playlist it is playing is edited mid-playback (our recalculation does that). No page describes it. Test it early.
+
+### 1.8 Scopes per endpoint we plan to use
+
+Consolidated from the reference pages and the Scopes page (S26), checked 2026-12-01. The proposed minimal list, with reasoning, is in `docs/research/spotify-client-review.md` section 3.
 
 | Endpoint | Scope(s) listed | Source |
 |----------|-----------------|--------|
-| `GET /me/top/{type}` | `user-top-read` **[Verified]** | S22, S26 |
-| `GET /me/player/recently-played` | `user-read-recently-played` **[Verified]** | S22, S27 |
-| `POST /me/playlists` | `playlist-modify-public`, `playlist-modify-private`; "To be able to create private playlists, the user must have granted the playlist-modify-private scope." **[Verified]** | S22, S28 |
-| `POST /playlists/{id}/items` | `playlist-modify-public`, `playlist-modify-private` **[Verified]** | S22, S29 |
-| `GET /playlists/{id}` | **[Not stated]**: the scopes section could not be confirmed. S22 lists `playlist-read-private` only for the *list* endpoints (`GET /me/playlists`), not for Get Playlist. Test with a private playlist the user owns. | S22, S30 |
-| `GET /me` | Reference lists `user-read-private` and `user-read-email`, but those scopes grant `product`/`country` and `email`, which S2 removed from the response. Whether `GET /me` works with neither scope is **[Not stated]**; test. | S22, S31, S2 |
-| `GET /artists/{id}/albums` | No scope named (page shows only "OAuth 2.0"). | S25 |
+| `GET /me/top/{type}` | `user-top-read` **[Verified]** | S26, S31 |
+| `GET /me/player/recently-played` | `user-read-recently-played` **[Verified]** | S26, S32 |
+| `POST /me/playlists`, `POST`/`DELETE /playlists/{id}/items` | `playlist-modify-public`, `playlist-modify-private`; private creation needs `playlist-modify-private` **[Verified]** | S24 |
+| `PUT /playlists/{id}` (make public at end) | `playlist-modify-public`, `playlist-modify-private`. The page does not say which one a private → public change needs. **[Verified list; mapping Not stated]** | S24 |
+| `PUT /me/library`, `DELETE /me/library` | `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. Neither page says whether all are required or which applies to playlist URIs, and S26 does not map these unified endpoints to any scope. **[Verified list; mapping Not stated]** | S23, S26 |
+| `GET /me/library/contains` | `user-library-read`, `user-follow-read`, `playlist-read-private` **[Verified]** | S23 |
+| Player: play, queue, skip, seek, transfer | `user-modify-playback-state` **[Verified]** | S25, S26 |
+| `GET /me/player` (state: item, `progress_ms`, device), `GET /me/player/devices` | `user-read-playback-state` **[Verified]** | S25, S26 |
+| `GET /me/player/currently-playing`, `GET /me/player/queue` | `user-read-currently-playing` **[Verified]** | S26 |
+| App Remote (Android SDK) | `app-remote-control`, "currently available to Spotify iOS and Android SDKs" **[Verified]** | S13, S26 |
+| `GET /playlists/{id}` | **[Not stated]**: the scopes section could not be confirmed. S26 lists `playlist-read-private` only for the *list* endpoints. Test on a private playlist the user owns. | S26, S33 |
+| `GET /me` | Reference lists `user-read-private` and `user-read-email`, which grant `product`/`country` and `email`, all removed from the response in February 2026 (S2). Whether `GET /me` works with neither is **[Not stated]**; test. | S2, S26, S34 |
 
-The Scopes page (S22) does not itself say "request only what you need"; that rule comes from the Developer Policy §I.1.1 (S16), see 4.1.
+The Scopes page does not itself say "request only what you need"; that rule is Developer Policy §I.1.1 (S16, see 4.1). A few endpoint links on S26 point to the wrong reference page (e.g. Add to Queue links to Seek), so the reference pages win where they differ.
 
 ---
 
@@ -175,7 +233,7 @@ The Scopes page (S22) does not itself say "request only what you need"; that rul
 | Auth without the app | The auth library falls back to a WebView login at accounts.spotify.com if Spotify is not installed. **[Verified]** | S14 |
 | Dashboard | Client ID, redirect URI, select "Android", add package name and app fingerprint. **[Verified]** | S13 |
 | Scope | App Remote requests `app-remote-control`. **[Verified]** | S13 |
-| Premium for the user | **[Not stated]** on the Android pages. The Policy says streaming of music recordings is only for Premium subscribers (S16 §IV.1), and the community package README says free accounts cannot play single-track URIs (S19). Treat Premium as required for the host who plays music until we test. | S13, S16, S19 |
+| Premium for the user | **[Not stated]** on the Android pages (S12, S13, S27). The Policy says streaming of music recordings is only for Premium subscribers (S16 §IV.1), the Web API Player endpoints require Premium (S25), and the community package README says free accounts cannot play single-track URIs (S19). Decided: only the host needs Premium. | S13, S16, S19, S25, S27 |
 | Min Android version | Overview says min SDK 14 (S12). Community packages require API 21+. **[Verified]** | S12, S18, S19 |
 | Development Mode | The host is a Spotify user of our app, so they count toward the 5-user limit. **[Inference]** | S9 |
 
@@ -214,11 +272,12 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 | Fetch top artists, top tracks, recently played | **Web API** | Only available there. Server-side, per participant. |
 | Build the shared artist list | Our backend | Spotify has no such feature. |
 | Artist names/images for selection | **Web API** (`GET /artists/{id}`) | Metadata. |
-| **MVP output: saved playlist in host's account** | **Web API** (`POST /me/playlists`, `POST /playlists/{id}/items`) | Can be done entirely from the server with the host's token. **No Android SDK needed.** |
-| Live queue / playback on the host phone (later, optional) | Either Web API Player endpoints or App Remote | App Remote gives smoother local control and state; Web API avoids a beta dependency. A future ADR. |
-| Show "now playing" to all participants (optional) | App Remote on host, or Web API `GET /me/player` | Either; would sync through Supabase Realtime. |
+| Create, edit, save and remove the session playlist | **Web API** (1.6) | Server-side with the host's token. |
+| "Save to my Spotify" for participants | **Web API** (`PUT /me/library`) | Server-side with the participant's token. |
+| **MVP live playback on the host's phone** | Web API Player endpoints **or** App Remote (1.7) | Architecture ADR. Web API: not beta, server-side, but async ordering. App Remote: local and in sync, but beta and a community Flutter package. |
+| Show "now playing" to all participants | App Remote on host, or Web API `GET /me/player` | Either; synced through Supabase Realtime. |
 
-**[Inference]:** With the MVP decision (saved playlist), **the Android SDK is not needed for the MVP**. This keeps us off a beta SDK and a community Flutter package for now.
+**[Inference]:** Live playback is now in the MVP (D1 revised). Everything except playback is Web API only. Whether the Android SDK enters the MVP depends on the playback ADR.
 
 ---
 
@@ -317,10 +376,13 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/documentati
 
 ## 5. Open questions to verify later
 
-1. Do custom-scheme redirect URIs (e.g. `vibetogether://callback`) work for our Development Mode app? (S8 silent, S14 uses one.)
+1. ~~Custom-scheme redirect URIs~~: no longer blocking, D2 uses an HTTPS Edge Function redirect.
 2. Does the Artist object still include `genres` and `images`? (Check the Get Artist reference.)
-3. Do Web API Player endpoints and App Remote require Premium for the *user*? (Reference pages not read.)
+3. Web API Player endpoints require Premium (S25, verified). Still open: does App Remote require Premium, and what exact error does each mechanism return for a free host? (Test.)
 4. Exact Development Mode quota numbers (not published, S9).
-5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S26, section 1.4).
-6. Does `GET /me` work without `user-read-private`? Does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (Section 1.6; test in our dashboard app.)
-7. Was the artist-albums `limit` really lowered from 50 in February 2026? (Section 1.4; does not change our design.)
+5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S31, section 1.4).
+6. Test in Development Mode: `DELETE /me/library` and `PUT /me/library` with a playlist URI (1.6).
+7. Test: how the Spotify client behaves when the playing playlist is edited (1.7).
+8. Test: does `GET /me` work without `user-read-private`? Does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (1.8)
+9. Test: which of `user-library-modify`, `user-follow-modify`, `playlist-modify-public` does `PUT`/`DELETE /me/library` with a playlist URI actually need? Drop the ones it doesn't. (1.8)
+10. Was the artist-albums `limit` really lowered from 50 in February 2026? (1.4; no design impact.)
