@@ -9,7 +9,7 @@
 
 ## 1. Summary
 
-VibeTogether is an Android app (Flutter + Supabase) for a small group of friends who are together, for example on a road trip or at a party. A host opens a session, the others join from their own phones, and each participant connects their Spotify account. The backend builds a shared, weighted artist list from what the participants actually listen to. Participants vote on artists (filtered by language), and the system automatically builds a playlist from the participants' own tracks. The host approves it, and it is saved as a private playlist in the host's Spotify account.
+VibeTogether is an Android app (Flutter + Supabase) for a small group of friends who are together, for example on a road trip or at a party. A host opens a session, the others join from their own phones, and each participant connects their Spotify account. The backend builds a shared artist list from what the participants actually listen to. Participants select languages and vote on artists, and the system automatically builds a playlist of the session's chosen length from the participants' own tracks. The playlist is created in the host's Spotify account and **plays live** on the host's side. When someone joins or changes their votes, the part that hasn't played yet is rebuilt. At the end, the host can keep the playlist, and every participant finds it in their "My playlists" tab.
 
 ## 2. Problem
 
@@ -28,7 +28,6 @@ When a group listens together, one person usually controls the music, and the ot
 - Publishing to the Play Store or serving the general public.
 - iOS support.
 - Applying for Spotify Extended Quota Mode (requires an organisation with 250k+ MAU; see notes §1.1).
-- Live playback control in the MVP.
 - Long-term taste profiles, listening statistics, or ML on Spotify data (Policy III.13, III.14).
 
 ## 4. Constraints
@@ -36,18 +35,17 @@ When a group listens together, one person usually controls the music, and the ot
 | Constraint | Consequence | Source |
 |---|---|---|
 | Spotify Development Mode: max 5 allowlisted users, owner must keep Premium | Only the author and up to 4 friends can use real Spotify mode. Recruiters need Demo Mode. | notes §1.1 |
-| No recommendations, related artists, artist top tracks, audio features, popularity | All tracks come from participants' own top tracks and recently played. Weighting uses our own signals. | notes §1.3, §1.4 |
-| `GET /me` no longer returns email or product | Spotify can't be the identity provider for an app account; Premium can't be checked in advance. | notes §1.4 |
-| Developer Terms IV.3.1 / IV.3.2: no databases of Spotify Content, only temporary caching | Spotify data is session-scoped and deleted. No real Spotify data bundled in the demo. | Terms v10 |
-| Policy I.1.2: easy disconnect, delete personal data on disconnect | Disconnect Spotify and Delete account are MVP features. | Policy |
-| Terms V.12: privacy policy before signup | A privacy policy is shown before signup. | Terms v10 |
-| Developer Terms IV.3.1.i: Spotify Content stored only as "strictly necessary", never indefinitely | Every table holding Spotify IDs or metadata has a justified, bounded retention rule (see §9). | notes §4.3 |
-| Developer Terms Appendix A.5: delete Spotify Personal Data within 5 days of disconnect | Disconnect deletes immediately and synchronously; the cleanup job is only a safety net. | notes §4.3 |
-| Branding Guidelines + Policy II.4: every screen showing Spotify metadata carries Spotify attribution (logo) and links back to Spotify; cover art is shown unmodified, with no overlays, text or controls on top | Shared artist list, voting and preview screens show the Spotify logo and link each item back to Spotify ("OPEN SPOTIFY" on the final playlist). The "why this track" button sits **next to** the cover art in the row, never on it. No Spotify Green as our primary colour. Demo screens use hand-typed data, so they carry no Spotify branding. | notes §4.2, §4.4 |
+| No recommendations, related artists, artist top tracks, audio features, popularity | Tracks come only from participants' own top tracks and recently played. Weighting uses our own signals. | notes §1.3, §1.4 |
+| `GET /me` no longer returns email or product | Spotify can't be the identity provider for an app account; Premium can't be checked in advance (see D21). | notes §1.4 |
+| Streaming is for Premium subscribers (Policy IV.1); no playlist ownership transfer; only the owner can edit a playlist via the API (collaborators get 403); no API to add collaborators | Only the host needs Premium (D21). On a host change, a new playlist is created in the new host's account (D22). | notes §2.2, §4.1 |
+| Developer Terms IV.3.1.i: Spotify Content stored only as "strictly necessary", never indefinitely; IV.3.2: only temporary caching | Every table holding Spotify IDs or metadata has a justified, bounded retention rule (see §9). No real Spotify data bundled in the demo. | notes §4.3 |
+| Policy I.1.2, Terms V.8, Appendix A.5: easy disconnect; delete Spotify Personal Data within 5 days of disconnect | Disconnect Spotify and Delete account are MVP features. Disconnect deletes immediately and synchronously; the cleanup job is only a safety net. | notes §4.1, §4.3 |
+| Terms V.12: privacy policy before signup | A privacy policy is shown before signup. | notes §4.3 |
+| Branding Guidelines + Policy II.4: every screen showing Spotify metadata carries Spotify attribution (logo) and links back to Spotify; cover art is shown unmodified, with no overlays, text or controls on top | Shared artist list, voting, playlist and "My playlists" screens show the Spotify logo and link each item back to Spotify. The "why this track" button sits **next to** the cover art in the row, never on it. No Spotify Green as our primary colour. Demo screens use hand-typed data, so they carry no Spotify branding. | notes §4.2, §4.4 |
 | Developer Terms IX.8.5: Spotify may suspend access after a 90-day period of unused permissions | The real integration can silently stop if the app sits idle. See the maintenance note below. | notes §4.3 |
 | Free tiers only (Supabase, GitHub) | Any paid service needs explicit approval. | Project rules |
 
-**Maintenance note (keeping the real app alive for interviews):** three things can break the real Spotify mode while nobody is looking: (1) the owner's Premium lapses, (2) Spotify suspends unused permissions after 90 days (IX.8.5), (3) refresh tokens expire 6 months after connecting. Plan: run one real session (or at least Connect Spotify and fetch data) **at least every 60 days**, and always a few days **before an interview**, checking that Premium is active. A short "pre-interview checklist" goes in the README during implementation. We deliberately do **not** automate fake API calls to keep access alive, because Policy II.2 forbids automated activity that manipulates the service.
+**Maintenance note (keeping the real app alive for interviews):** three things can break the real Spotify mode while nobody is looking: (1) the owner's Premium lapses, (2) Spotify suspends unused permissions after 90 days (IX.8.5), (3) refresh tokens expire 6 months after connecting. Plan: run one real session **at least every 60 days**, and always a few days **before an interview**, checking that Premium is active. A short "pre-interview checklist" goes in the README during implementation. We deliberately do **not** automate fake API calls to keep access alive, because Policy II.2 forbids automated activity that manipulates the service.
 
 ## 5. Differentiation (Policy III.11: independent value)
 
@@ -55,74 +53,80 @@ Spotify already has two group features. Based on general product knowledge (to r
 
 | | Spotify Blend | Spotify Jam | VibeTogether |
 |---|---|---|---|
-| What it is | A persistent shared playlist from 2+ people's taste, refreshed by Spotify | A live shared listening session; people add songs to one queue | A one-off session for people **in the same place**, ending in one playlist |
-| Who decides | Spotify's algorithm | Whoever adds songs (host can control) | **The group, explicitly:** language filter + votes on artists from the shared list |
+| What it is | A persistent shared playlist from 2+ people's taste, refreshed by Spotify | A live shared listening session; people add songs to one queue | A live session for people **in the same place**, playing a playlist the group shapes together |
+| Who decides | Spotify's algorithm | Whoever adds songs (host can control) | **The group, explicitly:** language selection + votes on artists from the shared list; the upcoming part adapts when people join or change votes |
 | Transparency | Limited | You see who added a song | **"Why this track":** which participants it came from, vote weight, language (with consent and "Hide my sources") |
 | Track source | Spotify's catalogue and recommendations | Anything anyone searches for | **Only the participants' own** top and recent tracks |
-| Language | Not a control | Not a control | **First-class filter**, with per-artist detection and community correction (Hebrew, Arabic, Latin, ...) |
-| Data lifetime | Persistent | Session | **Session-scoped**, deleted at session end |
+| Language | Not a control | Not a control | **First-class**, proportional to the group's choices, with artist- and track-level correction (Hebrew, Arabic, Latin, ...) |
+| Data lifetime | Persistent | Session | **Session-scoped** listening data, deleted at session end |
 
 **The pitch in one line:** Blend guesses for you, Jam is a free-for-all queue; VibeTogether is a fair, transparent group decision built only from what the people in the room actually listen to, with language as a first-class choice.
 
 ## 6. Users
 
-- **Host:** an allowlisted user who creates a session and approves the playlist. Needs a Spotify account (playlist is created in it).
-- **Participant:** an allowlisted user who joins a session, connects Spotify and votes.
+- **Host:** an allowlisted user who creates the session, sets its duration and save option, and plays the music. **Needs Spotify Premium.** The role can be transferred (D22).
+- **Participant:** an allowlisted user who joins a session, connects Spotify, selects languages and votes. A free Spotify account is enough.
 - **Demo visitor (recruiter):** uses Demo Mode without any Spotify account.
 
 ## 7. Core flow (MVP)
 
-1. Sign in with an app account (method decided in architecture), see the privacy policy before signup.
-2. Connect Spotify (server-side OAuth via an Edge Function). A notice states: "Session members will see which tracks came from you."
-3. Host creates a session; participants join with a typed code or a QR code.
-4. On joining, the backend fetches the participant's top tracks (short, medium and long term), top artists and recently played, once, for this session only.
-5. The backend builds the shared artist list. Artists liked by several participants weigh more (formula decided in requirements).
-6. Participants choose language(s) and vote on artists. Vote counts update live for everyone.
-7. The system automatically builds a **preview playlist** in our database from the participants' tracks, weighted by overlap and votes.
-8. Everyone sees the preview live. Each track has a "why this track" view: which participants it came from, vote weight, language.
-9. The host can **regenerate** (re-runs the build with a new random seed, no Spotify calls) or **approve**.
-10. On approval, the playlist is created once in the host's Spotify account: private, with the description "Created with VibeTogether · <date> · <N> participants".
-11. The session ends when the host ends it or after 12 hours of inactivity.
+1. Sign in with an app account (method decided in architecture); the privacy policy is shown before signup.
+2. Connect Spotify (Authorization Code flow, server-side via an Edge Function). A notice states: "Session members will see which tracks came from you."
+3. **Create session** (note next to the button: "Hosting requires Spotify Premium"). The host sets the **playlist duration** (default 60 minutes, changeable during the session) and the **"Save the playlist to my library"** toggle, with a playlist name if it's on.
+4. Participants join with a typed code or a QR code, **at any time** (before the build, after it, or during playback). A user can be in only one active session.
+5. On joining, the backend fetches the participant's top tracks (short, medium and long term), top artists and recently played, for this session only.
+6. Each participant sees the languages in **their own** track pool, selects any number of them, votes for any number of artists (one vote per artist), and taps **"Done voting"**.
+7. **First build** when all participants are done, or earlier if the host taps **"Start without waiting"** once a majority are done.
+8. **Playback starts:** the playlist is created **private** in the host's Spotify account and plays on the host's side.
+9. Everyone sees the playlist live. Each track has a "why this track" view: which participants it came from, vote weight, language.
+10. **Recalculation:** when a new participant finishes voting, or a participant changes votes and taps "Done voting" again, the **remaining** part of the playlist is rebuilt to fill the remaining time. Played tracks never change.
+11. When playback finishes, the host chooses **"End session"** or **"Extend"**. The host can also end the session at any time; otherwise the 12-hour inactivity rule applies.
+12. **At session end:** if the save toggle is on, the playlist gets its name, becomes public, gets the description "Created with VibeTogether · <date> · <N> participants", and appears in every participant's **"My playlists"** tab; each participant can tap **"Save to my Spotify"**. If the toggle is off, the playlist is removed from the host's library.
 
 ## 8. Decisions made in this stage
 
 | # | Topic | Decision | Main reason |
 |---|---|---|---|
-| D1 | Output | A **saved playlist** in the host's account. A live queue is a possible later stage. | Reliability under Spotify's limits; no active device needed. |
-| D2 | Sign-in | **Separate app account + "Connect Spotify"** via an Edge Function (Authorization Code flow, secret server-side). | Tokens never on the client; Spotify no longer provides email; enables Demo Mode. |
+| D1 | Output | **Live playback** of a playlist created in the host's Spotify account, in the MVP. The playback mechanism (Android SDK App Remote on the host's phone vs. Web API Player endpoints from the server) is decided in an architecture ADR. | The group hears the result live, which is the core experience. |
+| D2 | Sign-in | **Separate app account + "Connect Spotify".** **Final:** Authorization Code flow with server-side token exchange; Spotify redirects to an HTTPS Edge Function URL (secret stays server-side). If App Remote is chosen for playback, the host's phone also authorizes App Remote; that doesn't change D2. | Tokens never on the client; Spotify no longer provides email; enables Demo Mode; avoids the custom-scheme redirect question. |
 | D3 | Influence | **Voting** in the MVP. **Veto** is a follow-up (modelled as a vote type). | Everyone has a real say; veto added cheaply later. |
-| D4 | Build | The system builds the playlist **automatically** from votes and participants' tracks. The host only **approves or regenerates**. Regenerate makes no Spotify calls. | Saves quota; avoids junk playlists. |
-| D5 | Track pool | Use all three top-tracks time ranges plus recently played, de-duplicated. | Bigger pool per participant (exact limits to verify, notes §5 item 5). |
+| D4 | Build | The system builds the playlist **automatically** from languages, votes and participants' tracks (details in §7 and D20). | No single person controls the music. |
+| D5 | Track pool | **Only** the participants' own top tracks (all three time ranges) and recently played, de-duplicated. **No** artist albums or search. | Matches the idea; bigger pool per participant (exact limits to verify, notes §5 item 5). |
 | D6 | Recruiter access | **Demo Mode + demo video.** | Hands-on try plus proof of the real integration. |
 | D7 | Distribution | **APK on GitHub Releases** for the MVP. The architecture keeps a **Flutter web build of Demo Mode** possible from day one (platform code behind interfaces, web-compatible packages). | Free; web demo gives one-click access from a CV later. |
 | D8 | Demo data | Demo Mode runs **fully in the app**, using the same fake layer as the tests. No backend access. | Safe on a public link; free; enforces clean interfaces. |
-| D9 | MVP scope | **Core loop + language corrections + QR join.** Session history later. | Matches the original idea without extra retention. |
-| D10 | Language corrections | **Proposed, pending decision (review item 1):** auto-detection is computed live in each session and never stored. Only **manual corrections** are stored globally as `artist_id → language` + `last_used_on` (date), with no user recorded. A correction is deleted after **180 days** without appearing in any session. A stored correction always wins over auto-detection. | Terms IV.3.1.i: storing a user's fix is strictly necessary for the feature; bounded retention instead of indefinite. Not personal data. |
-| D11 | Track sources | Shown in real sessions, with a consent notice at join/connect and a per-session **"Hide my sources"** toggle. Mixed: "Dana + 1 participant". Fully hidden: "from a participant". | Social fun with real consent. |
-| D12 | Session end | Host ends it, **or** it ends after **12 hours of inactivity**. | Guaranteed cleanup. |
-| D13 | Activity | Any participant write counts: create, join, Connect Spotify, vote, language correction, hide toggle, build, regenerate, approve. Tracked server-side (trigger) as `last_activity_at`. Having the app open does not count. | An active session is never cleaned up mid-use; data is not kept alive by an idle phone. |
-| D14 | Session record | **Proposed, pending decision (review item 2):** no session record in the MVP. A future history feature reads the host's own playlists live (`GET /me/playlists`) and recognises VibeTogether playlists by their description marker "Created with VibeTogether". | Storing a playlist ID for an unbuilt feature is not "strictly necessary" (Terms IV.3.1.i); the description already carries date and participant count. |
-| D15 | Tokens | Kept until Disconnect, Spotify's 6-month expiry, or **30 days without joining a session**. Encrypted at rest, unreadable by clients, used only by Edge Functions. | Removes dormant tokens, the biggest standing risk. |
-| D16 | Cleanup job | **One** scheduled job (`pg_cron`, e.g. hourly) with independent, idempotent steps: expire sessions, delete dormant tokens, and (if D10 is approved as proposed) delete language corrections unused for 180 days. | One mechanism, testable SQL. |
-| D17 | Account deletion | In-app **Delete account** in the MVP (Edge Function, service key server-side). | Complete, demonstrable data lifecycle. |
+| D9 | MVP scope | See §11. | |
+| D10 | Language corrections | Auto-detection is computed live in each session and **never stored**. Only **manual corrections** are stored, at two levels: **artist** ("this artist sings in Hebrew") and **track** ("this track is in Moroccan Arabic"); the user chooses the level in the correction UI. **Precedence:** track correction > artist correction > auto-detection. Stored per correction: Spotify ID (artist or track) → language, level, `last_used_on` (date only). **No user recorded.** Deleted after **180 days** without appearing in any session. **Any participant** can correct; the correction applies immediately for everyone in the session and in future sessions. In Demo Mode, corrections live in memory for that run only. | Storing a user's fix is strictly necessary for the feature (Terms IV.3.1.i); retention is bounded; not personal data. Track level handles artists who sing in several languages. |
+| D11 | Track sources | Shown in real sessions, with a consent notice at join/connect and a per-session **"Hide my sources"** toggle. Mixed: "Dana + 1 participant". Fully hidden: "from a participant". A participant who disconnected Spotify or deleted their account shows as "a former participant". | Social fun with real consent. |
+| D12 | Session end | The host can end the session at any time. When playback finishes, the host chooses **"End session"** or **"Extend"**. If the host doesn't choose, it ends after **12 hours of inactivity**. | Guaranteed cleanup. |
+| D13 | Activity | Any participant write counts: create, join, Connect Spotify, language selection, vote, "Done voting", language correction, hide toggle, duration change, host transfer, extend. Tracked server-side (trigger) as `last_activity_at`. Having the app open does not count. | An active session is never cleaned up mid-use; data is not kept alive by an idle phone. |
+| D14 | Saved playlists | Replaced by the playlist lifecycle (D23) and the "My playlists" tab (D24). | |
+| D15 | Tokens | Kept until Disconnect, Spotify's 6-month expiry, or **30 days without participating in a session (creating or joining)**. Encrypted at rest, unreadable by clients, used only by Edge Functions. | Removes dormant tokens, the biggest standing risk. |
+| D16 | Cleanup job | **One** scheduled job (`pg_cron`, e.g. hourly) with three independent, idempotent steps: (1) expire inactive sessions, (2) delete dormant tokens, (3) delete language corrections unused for 180 days. | One mechanism, testable SQL. |
+| D17 | Account deletion | In-app **Delete account** in the MVP (Edge Function, service key server-side). If the user is hosting, the host transfer mechanism applies (D22). | Complete, demonstrable data lifecycle. |
 | D18 | Demo content | Real artist and track names typed by hand, generated covers (see §10). | Recruiters connect with known names; stays outside Spotify Content rules. |
-| D19 | Participant leaves mid-session | **Proposed, pending decision (review item 8):** their tracks are removed from the preview at once and the gaps are refilled from the remaining pool (same seed, no full reshuffle); everyone sees "Dana left, 4 tracks replaced". If the pool becomes too thin, the thin-pool warning shows. An already-approved playlist in Spotify is not changed. | Deletion is honoured immediately with minimal disruption to the group. |
+| D19 | Participant leaves mid-session | Their tracks are **not** removed from the playlist. The playlist changes only on a join or a vote change (D20). If they **disconnect Spotify or delete their account**, their tracks stay, their name is replaced by "a former participant" in "why this track", and their listening data is deleted, as the Terms require. | A stable playlist; deletion obligations still met. |
+| D20 | Voting, languages, recalculation | **Votes:** unlimited, one vote per artist per participant; artists ranked by vote count. **Zero-vote artists** are excluded unless needed to fill the duration. **Artist list:** only artists with at least one track in the session pool. **Languages:** each participant sees the languages in their own pool and selects any number; a language nobody selected is filtered out; each selected language's share of the playlist is proportional to how many participants selected it (Dana: Hebrew only, Avi: English only → half and half). A track's language follows the D10 precedence. **First build** after all participants tap "Done voting", or when the host taps "Start without waiting" once a majority are done. **Recalculation** when a new participant finishes voting, or a participant changes votes and taps "Done voting" again: compute remaining time (duration minus elapsed playback) and rebuild only the remaining part, including the new tracks and votes, to fill that time. **One active session per user.** | Fair, explicit group control that adapts to who is in the room. |
+| D21 | Premium | **Only the host** needs Premium. A note next to "Create session": "Hosting requires Spotify Premium". Premium is detected at the **first playback command**; on a Premium-required error, a screen offers to **transfer the host role**. If no Premium host is available, the session continues (voting, playlist) with playback paused and the message "Playback needs a host with Spotify Premium". | `product` is gone from `GET /me`; participants only contribute tracks and vote. |
+| D22 | Host transfer | A **"Transfer host"** button is available to the host at any time. A host who leaves or disconnects chooses a successor first. If the host disappears and doesn't return within a few minutes, the role goes automatically to the participant who joined earliest. Account deletion by the host uses the same mechanism. **The playlist follows the host:** a new playlist is created in the new host's account with **all** tracks (played and upcoming), and playback continues from the next track on the new host's side. The old host's playlist is handled by the old host's toggle (saved with its name, or removed from their library), **before** their tokens are deleted if they are disconnecting. The new host is asked whether to save at session end; the default is the original host's choice. | The API has no ownership transfer, only the owner can edit, and there's no API for adding collaborators. |
+| D23 | Playlist lifecycle | At session creation the host sets the **duration** (default 60 min, changeable) and the **save toggle** (+ name). At **playback start** the playlist is created **private** in the host's account. During the session, changes only replace tracks that **haven't played yet**. At **session end**: toggle on → named, made **public**, description "Created with VibeTogether · <date> · <N> participants", and only its link is stored; toggle off → removed from the host's library (to verify, §14). | A half-built playlist never appears on the host's public profile; played history is stable. |
+| D24 | "My playlists" tab | Each user sees links to all **saved** playlists from sessions they **participated in** (as host or not). **Stored:** the playlist link + the participant user IDs. A user's entries are deleted when that user disconnects Spotify or deletes their account. A playlist's link is deleted **for everyone** when its owner disconnects Spotify or deletes their account. A **"Save to my Spotify"** button at session end lets each participant add the playlist to their own library (endpoint to verify, §14). | An MVP feature, so storing the link is strictly necessary to operate it (Terms IV.3.1.i). "Save to my Spotify" keeps the playlist even if the link later disappears. |
 
 ## 9. Data retention
 
 | Data | Kept until | Deleted by |
 |---|---|---|
-| Participant listening data (tracks, artists), shared artist list, weights, votes, preview, participant rows, hide flags, join code | Session end | Host action or cleanup job |
-| Spotify tokens | Disconnect, 6-month expiry, or 30 days without joining | Disconnect / Delete account / cleanup job |
+| Participant listening data (tracks, artists), shared artist list, language selections, votes, participant rows, hide flags, join code | Session end | Host action or cleanup job |
+| A participant's listening data, if they disconnect Spotify or delete their account mid-session | Immediately | Disconnect / Delete account |
+| Spotify tokens | Disconnect, 6-month expiry, or 30 days without participating in a session | Disconnect / Delete account / cleanup job |
+| Manual language corrections, artist level and track level (D10) | 180 days without appearing in a session | Cleanup job |
+| Saved playlist links (D24) | The playlist's owner disconnects Spotify or deletes their account | Disconnect / Delete account (owner) |
+| Participant lists of saved playlists (D24) | A user's entry: that user disconnects or deletes their account. The whole list: the owner does. | Disconnect / Delete account |
 | App account | User deletes it | Delete account |
-| Manual language corrections (D10, proposed) | 180 days without appearing in a session | Cleanup job |
-| Approved playlist | Lives in the host's Spotify account, not ours | The host, in Spotify |
+| The playlist itself | Lives in the host's Spotify account (saved) or is removed from their library at session end (not saved) | The app at session end / the host, in Spotify |
 | Logs | Never contain listening data | n/a |
 
-**Delete account / Disconnect details:**
-- If the user is hosting an active session when deleting their account, the session ends and participants are notified.
-- If a participant (not the host) deletes their account or disconnects during an active session, they leave the session and their listening data is removed from it.
-- After Delete account or Disconnect, the app explains how to remove VibeTogether from the user's Spotify connected apps, with a link to Spotify's account page if one is available (to verify; deleting our tokens does not revoke the app on Spotify's side).
+After Delete account or Disconnect, the app explains how to remove VibeTogether from the user's Spotify connected apps, with a link to Spotify's account page if one is available (to verify; deleting our tokens does not revoke the app on Spotify's side).
 
 ## 10. Demo Mode
 
@@ -130,7 +134,7 @@ Spotify already has two group features. Based on general product knowledge (to r
 - Each run picks **3–4 personas at random**. They vote randomly but according to their taste, so repeated runs give different but believable results.
 - Simulated participants join and vote with **small random delays**, so it feels live.
 - Randomness is **seeded**: a fixed seed in tests, a new seed per demo run.
-- The final step shows the preview; no Spotify playlist is created.
+- No Spotify playlist is created. Language corrections live in memory for that run only.
 - The "why this track" view works the same way as in real sessions.
 - **Content:** real artist names and track titles, **typed by hand** from the author's knowledge or Wikipedia, never pulled from the Spotify API or copied from the Spotify app. No Spotify IDs, no audio, no lyrics. Clearly labelled as demo data, with no Spotify branding on demo screens and no implied artist endorsement. Hand-typed facts are not "Spotify Content" under the Developer Terms (reading of the text, not legal advice). The set includes Hebrew, Arabic and Latin-script artists so the language feature shows.
 - **Covers:** polished generated covers (gradients and shapes derived from the artist name, drawn in-app). Cover Art Archive was rejected: image rights stay with rights holders, plus extra IDs, unclear CORS and no offline use.
@@ -139,52 +143,68 @@ Spotify already has two group features. Based on general product knowledge (to r
 
 ### MVP
 - App account sign-up/sign-in, privacy policy before signup
-- Connect / Disconnect Spotify (server-side OAuth, token refresh)
-- Create session; join by code and QR
-- Fetch participant data; build shared weighted artist list
-- Language auto-detection per artist + manual correction
-- Voting with live updates (Supabase Realtime)
-- Automatic build, preview, regenerate, approve; private playlist with description
+- Connect / Disconnect Spotify (Authorization Code flow via Edge Function, token refresh)
+- Create session with duration and save toggle; join by code and QR, at any time; one active session per user
+- Fetch participant data; shared artist list
+- Language auto-detection + manual correction at artist and track level
+- Language selection and unlimited voting with "Done voting" and live updates (Supabase Realtime)
+- Automatic first build ("Start without waiting" for the host)
+- **Live playback** on the host's side
+- **Recalculation** of the remaining playlist on join and on vote changes
 - "Why this track" with consent notice and "Hide my sources"
-- Session end by host or 12-hour inactivity; cleanup job
+- Premium detection at first playback, and **host transfer** (manual, on leave, automatic on disappearance)
+- Session end: by host, End/Extend when playback finishes, 12-hour inactivity; cleanup job
+- Playlist lifecycle: private during the session, saved (named, public, described) or removed at the end
+- **"My playlists"** tab and **"Save to my Spotify"**
 - Delete account
 - Demo Mode (in-app fakes)
 - APK on GitHub Releases; demo video
 
 ### Later
 - Veto
-- Session history (reads the host's playlists live, see D14)
 - Flutter web build of Demo Mode
-- Live queue / playback on the host's device
 
 ## 12. Success criteria
 
-- A real session with 3+ allowlisted friends produces an approved playlist in the host's Spotify account.
+- A real session with 3+ allowlisted friends works end to end with **live playback**, including a **host transfer**, and ends with a saved playlist in "My playlists".
 - A recruiter can install the APK and complete a full Demo Mode session without any account.
 - No Spotify secret or service key in the app or repo; all tables have RLS.
-- Listening data is gone after session end (verified by tests on the cleanup job).
+- Listening data is gone after session end and on disconnect (verified by tests on the cleanup job and the disconnect flow).
 - Each feature has tests; CI runs format, analyze and tests.
 
 ## 13. Deferred to later stages
 
 | Topic | Stage |
 |---|---|
-| Artist weighting formula; how votes and overlap combine; minimum playlist length; thin-pool warning | 2. Requirements |
+| Artist weighting formula; how votes and overlap combine; how close a rebuild must get to the remaining time; thin-pool warning | 2. Requirements |
+| "Start without waiting" majority threshold; host-disappearance timeout; length of an "Extend" | 2. Requirements |
 | Language detection method (rule-based, Unicode script) | 2–3 |
+| **Playback mechanism:** Android SDK App Remote on the host's phone vs. Web API Player endpoints from the server | 3. Architecture (ADR) |
 | Sign-in method (email, Google, ...) | 3. Architecture (ADR) |
-| Authorization Code vs PKCE details; token encryption method | 3. Architecture (ADR) |
+| Spotify OAuth technical details: `state` handling, linking the Spotify account to the app user, the deep link back to the app, token encryption. (The choice of Authorization Code over PKCE is final, D2.) | 3. Architecture (ADR) |
 | Data model, RLS policies, Realtime channels | 3. Architecture |
-| Screens and exact UI (incl. "why this track" button placement) | UI design (within stage 2–3) |
+| Screens and exact UI (incl. "why this track" button placement, correction level picker) | UI design (within stage 2–3) |
 | Work breakdown | 4. Roadmap |
 
 ## 14. Open items to verify
 
 1. Top-tracks and recently-played limits and time ranges (notes §5 item 5).
-2. Custom-scheme redirect URI for Android (notes §5 item 1).
-3. Playlist description length and `public` flag on `POST /me/playlists`.
-4. Whether Spotify offers a token revoke endpoint, and the link to the connected-apps page.
-5. `pg_cron` availability on the Supabase free tier.
-6. Spotify Blend and Jam descriptions (for §5), against Spotify's current pages.
-7. Whether `GET /me/playlists` returns each playlist's `description` (needed for D14's live history).
+2. Removing a playlist from the owner's library (unfollow / `DELETE /me/library` with the playlist URI) still works in Development Mode after the February 2026 changes. Spotify has no true playlist delete. (D23)
+3. `PUT /me/library` with a playlist URI works in Development Mode, for "Save to my Spotify". (D24)
+4. Playlist description length and the `public` flag on `POST /me/playlists` / `PUT /playlists/{id}`.
+5. Whether Spotify offers a token revoke endpoint, and the link to the connected-apps page.
+6. `pg_cron` availability on the Supabase free tier.
+7. Spotify Blend and Jam descriptions (for §5), against Spotify's current pages.
+8. The exact error Spotify returns when a non-Premium user sends a playback command (D21).
 
-The Developer Terms (incl. IX.4 onward and Appendix A) and the Branding Guidelines are now read and verified in `docs/spotify-api-notes.md` §4.3 and §4.4; this document relies on them.
+The Developer Terms (incl. IX.4 onward and Appendix A) and the Branding Guidelines are read and verified in `docs/spotify-api-notes.md` §4.3 and §4.4; this document relies on them.
+
+## 15. Questions for the author (to resolve before approval)
+
+1. What does a **non-allowlisted user** see when Spotify returns 403 after login? (notes §1.1)
+2. Is there still a host **approve / regenerate** step before playback starts, or does playback start right after the first build? Can the host regenerate the remaining part during playback?
+3. After a participant **leaves** (D19), do their votes, language selections and track pool still count in later recalculations, or only the tracks already in the playlist stay? And after a **disconnect**, does the next recalculation drop their unplayed tracks, given their listening data is gone?
+4. **Demo Mode** can't play audio. Does it show a simulated playback timeline (progress, "now playing", recalculation when a persona joins), or stop at the built playlist?
+5. After a **host transfer**, up to two playlists can end up saved (the old host's, per their toggle, and the new host's). Which link(s) appear in "My playlists", and what participant count goes in each description?
+6. Does a **duration change** during the session trigger a recalculation of the remaining part?
+7. Should **playback events** count as activity (D13)? Otherwise a session playing for over 12 hours with no writes would be cleaned up mid-use.
