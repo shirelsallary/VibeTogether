@@ -6,7 +6,7 @@
 
 Legend used in this file:
 
-- **[Verified]** stated on the cited page as of 2026-12-01.
+- **[Verified]** stated on the cited page as of 2026-12-01. The whole page was read; the tables here are paraphrases with short exact quotes, not verbatim copies. Check the source for full wording.
 - **[Not stated]** we looked on the cited pages and the docs do not say. Do not design around an assumption here; verify first (usually by testing with our own app in the dashboard).
 - **[Inference]** our reading of what a verified rule means for VibeTogether. Open for discussion.
 
@@ -226,7 +226,7 @@ The Policy itself gives no retention periods or cache limits; those are in the T
 
 ### 4.3 Developer Terms (data, storage, licence)
 
-Source: [Spotify Developer Terms](https://developer.spotify.com/terms), Version 10, effective 15 May 2025 (S20), checked 2026-12-01. All rows **[Verified]**. Quotes are short extracts; read the source for full wording.
+Source: [Spotify Developer Terms](https://developer.spotify.com/terms), Version 10, effective 15 May 2025 (S20), checked 2026-12-01. All rows **[Verified]**: the full Terms, including Section IX.4 to the end and Appendix A, were read on 2026-12-01. Rows are paraphrases with short exact quotes, not a verbatim copy.
 
 | Section | What it says | Meaning for us |
 |---------|--------------|----------------|
@@ -246,7 +246,7 @@ Source: [Spotify Developer Terms](https://developer.spotify.com/terms), Version 
 | T IX.8.7 | On termination, stop using the Platform and "delete all Spotify Content (including Spotify Personal Data)," including on servers. | |
 | T IX.4–IX.6, IX.9–IX.11, X | Export law, no assignment, affiliates as third-party beneficiaries, severability, California/Swedish law, no waiver, individual arbitration with class-action waiver. | Legal boilerplate; no design impact. |
 
-**Appendix A (Data Protection Appendix)** applies to anyone who processes Spotify Personal Data. Key lines:
+**Appendix A (Data Protection Appendix)** applies to anyone who processes Spotify Personal Data. Read in full on 2026-12-01; key lines below (paraphrased, quotes exact). The source text has two apparent typos ("Spotify Party" in A.4, "Personnel Data" in A.8), reproduced here as their evident meaning.
 
 | Section | What it says |
 |---------|--------------|
@@ -263,11 +263,11 @@ Source: [Spotify Developer Terms](https://developer.spotify.com/terms), Version 
 - **Deletion within 5 days of disconnect** is a hard requirement. Simplest compliant design: delete immediately and synchronously on disconnect (tokens, listening data, session rows), with a scheduled cleanup job as a safety net.
 - Session data should be deleted when the session ends, which satisfies "no indefinite storage" and "strictly necessary."
 - Our privacy policy must state retention periods, because A.3 points to it.
-- **Demo Mode:** shipping real artist names and cover art inside the APK would be a stored compilation of Spotify Content outside a user session (T IV.3.1.i), and showing it without links back would break §II.4.2. Fictional artists and generated artwork avoid the question. This is an open decision.
+- **Demo Mode (decided, D18 in `docs/project-definition.md`):** the demo uses real artist names and track titles **typed by hand** (from the author's knowledge or Wikipedia), never fetched from the Spotify API or copied from the Spotify app, with no Spotify IDs, audio or lyrics, and **generated covers** drawn in-app. Our reading (not legal advice): hand-typed public facts are not "Spotify Content", so T IV.3.1.i (no stored compilations) and the attribution and link-back rules (§II.4, section 4.4) do not apply to demo screens. Because demo screens carry no Spotify content, they also carry no Spotify branding. What still applies: no implied endorsement by artists (Policy §II.1) and no confusion about which artist is associated with content (§II.3), so demo data is clearly labelled as demo data. If the demo ever shows real Spotify cover art or data pulled from the API, all of section 4.3 and 4.4 applies again.
 
 ### 4.4 Branding Guidelines
 
-Source: [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) (S21), checked 2026-12-01. No date on the page. All rows **[Verified]**.
+Source: [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) (S21), checked 2026-12-01. No date on the page. All rows **[Verified]**: the whole page was read; rows are paraphrases with short exact quotes.
 
 | Topic | Rule |
 |-------|------|
@@ -290,4 +290,3 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/documentati
 3. Do Web API Player endpoints and App Remote require Premium for the *user*? (Reference pages not read.)
 4. Exact Development Mode quota numbers (not published, S9).
 5. Is `GET /me/top/{type}` limit/time-range unchanged? (Reference page not read.)
-6. Can Demo Mode use real artist names and cover art, given T IV.3.1.i and Policy §II.4? (Decision, not a lookup; see section 4.3.)
