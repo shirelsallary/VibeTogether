@@ -35,10 +35,20 @@ Legend used in this file:
 | S19 | [pub.dev: flutter_spotify_remote](https://pub.dev/packages/flutter_spotify_remote) | 2026-12-01 |
 | S20 | [Spotify Developer Terms](https://developer.spotify.com/terms) (Version 10, effective 15 May 2025) | 2026-12-01 |
 | S21 | [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) | 2026-12-01 |
+| S22 | [Concepts: Scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) | 2026-12-01 |
+| S23 | [Concepts: Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits) | 2026-12-01 |
+| S24 | [Tutorial: Authorization Code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow) | 2026-12-01 |
+| S25 | [Reference: Get Artist's Albums](https://developer.spotify.com/documentation/web-api/reference/get-an-artists-albums) | 2026-12-01 |
+| S26 | [Reference: Get User's Top Items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks) | 2026-12-01 |
+| S27 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/documentation/web-api/reference/get-recently-played) | 2026-12-01 |
+| S28 | [Reference: Create Playlist](https://developer.spotify.com/documentation/web-api/reference/create-playlist) | 2026-12-01 |
+| S29 | [Reference: Add Items to Playlist](https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist) | 2026-12-01 |
+| S30 | [Reference: Get Playlist](https://developer.spotify.com/documentation/web-api/reference/get-playlist) (scopes section not confirmed, see 1.6) | 2026-12-01 |
+| S31 | [Reference: Get Current User's Profile](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile) | 2026-12-01 |
 
 None of the Spotify pages show their own "last updated" date (only "© 2026 Spotify AB"), which is why the check date matters.
 
-**Not read yet** (linked from the pages above, needed later): [Scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes), [Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits), the Android application-fingerprints page, and the individual endpoint reference pages (including the Premium requirement on Player endpoints).
+**Not read yet** (linked from the pages above, needed later): the Android application-fingerprints page, the Get Artist reference (`genres`/`images`), and the Player endpoint reference pages (Premium requirement). S22–S31 were added on 2026-12-01 for the reviewed-client notes in `docs/research/spotify-client-review.md`.
 
 ---
 
@@ -94,6 +104,11 @@ All verified in S2 on 2026-12-01.
 | Object / endpoint | Change | Source |
 |-------------------|--------|--------|
 | Search `GET /search` | `limit` max 50 → **10**; default 20 → **5**. Paginate with `offset` for more. | S1, S2 |
+| Artist albums `GET /artists/{id}/albums` | `limit` **max 10, default 5** on the reference page. **[Verified]** (S25). The page is inconsistent on the minimum ("Minimum: 1" and "Range: `0` - `10`"). An open-source client says this was cut from 50 to 10 in February 2026 and that a higher value returns `400 "Invalid limit"`; **[Not stated]** in S1 or S2, which list only Search as having a new limit, so the date and old value are unconfirmed. Either way: send `limit` ≤ 10 and paginate with `offset`. | S25 |
+| Top items `GET /me/top/{type}` | `limit` max 50, default 20; `time_range` = `short_term`, `medium_term` (default), `long_term`. **[Verified]** | S26 |
+| Recently played `GET /me/player/recently-played` | `limit` max 50, default 20; cursors `after` / `before` (Unix ms), mutually exclusive. **[Verified]** | S27 |
+| Add items `POST /playlists/{id}/items` | Max 100 items per request. **[Verified]** | S29 |
+| Create playlist `POST /me/playlists` | `public` **defaults to `true`**: we must send `public: false` explicitly. **[Verified]** | S28 |
 | Track | Removed `available_markets`, `linked_from`, `popularity`. `external_ids` (ISRC) was removed in February, then **reverted** in March: still available. | S1, S2, S3 |
 | Album | Removed `album_group`, `available_markets`, `label`, `popularity`. `external_ids` reverted (still available). | S1, S2, S3 |
 | Artist | Removed `followers`, `popularity`. | S1, S2 |
@@ -118,9 +133,26 @@ All verified in S2 on 2026-12-01.
 | Token lifetime | Access token 1 hour. Refresh token valid **6 months from the user's authorization**, not extended by refreshing; then the user must log in again. A refresh may or may not return a new refresh token (store it if returned). Revoked/expired returns `invalid_grant`. **[Verified]** | S11 |
 | Redirect URIs | Must match the registered URI exactly. HTTPS required, except loopback IP literals (`http://127.0.0.1:PORT`, `http://[::1]:PORT`). **`localhost` is not allowed.** Enforced for new apps since 2025-04-09. **[Verified]** | S8 |
 | Custom URI schemes (e.g. `vibetogether://callback`) | **[Not stated]** on the Web API redirect page. The Apps page (S6) gives iOS custom-scheme rules, and the Android docs (S14) use `yourcustomprotocol://callback`. Must be tested in our dashboard before we design the Android login around it. | S6, S8, S14 |
+| Authorization Code flow (server) | `state` is "Optional, but strongly recommended" against CSRF; on mismatch the app "should reject the request and stop the authentication flow." Token exchange: `POST /api/token` with `Authorization: Basic <base64 client_id:client_secret>`, form-encoded `grant_type=authorization_code`, `code`, `redirect_uri`. `expires_in` is in **seconds**. **[Verified]** | S24 |
+| Refresh request | `POST /api/token`, `grant_type=refresh_token`, `refresh_token`; Basic header for Authorization Code apps, `client_id` in the body only for PKCE. Response fields are snake_case (`access_token`, `expires_in`, `refresh_token`, `scope`). If `refresh_token` is absent, keep the old one. **[Verified]** | S11 |
+| Rate limits | Counted per app over a **rolling 30-second window**; exceeding it returns `429`, normally with `Retry-After` **in seconds**. Limit is lower in Development Mode (no numbers given). Dev Mode quota is a separate mechanism (see 1.1). Suggested strategies: back off for `Retry-After`, store playlist `snapshot_id` to skip refetches, lazy loading. (The page still recommends batch endpoints such as Get Multiple Albums, which S2 lists as removed.) **[Verified]** | S23 |
 | Android registration | Dashboard needs the Android package name and app fingerprint (SHA). **[Verified]**, details on a page not yet read. | S6, S13 |
 
 **[Inference] for VibeTogether:** The project rule "tokens are managed server-side" fits the plain Authorization Code flow done by a Supabase Edge Function (secret in function secrets, never in the app). PKCE from the app is the alternative if we want no secret at all, but then refresh tokens would need to be sent to the server anyway. This is a decision for the architecture ADR. Also, the 6-month refresh limit means stored tokens expire on their own, which is good for privacy.
+
+### 1.6 Scopes per endpoint we plan to use
+
+| Endpoint | Scope(s) listed | Source |
+|----------|-----------------|--------|
+| `GET /me/top/{type}` | `user-top-read` **[Verified]** | S22, S26 |
+| `GET /me/player/recently-played` | `user-read-recently-played` **[Verified]** | S22, S27 |
+| `POST /me/playlists` | `playlist-modify-public`, `playlist-modify-private`; "To be able to create private playlists, the user must have granted the playlist-modify-private scope." **[Verified]** | S22, S28 |
+| `POST /playlists/{id}/items` | `playlist-modify-public`, `playlist-modify-private` **[Verified]** | S22, S29 |
+| `GET /playlists/{id}` | **[Not stated]**: the scopes section could not be confirmed. S22 lists `playlist-read-private` only for the *list* endpoints (`GET /me/playlists`), not for Get Playlist. Test with a private playlist the user owns. | S22, S30 |
+| `GET /me` | Reference lists `user-read-private` and `user-read-email`, but those scopes grant `product`/`country` and `email`, which S2 removed from the response. Whether `GET /me` works with neither scope is **[Not stated]**; test. | S22, S31, S2 |
+| `GET /artists/{id}/albums` | No scope named (page shows only "OAuth 2.0"). | S25 |
+
+The Scopes page (S22) does not itself say "request only what you need"; that rule comes from the Developer Policy §I.1.1 (S16), see 4.1.
 
 ---
 
@@ -289,4 +321,6 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/documentati
 2. Does the Artist object still include `genres` and `images`? (Check the Get Artist reference.)
 3. Do Web API Player endpoints and App Remote require Premium for the *user*? (Reference pages not read.)
 4. Exact Development Mode quota numbers (not published, S9).
-5. Is `GET /me/top/{type}` limit/time-range unchanged? (Reference page not read.)
+5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S26, section 1.4).
+6. Does `GET /me` work without `user-read-private`? Does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (Section 1.6; test in our dashboard app.)
+7. Was the artist-albums `limit` really lowered from 50 in February 2026? (Section 1.4; does not change our design.)
