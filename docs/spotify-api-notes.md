@@ -33,10 +33,12 @@ Legend used in this file:
 | S17 | [pub.dev: spotify_sdk](https://pub.dev/packages/spotify_sdk) | 2026-12-01 |
 | S18 | [pub.dev: spotikit](https://pub.dev/packages/spotikit) | 2026-12-01 |
 | S19 | [pub.dev: flutter_spotify_remote](https://pub.dev/packages/flutter_spotify_remote) | 2026-12-01 |
+| S20 | [Spotify Developer Terms](https://developer.spotify.com/terms) (Version 10, effective 15 May 2025) | 2026-12-01 |
+| S21 | [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) | 2026-12-01 |
 
 None of the Spotify pages show their own "last updated" date (only "© 2026 Spotify AB"), which is why the check date matters.
 
-**Not read yet** (linked from the pages above, needed later): [Developer Terms](https://developer.spotify.com/terms) (the Policy delegates data rules to it), [Scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes), [Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits), the Branding Guidelines, the Android application-fingerprints page, and the individual endpoint reference pages (including the Premium requirement on Player endpoints).
+**Not read yet** (linked from the pages above, needed later): [Scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes), [Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits), the Android application-fingerprints page, and the individual endpoint reference pages (including the Premium requirement on Player endpoints).
 
 ---
 
@@ -188,9 +190,9 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 
 ---
 
-## 4. Developer Policy rules relevant to us
+## 4. Developer Policy, Terms and Branding rules relevant to us
 
-Source: [Spotify Developer Policy](https://developer.spotify.com/policy), effective 15 May 2025, checked 2026-12-01 (S16). Data-handling details are delegated to the [Developer Terms](https://developer.spotify.com/terms), **not read yet**.
+Sources: [Spotify Developer Policy](https://developer.spotify.com/policy), effective 15 May 2025 (S16, "§"), and [Spotify Developer Terms](https://developer.spotify.com/terms), Version 10, effective 15 May 2025 (S20, "T"), both checked 2026-12-01. The Policy delegates data handling to the Terms, so section 4.3 is the stricter, more detailed source.
 
 ### 4.1 Storing and handling data
 
@@ -207,7 +209,7 @@ Source: [Spotify Developer Policy](https://developer.spotify.com/policy), effect
 | §III.11 Core experience | Must not mimic or replace a core Spotify experience; must add independent value. | Our value is the group taste blend. Spotify's own "Blend" / Jam exist, so the portfolio story should stress what's different. |
 | §III.8 Children | No products aimed at children. | Fine. |
 
-No specific retention periods or cache limits appear in the Policy itself. **[Not stated]**, check the Developer Terms.
+The Policy itself gives no retention periods or cache limits; those are in the Terms (section 4.3).
 
 ### 4.2 Display and branding
 
@@ -218,8 +220,66 @@ No specific retention periods or cache limits appear in the Policy itself. **[No
 | §II.4.3 Not standalone | Metadata/cover art must not be offered as a standalone product. |
 | §II.5 Streaming display | When playing, show the relevant cover art and metadata. |
 | §II.1 Endorsement | Do not imply Spotify or any artist endorses the app. |
+| §II.3 Misleading use | Do not confuse anyone about which artist, creator or user is associated with Spotify Content. (Relevant to Demo Mode personas and to manual language corrections: we must never show content under the wrong artist.) |
 | §VI.2 Naming | App name must not start with "Spot" or be confusable with Spotify. "VibeTogether" is fine. |
 | §IV.2 Commercial | A streaming app may not be commercial (no selling, ads, in-app payments). Fine for a portfolio project. |
+
+### 4.3 Developer Terms (data, storage, licence)
+
+Source: [Spotify Developer Terms](https://developer.spotify.com/terms), Version 10, effective 15 May 2025 (S20), checked 2026-12-01. All rows **[Verified]**. Quotes are short extracts; read the source for full wording.
+
+| Section | What it says | Meaning for us |
+|---------|--------------|----------------|
+| T III.1.i | The licence covers SDAs that follow the Branding Guidelines, "for private personal use," on Approved Devices, under the Developer Policy. | A friends-only portfolio app fits. Anything public or commercial would not. |
+| T III.1.ii | Spotify Content may be used only "for the sole purpose of operating the SDA." | No reuse of data for anything else (e.g. analytics for the portfolio). |
+| T IV.2.1.i | No training or feeding ML/AI models with Spotify Content. | Same as Policy §III.14: rule-based language detection only. |
+| T IV.2.1.ii | No modifying or derivative works of Spotify Content. "You may adjust the size of metadata or cover art as necessary." | Cover art may only be **resized**. No crops, blurs, overlays. (The coordinator's note cited this as IV.2.2.ii; on the page it is IV.2.1.ii. IV.2.2 is "Unauthorized access".) |
+| T IV.2.5 | No transfer of Spotify Content or derived data, "including aggregate, anonymous or derivative data," to ad networks or data brokers, even with consent. Hosting providers as processors are allowed. | Supabase as our host is fine. No analytics/ads SDKs that receive listening data. |
+| T IV.3.1.i | Do not "store, aggregate or create compilations or databases of Spotify Content, other than as strictly necessary to operate your SDA." Keep data current, delete older data. "Do not store Spotify Content indefinitely." | **Key constraint for the data model.** Store only what a live session needs and delete it when the session ends. No permanent artist catalogue. Per-artist language corrections need a retention rule we must justify (to discuss in the data-model ADR). |
+| T IV.3.1.ii | Spotify Personal Data is stored and deleted per Section V. | |
+| T IV.3.2 | Caching only as "strictly necessary to enhance the performance" of the SDA, and only for (i) metadata and cover art or (ii) Premium-only Conditional Downloads. | Only temporary caching of metadata and cover art. Audio is never cached. |
+| T V.8 | A working, easily accessible way to disconnect Spotify at any time; on disconnect, "delete and no longer request or process any of that user's Spotify Personal Data." | A "Disconnect Spotify" feature is mandatory, not optional. |
+| T V.10 | Industry-standard security before using the Platform. | |
+| T V.12 | "You must display a privacy policy to end users before they install or signup to your SDA." It must cover data collected, use, sharing, contact, and cookies. | The privacy policy must be shown **before sign-up**, so it is an MVP screen/link, not a later add-on. |
+| T IX.7 | No suggestion of partnership or endorsement by Spotify without written approval. | |
+| T IX.8.5 | Spotify may suspend access for permissions unused for a "90-day period." | If the demo app sits idle for 3 months, the real Spotify integration may stop working. Plan to log in now and then. |
+| T IX.8.7 | On termination, stop using the Platform and "delete all Spotify Content (including Spotify Personal Data)," including on servers. | |
+| T IX.4–IX.6, IX.9–IX.11, X | Export law, no assignment, affiliates as third-party beneficiaries, severability, California/Swedish law, no waiver, individual arbitration with class-action waiver. | Legal boilerplate; no design impact. |
+
+**Appendix A (Data Protection Appendix)** applies to anyone who processes Spotify Personal Data. Key lines:
+
+| Section | What it says |
+|---------|--------------|
+| A.2 | We are an **independent controller** and must meet GDPR-level obligations wherever we are. |
+| A.3 | Transfers outside the EEA/UK must be lawful (EU SCCs). Retention is "As set out in your privacy policy." |
+| A.4 | Process "only as is strictly necessary for the provision of your SDA." Notify Spotify immediately of a breach or suspected breach. |
+| A.5 | (a) Tell users what data is accessed and why. (b) Easy disconnect. (c) On disconnect or Spotify's request, stop access and "delete the applicable Spotify Personal Data in your possession or control within five (5) days." |
+| A.6 | Appropriate technical, administrative and organisational security measures. |
+| A.8 | No processing outside the Developer Agreement, and no making Personal Data available "for any valuable consideration (monetary or otherwise)." |
+| A.9 | Notify security@spotify.com "without undue delay (and in any event within twenty-four (24) hours)" of suspected loss or unauthorised access. |
+
+**[Inference] for VibeTogether:**
+
+- **Deletion within 5 days of disconnect** is a hard requirement. Simplest compliant design: delete immediately and synchronously on disconnect (tokens, listening data, session rows), with a scheduled cleanup job as a safety net.
+- Session data should be deleted when the session ends, which satisfies "no indefinite storage" and "strictly necessary."
+- Our privacy policy must state retention periods, because A.3 points to it.
+- **Demo Mode:** shipping real artist names and cover art inside the APK would be a stored compilation of Spotify Content outside a user session (T IV.3.1.i), and showing it without links back would break §II.4.2. Fictional artists and generated artwork avoid the question. This is an open decision.
+
+### 4.4 Branding Guidelines
+
+Source: [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) (S21), checked 2026-12-01. No date on the page. All rows **[Verified]**.
+
+| Topic | Rule |
+|-------|------|
+| Attribution | Any Spotify metadata (artist, album, track names, artwork, playback) "must always be accompanied by the Spotify brand," using the logo, in browsing and playing views. |
+| Logo | Use the full logo (icon + wordmark); icon alone only when space is short or the brand is established. Green logo only on black or white; otherwise monochrome (black on light, white on dark). Clear space = half the icon's height. Minimum 70px (logo) / 21px (icon). Never rotate, stretch, recolour, or use in a sentence. Official logo files are downloadable from the page. |
+| Cover art | Only Spotify-provided artwork, in original form: no cropping, animation, distortion, blur, overlays, text or controls on top. Corner radius 4px (small/medium screens) or 8px (large). Omitting artwork is OK when space is short. |
+| Linking back | Metadata and playback must link to Spotify, opening the Spotify app when installed. Button text: "OPEN SPOTIFY", "PLAY ON SPOTIFY" or "LISTEN ON SPOTIFY"; "GET SPOTIFY FREE" if not installed. |
+| Metadata | Show names as Spotify provides them, legible and unaltered. Truncation allowed if users can see the full text. Design for 25 chars (playlist/album), 18 (artist), 23 (track). Show explicit badges using the `explicit` field (required in South Korea). |
+| App name and logo | Name must not include or sound like "Spotify"; "for Spotify" is acceptable without implying endorsement. Our logo must not use Spotify Green, the circle, or the waves. No co-branding. |
+| Fonts | Platform default sans-serif, then Helvetica Neue / Helvetica / Arial. |
+
+**[Inference] for VibeTogether:** Every screen that shows artist names or art (shared artist list, voting, preview playlist) needs Spotify attribution and links back to Spotify. The final playlist screen gets an "OPEN SPOTIFY" button. Our app's colour palette should avoid Spotify Green as the primary colour.
 
 ---
 
@@ -228,6 +288,6 @@ No specific retention periods or cache limits appear in the Policy itself. **[No
 1. Do custom-scheme redirect URIs (e.g. `vibetogether://callback`) work for our Development Mode app? (S8 silent, S14 uses one.)
 2. Does the Artist object still include `genres` and `images`? (Check the Get Artist reference.)
 3. Do Web API Player endpoints and App Remote require Premium for the *user*? (Reference pages not read.)
-4. What do the Developer Terms say about caching and retention of user data?
-5. Exact Development Mode quota numbers (not published, S9).
-6. Is `GET /me/top/{type}` limit/time-range unchanged? (Reference page not read.)
+4. Exact Development Mode quota numbers (not published, S9).
+5. Is `GET /me/top/{type}` limit/time-range unchanged? (Reference page not read.)
+6. Can Demo Mode use real artist names and cover art, given T IV.3.1.i and Policy §II.4? (Decision, not a lookup; see section 4.3.)
