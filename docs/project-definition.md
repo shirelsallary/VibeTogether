@@ -192,12 +192,12 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 2. **Test with our app:** `DELETE /me/library` with a playlist URI removes the host's playlist (documented as unfollowing; endpoint is on the "still available" list; Development Mode not mentioned). (D23, notes §1.6)
 3. **Test with our app:** `PUT /me/library` with a playlist URI, for "Save to my Spotify". (D24, notes §1.6)
 4. Playlist description length. (`public: false` on create and later changes via `PUT /playlists/{id}` are confirmed, notes §1.6.)
-9. **Test early:** what the Spotify client does when the playlist that is playing is edited. Replacing only unplayed tracks means `DELETE` + `POST` with a position on `/playlists/{id}/items`, because `PUT .../items` with URIs overwrites the whole playlist (max 100). (D23, notes §1.6, §1.7)
-10. All required scopes must be requested at the first Spotify connection (list in notes §1.6).
-5. Whether Spotify offers a token revoke endpoint, and the link to the connected-apps page.
-6. `pg_cron` availability on the Supabase free tier.
-7. Spotify Blend and Jam descriptions (for §5), against Spotify's current pages.
-8. **Test with our app:** the error a non-Premium user gets on a playback command. The Web API Player endpoints require Premium but no page names the error; the App Remote pages don't mention Premium. (D21, notes §1.7)
+5. **Test early:** what the Spotify client does when the playlist that is playing is edited. Replacing only unplayed tracks means `DELETE` + `POST` with a position on `/playlists/{id}/items`, because `PUT .../items` with URIs overwrites the whole playlist (max 100). (D23, notes §1.6, §1.7)
+6. All required scopes must be requested at the first Spotify connection (list in notes §1.6).
+7. Whether Spotify offers a token revoke endpoint, and the link to the connected-apps page.
+8. `pg_cron` availability on the Supabase free tier.
+9. Spotify Blend and Jam descriptions (for §5), against Spotify's current pages.
+10. **Test with our app:** the error a non-Premium user gets on a playback command. The Web API Player endpoints require Premium but no page names the error; the App Remote pages don't mention Premium. (D21, notes §1.7)
 
 The Developer Terms (incl. IX.4 onward and Appendix A) and the Branding Guidelines are read and verified in `docs/spotify-api-notes.md` §4.3 and §4.4; this document relies on them.
 
