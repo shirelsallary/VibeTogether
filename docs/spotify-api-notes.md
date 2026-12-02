@@ -308,7 +308,7 @@ Sources: [Spotify Developer Policy](https://developer.spotify.com/policy), effec
 4. Never exported or sent anywhere.
 5. Used only to select and order tracks within the current session.
 
-**[Inference], not legal advice:** our reading is that §III.13 targets products that create and keep or expose new listenership metrics or user profiles, and these limits keep the score a transient input to one session's playlist. The Policy text says "for any purpose", so this stays a judgment call; the limits keep it as narrow as possible, and any change to them needs a new decision.
+**Conscious risk decision (2026-12-02). [Inference], not legal advice.** Under a strict reading of §III.13's "for any purpose", any playlist built from listening data involves some analysis, including counting overlap and choosing top tracks, so no design option is risk-free. We accept that risk on these grounds: the app uses Spotify data only to operate its core feature (T III.1.ii, "for the sole purpose of operating the SDA"), it creates no data product (nothing is kept, shown as statistics, profiled or shared), and the five limits above contain the risk. Any change to the limits needs a new decision.
 
 The Policy itself gives no retention periods or cache limits; those are in the Terms (section 4.3).
 
