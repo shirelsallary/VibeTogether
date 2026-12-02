@@ -128,12 +128,18 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 
 ### 3.6 "Start without waiting" [D20, S2]
 
-- **SR-START-01** The first build runs automatically when all participants are done.
-- **FR-START-02** The host can tap "Start without waiting" once **more than half** of the participants are done. The host counts like any other participant, and does not have to be among those done.
-  - *Given* a 4-person session with 2 done, *then* the button is disabled and shows "2 of 4 done, 3 needed".
-  - *Given* 3 of 4 done, *then* the button is enabled.
-- **FR-START-03 (escape hatch)** If the majority is not reached within `START_ESCAPE_MINUTES` after the host tapped "Done voting", the button unlocks anyway. Participants who finish later are included through recalculation.
-  - **[OPEN]** Raised 2026-12-02, awaiting a decision: (a) in large groups the hatch lets the host start with only their own votes (proposed variant: require at least one other done, except in 2-person sessions); (b) the default value: 2 min (example given) vs. 5 min (proposed, since voting on 80–150 artists can take longer), with the counter showing a countdown.
+- **SR-START-01** The first build runs automatically when all participants are done. **[OPEN, O-9]** whether "all participants" uses the same denominator as FR-START-02.
+- **SR-START-02 (denominator)** For the threshold, participants = those who connected Spotify and haven't left. Participants shown as "(left)" (including those who disconnected Spotify) don't count, in the denominator or as done.
+- **FR-START-03 (majority)** The host can tap "Start without waiting" once **more than half** of the participants are done. The host counts like any other participant, and does not have to be among those done for this route. The button unlocks **immediately** when the majority is reached, even if the escape-hatch timer is still running.
+  - *Given* a 4-person session with 2 done, *then* the button is disabled and shows the counter (e.g. "2 of 4 done, 3 needed").
+  - *Given* 3 of 4 done, *then* the button is enabled at once.
+- **FR-START-04 (escape hatch)** If the majority is not reached within `START_ESCAPE_MINUTES = 5` after the host **first** tapped "Done voting", the button unlocks anyway, even if the host is the only one done. Participants who finish later are included through recalculation [D20].
+  - The timer starts the first time the host taps "Done voting". It does not reset when the host changes votes or when someone new joins.
+  - After a host transfer [D22], the timer runs from when the new host taps "Done voting", or from the transfer if the new host is already done.
+  - **Accepted trade-off:** the host may start alone. The first tracks may then lean toward the host, and played tracks never change. Late voters are handled by recalculation, and the soft tilt toward the least-represented participant (§4.8) limits the bias. A rule requiring at least one other person was rejected, because it brings back the deadlock the escape hatch exists to prevent (e.g. nobody else in a group of 5 ever votes).
+- **FR-START-05 (visibility)** All participants see the progress counter, and the countdown once it exists. The host sees them on the disabled button; the others see a status line, e.g. "2/5 done · host can start in 3:12".
+  - The counter shows a **number only**, never who hasn't finished.
+  - Before the host taps "Done voting", only the counter is shown; the countdown appears once the host is done.
 
 ### 3.7 Approval (review) [D4, S2]
 
@@ -255,7 +261,7 @@ All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session p
 | `RANK_POINTS_BASE` | 51 (points = base − rank) | 4.5 |
 | `SIMILAR_SCORE_TOLERANCE` | 10% | 4.8 |
 | `MAX_OVERRUN_MINUTES` | 5 | 4.6 |
-| `START_ESCAPE_MINUTES` | **[OPEN]** 2 or 5 | 3.6 |
+| `START_ESCAPE_MINUTES` | 5 | 3.6 |
 | `HOST_DISAPPEAR_MINUTES` | **[OPEN]** (Q11) | 3.10 |
 
 ---
@@ -278,7 +284,7 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 
 | # | Question | Status |
 |---|---|---|
-| O-1 | "Start without waiting" escape hatch: large-group behaviour and default minutes (§3.6) | Asked 2026-12-02 |
+| O-1 | "Start without waiting" threshold and escape hatch (§3.6) | **Resolved 2026-12-02** (D20 updated in PR #4) |
 | O-2 | Host disappearance: detection rule and timeout (Q11) | Asked 2026-12-02 |
 | O-3 | Extension choices (which lengths the host can pick) | To ask |
 | O-4 | Language detection rules (rule-based, Unicode script; Policy §III.14 forbids ML) | To ask |
@@ -286,6 +292,7 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 | O-6 | Does a not-yet-done participant's pool count (overlap, fallback) before they tap "Done"? | To ask |
 | O-7 | State machine gaps (§2.2, §2.3) | To ask |
 | O-8 | Non-functional targets (§6) | To ask |
+| O-9 | Does the automatic first build ("all participants done", SR-START-01) use the same denominator as the threshold (connected, not left)? Otherwise a leaver who never voted blocks it. | Raised 2026-12-02 |
 
 Spotify items still to verify are listed in definition §14 and notes §5.
 
@@ -298,7 +305,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 | D11 (rev.) | FR-SRC-01…07, FR-ACC-03 |
 | D12 | §2.2, §3.11 |
 | D19 | FR-ACC-03, FR-SRC-04…06 |
-| D20 | FR-VOTE-*, SR-VOTE-03, FR-START-*, SR-RECALC-*, SR-BUILD-11, -20, -21 |
+| D20 | FR-VOTE-*, SR-VOTE-03, SR-START-*, FR-START-*, SR-RECALC-*, SR-BUILD-11, -20, -21 |
 | D21 | §2.1 `playback_blocked`, §3.8 |
 | D22 | FR-ACC-03, §3.10 |
 | D25 | FR-ACC-05 |
