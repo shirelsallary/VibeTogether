@@ -64,7 +64,8 @@ Derived from D4, D12, D20–D23 and stage 2 decisions. Shown for review; gaps ar
 | From | Event | To | Who |
 |---|---|---|---|
 | — | Create session | `collecting` | Any allowlisted, connected user not in another active session |
-| `collecting` | All participants done | `review` (first build runs) | System |
+| `collecting` | All participants done (SR-START-01) | `review` (first build runs) | System |
+| `collecting` | A participant leaves or disconnects and the rest are all done (SR-START-01) | `review` (first build runs) | System |
 | `collecting` | "Start without waiting" (§3.6) | `review` | Host |
 | `review` | Rebuild | `review` | Host |
 | `review` | Start playing | `playing` | Host |
@@ -75,7 +76,7 @@ Derived from D4, D12, D20–D23 and stage 2 decisions. Shown for review; gaps ar
 | any non-terminal | End session | `ended` | Host [D12] |
 | any non-terminal | 12 hours without activity [D13] | `ended` | System (cleanup job) [D16] |
 
-**[OPEN]** What "End/Extend" does if the host never answers, other than the 12-hour rule; whether `finished_playback` can also be reached from `playback_blocked`; what happens to `collecting` if every participant leaves.
+**[OPEN]** What "End/Extend" does if the host never answers, other than the 12-hour rule; whether `finished_playback` can also be reached from `playback_blocked`. *(Resolved: if everyone else leaves during `collecting`, the host alone behaves like a 1-person session, SR-START-01.)*
 
 ### 2.3 Who can do what in each state
 
@@ -128,7 +129,10 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 
 ### 3.6 "Start without waiting" [D20, S2]
 
-- **SR-START-01** The first build runs automatically when all participants are done. **[OPEN, O-9]** whether "all participants" uses the same denominator as SR-START-02.
+- **SR-START-01** The first build runs automatically when all participants are done, using the same denominator as SR-START-02 (connected Spotify and not left) [O-9, resolved].
+  - "All participants done" is re-evaluated on "Done voting" **and** whenever a participant leaves or disconnects Spotify. If the leaver was the last one not done, the first build runs at that moment.
+  - If everyone except the host leaves, the host alone behaves like a 1-person session: the first build runs when the host is done.
+  - **Accepted trade-off:** someone who joined but hasn't connected Spotify yet isn't counted, so the first build may run without them. They are included through the review banner (§3.7) or recalculation (§3.9).
 - **SR-START-02 (denominator)** For the threshold, participants = those who connected Spotify and haven't left. Participants shown as "(left)" (including those who disconnected Spotify) don't count, in the denominator or as done.
 - **FR-START-03 (majority)** The host can tap "Start without waiting" once **more than half** of the participants are done. The host counts like any other participant, and does not have to be among those done for this route. The button unlocks **immediately** when the majority is reached, even if the escape-hatch timer is still running.
   - *Given* a 4-person session with 2 done, *then* the button is disabled and shows the counter (e.g. "2 of 4 done, 3 needed").
@@ -292,7 +296,8 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 | O-6 | Does a not-yet-done participant's pool count (overlap, fallback) before they tap "Done"? | To ask |
 | O-7 | State machine gaps (§2.2, §2.3) | To ask |
 | O-8 | Non-functional targets (§6) | To ask |
-| O-9 | Does the automatic first build ("all participants done", SR-START-01) use the same denominator as the threshold (connected, not left)? Otherwise a leaver who never voted blocks it. | Raised 2026-12-02 |
+| O-9 | Does the automatic first build ("all participants done", SR-START-01) use the same denominator as the threshold (connected, not left)? | **Resolved 2026-12-02:** yes; re-evaluated on leave/disconnect |
+| O-10 | Can someone be in a session without a connected Spotify account? The definition flow has Connect Spotify before joining (§7 steps 2–4), and a disconnect takes you out of the session (D19). If not, the SR-START-01 trade-off about not-yet-connected joiners never occurs. | Raised 2026-12-02 |
 
 Spotify items still to verify are listed in definition §14 and notes §5.
 
