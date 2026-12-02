@@ -1,0 +1,379 @@
+# VibeTogether: Requirements
+
+**Stage:** 2 of 5 (Requirements)
+**Status:** Work-in-progress draft. Pushed early so decisions are saved; sections marked **[OPEN]** or **[TODO]** are not decided yet.
+**Date:** 2026-12-02
+**Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
+**Depends on:** PR #4 (Track sources replaces "why this track"; limits for the internal ranking score). This document already uses the PR #4 wording.
+
+This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
+
+---
+
+## 1. Conventions
+
+### 1.1 Requirement formats
+
+| Kind | Format | Example ID |
+|---|---|---|
+| Something a person does | User story + Given/When/Then acceptance criteria | `FR-VOTE-02` |
+| System behaviour (algorithm, cleanup, security) | "The system shall…" rule | `SR-BUILD-05` |
+| Quality attribute | Measurable target | `NFR-SEC-01` |
+
+Each requirement links to the D-number it comes from (e.g. `[D20]`) or to the stage 2 decision that created it (`[S2]`).
+
+### 1.2 Glossary
+
+| Term | Meaning |
+|---|---|
+| **Session** | One group listening event, from "Create session" to session end. A user can be in only one active session [D20]. |
+| **Host** | The participant whose Spotify account owns the playlist and plays it. Needs Premium [D21]. |
+| **Participant** | Any member of a session, including the host. |
+| **Pool** (a participant's) | That participant's top tracks (short, medium, long term) and recently played tracks, fetched for this session only [D5]. Not the user's Spotify "library". |
+| **Session pool** | The union of all participants' pools, de-duplicated by track. |
+| **Shared artist list** | Artists with at least one track in the session pool [D20]. |
+| **Overlap** (of an artist or track) | How many participants have it in their pool. |
+| **Done** | A participant has tapped "Done voting". Our reading of D20: only then do their current votes and language selections count (to confirm with O-6, §8). |
+| **Build** | Running the algorithm (§4) to produce an ordered list of tracks for a target duration. |
+| **Draft** | The result of the first build, shown to the host before "Start playing" [D4]. |
+| **Rebuild** | The host re-runs the build during review with a new seed; no Spotify calls [D4]. |
+| **Recalculation** | During playback, rebuilding only the not-yet-played part to fill the remaining time [D20]. |
+| **Extension** | Appending a newly built part after "Extend" [D12]. |
+| **Seed** | The random seed for a build. Affects only tie-breaks, choices among similar candidates and ordering, never weights [S2]. |
+| **Track sources** | The per-track button listing participant names in two groups [D11, PR #4]. |
+
+---
+
+## 2. Session state machine **[DRAFT]**
+
+Derived from D4, D12, D20–D23 and stage 2 decisions. Shown for review; gaps are marked.
+
+### 2.1 States
+
+| State | Meaning |
+|---|---|
+| `collecting` | Session created. Participants join, connect, select languages and vote. No build yet. |
+| `review` | The draft exists. The host can Rebuild or Start playing. Joining and voting continue. |
+| `playing` | The playlist exists in the host's Spotify account and is playing (or should be). Recalculation is active. |
+| `playback_blocked` | Like `playing`, but playback is paused because no host with Premium is available [D21]. Voting and recalculation continue. |
+| `finished_playback` | The playlist reached its end. The host sees "End session" / "Extend" [D12]. |
+| `ended` | Terminal. Playlist saved or removed [D23]; session data deleted [§9 of the definition]. |
+
+### 2.2 Transitions
+
+| From | Event | To | Who |
+|---|---|---|---|
+| — | Create session | `collecting` | Any allowlisted, connected user not in another active session |
+| `collecting` | All participants done (SR-START-01) | `review` (first build runs) | System |
+| `collecting` | A participant leaves or disconnects and the rest are all done (SR-START-01) | `review` (first build runs) | System |
+| `collecting` | "Start without waiting" (§3.6) | `review` | Host |
+| `review` | Rebuild | `review` | Host |
+| `review` | Start playing | `playing` | Host |
+| `playing` | Premium-required error with no Premium successor | `playback_blocked` | System [D21] |
+| `playback_blocked` | A Premium host takes the role | `playing` | Transfer host or Take over as host (§3.10) |
+| `playing` / `playback_blocked` / `finished_playback` | Host transfer | same state; the new host's playlist keeps played tracks and rebuilds the upcoming part (FR-HOST-05) | Transfer host or Take over as host |
+| `playing` (updates paused) | Take over as host, and the SR-HOST-09 estimate passes the end of the playlist | `finished_playback` | Participant (case 1) |
+| `playing` | Last track finished | `finished_playback` | System |
+| `finished_playback` | Extend (host picks a length) | `playing` | Host [D12] |
+| any non-terminal | End session | `ended` | Host [D12] |
+| any non-terminal | The host is alone (SR-START-02 denominator) and leaves, disconnects Spotify, deletes their account, or their token fails definitively (FR-HOST-07) | `ended` | Host / System |
+| any non-terminal | 12 hours without activity [D13] | `ended` | System (cleanup job) [D16] |
+
+**[OPEN]** What "End/Extend" does if the host never answers, other than the 12-hour rule; whether `finished_playback` can also be reached from `playback_blocked`. *(Resolved: if everyone else leaves during `collecting`, the host alone behaves like a 1-person session, SR-START-01.)*
+
+### 2.3 Who can do what in each state
+
+| Action | collecting | review | playing / blocked | finished_playback |
+|---|---|---|---|---|
+| Join (code / QR) | ✓ | ✓ | ✓ | **[OPEN]** |
+| Select languages, vote, "Done voting" | ✓ | ✓ (banner, §3.7) | ✓ (triggers recalculation) | **[OPEN]** |
+| Language correction | ✓ | ✓ | ✓ | ✓ |
+| Leave | ✓ | ✓ | ✓ | ✓ |
+| Start without waiting (host) | ✓ (§3.6) | — | — | — |
+| Rebuild (host) | — | ✓ | — (no manual rebuild during playback [D4]) | — |
+| Start playing (host) | — | ✓ | — | — |
+| Transfer host (host) | ✓ | ✓ | ✓ | ✓ |
+| Take over as host (non-host, §3.10) | ✓ | ✓ | ✓ | ✓ |
+| Extend (host) | — | — | — | ✓ |
+| End session (host) | ✓ | ✓ | ✓ | ✓ |
+| Open "Track sources" | — | ✓ | ✓ | ✓ |
+
+### 2.4 Host token lost: playlist updates paused (derived)
+
+Not a separate state: a condition that can hold in any non-terminal state, from a host's definitive token failure (FR-HOST-06) until a new host takes the role. Derived from existing rules on 2026-12-02; items marked *derived* follow from those rules and are listed for review.
+
+| Action | While paused | Rule it follows from |
+|---|---|---|
+| Banner for everyone: "Playlist updates are paused until someone takes over as host." | Shown | FR-HOST-08 |
+| Join, select languages, vote, "Done voting", language correction, leave, Track sources | Allowed | They don't need the host's token; votes count when the upcoming part is rebuilt on transfer (FR-HOST-05) |
+| Recalculation | Not run; no queue | Can't edit the playlist; the rebuild on transfer uses current votes (FR-HOST-05) |
+| First build (`collecting`) | Runs as usual | Needs no Spotify calls (§4) |
+| Rebuild, Start playing, Extend | Wait for the new host | *Derived:* Start playing and Extend need the host's Spotify; Rebuild is left to the new host, who will approve and play it |
+| "Take over as host" | Transfers **immediately**: no request, no Keep / Hand over, no countdown (FR-HOST-03, case 1) | O-14: the old host has no token and, per SR-TOKEN-01, has left; there is nothing to decline |
+| Transfer host (old host chooses a successor) | Allowed | FR-HOST-06 |
+| End session (old host) | Allowed, with the FR-HOST-06 limitation (playlist stays as it is) | *Derived* from D12 (host can end any time) and FR-HOST-07 |
+| Playback on the old host's phone | May continue; the app can't stop it | *Known limitation:* no token means no player control; people in the room stop it by hand after a transfer |
+| 12-hour inactivity | Still applies; participant writes keep the session alive | D13, D16 |
+
+---
+
+## 3. Functional requirements
+
+> Areas are listed in flow order. Acceptance criteria are written so they become tests directly. Sections marked **[TODO]** will be filled from the remaining questions and D-decisions before the PR is ready.
+
+### 3.1 Accounts and Spotify connection [D2, D15, D17, D25] **[TODO: full stories]**
+
+- **FR-ACC-01** Sign up / sign in with an app account; the privacy policy is shown before signup (T V.12). Method decided in stage 3.
+- **FR-ACC-02** Connect Spotify via Authorization Code flow, server-side; all required scopes requested at first connection (definition §14 item 6).
+- **FR-ACC-03** Disconnect Spotify: tokens and Spotify Personal Data deleted immediately and synchronously.
+  - *Given* a participant in an active session, *when* they disconnect Spotify, *then* they leave the session, their pool is deleted, they are removed from the "Has this track in their music" group and shown in "Voted for this artist" with "(left)" [D11, D19].
+  - *Given* they reconnect later, *when* they rejoin the same session, *then* their data is fetched again.
+  - *Given* the disconnecting user is the host, *then* they choose a successor first (FR-HOST-02).
+- **FR-ACC-04** Delete account [D17]; a host must choose a successor first (FR-HOST-02).
+- **SR-TOKEN-01 (refresh failures)** Only a **definitive** refresh failure (Spotify rejects the refresh token, e.g. `invalid_grant` after the user revoked access) counts as a disconnect: the participant leaves the session as in D19 (pool deleted, shown as "(left)", out of the denominator) and can rejoin after reconnecting. **Transient** failures (network loss, 5xx, 429) never remove anyone; they are retried. See §5, "expired or revoked token". A host's definitive failure follows FR-HOST-06.
+- **FR-ACC-05** Not on the allowlist: a 403 on the first data fetch shows the allowlist screen, disconnects Spotify (tokens deleted at once) and offers Demo Mode [D25].
+
+### 3.2 Sessions and joining [D12, D20, D23] **[TODO]**
+
+- **FR-SES-01** Joining a session requires a connected Spotify account [O-10, resolved]. A "listener without Spotify" role is out of scope for the MVP (§10).
+
+Create with duration (default 60 min, extend-only) and save toggle + name; join by code or QR at any time; one active session per user; consent notice at join: "Session members will see which artists you voted for and which tracks come from your music." [D11, PR #4].
+
+### 3.3 Participant data fetch [D5] **[TODO]**
+
+Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recently played; for this session only.
+
+### 3.4 Languages [D10, D20] **[TODO: detection rules are an open question]**
+
+### 3.5 Voting [D20]
+
+- **FR-VOTE-01** A participant can vote for any number of artists in the shared artist list, one vote per artist.
+- **FR-VOTE-02** A participant taps "Done voting" to submit; they can change votes later and tap "Done voting" again.
+- **SR-VOTE-03** Every vote counts as one full point, regardless of how many artists the participant voted for. There is no per-participant normalization [S2].
+
+### 3.6 "Start without waiting" [D20, S2]
+
+*(Revised 2026-12-02: the majority threshold and escape hatch recorded earlier today were replaced by the rule below.)*
+
+- **SR-START-01** The first build runs automatically when all participants are done, using the denominator in SR-START-02 [O-9, resolved].
+  - "All participants done" is re-evaluated on "Done voting" **and** whenever a participant leaves or disconnects Spotify. If the leaver was the last one not done, the first build runs at that moment.
+  - If everyone except the host leaves, the host alone behaves like a 1-person session: the first build runs when the host is done.
+- **SR-START-02 (denominator)** For counting done participants, participants = those who connected Spotify and haven't left. Participants shown as "(left)" (including those who disconnected Spotify) don't count, in the denominator or as done. (Every participant has a connected Spotify account, FR-SES-01.)
+- **FR-START-03** The host can tap "Start without waiting" at any time **after they have tapped "Done voting" themselves**, no matter how many others are done.
+  - *Given* the host has not tapped "Done voting", *then* the button is disabled.
+  - *Given* the host is done and 1 of 5 participants are done, *then* the button is enabled.
+  - **Accepted trade-off:** the host may start before others vote. Late voters are included through the review banner (§3.7) and recalculation (§3.9).
+- **FR-START-04 (done counter)** All participants see a done counter showing a **number only**, e.g. "2 of 5 done", never who hasn't finished. The host sees it next to the button; the others see it as a status line. This is where human judgment comes in.
+
+### 3.7 Approval (review) [D4, S2]
+
+- **FR-REV-01** The host sees the draft and can tap "Rebuild" as often as they like (new seed, no Spotify calls), then "Start playing".
+- **FR-REV-02** If anyone joins or taps "Done voting" after the current draft was built, a banner shows "N changes since this build. Rebuild to include them". Rebuild always uses current votes.
+  - *Given* pending changes, *when* the host taps "Start playing" without rebuilding, *then* the draft plays as shown and the remaining part is recalculated right after playback starts, so no change is ignored.
+
+### 3.8 Playback and Premium [D1, D21, D23] **[TODO]**
+
+### 3.9 Recalculation [D20, S2]
+
+- **SR-RECALC-01** Triggered when a new participant taps "Done voting", or an existing participant changes votes and taps "Done voting" again; also right after "Start playing" when the draft had pending changes (§3.7), and on every host transfer during playback (FR-HOST-05). Not run while updates are paused (§2.4).
+- **SR-RECALC-02** Rebuilds only the not-yet-played part, to fill the remaining time (duration minus elapsed playback) under the duration rule in §4.6.
+- **SR-RECALC-03** Played tracks and the **currently playing track** never change.
+- **SR-RECALC-04** The first new track after a recalculation is not by the currently playing artist, unless unavoidable.
+- **SR-RECALC-05** There is no manual rebuild during playback [D4].
+
+### 3.10 Host transfer [D22 as revised 2026-12-02]
+
+*(Revised 2026-12-02: no automatic transfer and no Spotify-based presence checks; replaces D22's "automatic to the earliest joiner".)*
+
+- **FR-HOST-01 (Transfer host)** The host can tap "Transfer host" at any time and choose a successor. A host who wants to leave early uses it.
+- **FR-HOST-02** Leaving, disconnecting Spotify or deleting the account while hosting requires choosing a successor first.
+- **FR-HOST-03 (Take over as host)** Every participant other than the host always has a "Take over as host" button.
+  - The button shows the note "Hosting requires Spotify Premium", as next to "Create session" [D21, O-11]. Premium can't be checked in advance; a non-Premium taker is handled by the D21 flow.
+  - **Case 1, host token known to have failed** (SR-TOKEN-01, updates paused, §2.4): *when* Dana taps it, *then* the role moves to Dana **immediately** through the normal transfer (FR-HOST-05): no request, no Keep / Hand over, no countdown [O-14]. Reason: without a token the host can't manage the playlist, so there is nothing to decline, and waiting only leaves the music unmanaged.
+  - **Case 2, any other case** (the host's phone is locked, off or offline, or the app is closed, and the token is valid or not yet known to have failed): the request flow below applies. Reason: the server can't tell whether the host is still there.
+  - No extra checks or Spotify calls decide the case: the server learns about a token failure only when it already uses the token (e.g. for a recalculation). If the token was revoked but the server hasn't found out yet, case 2 applies; in that rare case the transfer waits up to 60 seconds.
+  - *(Case 2)* *When* Dana taps it, *then* the host gets an in-app request "Dana wants to take over as host. Keep / Hand over", and everyone sees the request with a countdown of `TAKEOVER_RESPONSE_SECONDS = 60`.
+  - *When* the host taps "Hand over", **or** does not answer within 60 seconds, *then* the role moves to Dana through the normal transfer (FR-HOST-05).
+  - *When* the host taps "Keep", *then* the request is declined and Dana cannot send another request for `TAKEOVER_COOLDOWN_SECONDS = 120`.
+- **FR-HOST-04** Only one takeover request can be pending at a time. While one is pending, others see "Dana asked to take over" and cannot send another.
+- **FR-HOST-05 (transfer effect)** Applies to every host transfer (Transfer host, Take over as host, leaving, disconnecting, account deletion, token failure). A new playlist is created in the new host's account:
+  - It contains **every track played so far**, as history.
+  - Its **upcoming part is rebuilt from current votes** (recalculation rules, §3.9), not copied from the old playlist, so votes made while updates were paused are not lost and no queue is needed.
+  - **Total duration never shrinks:** the upcoming part fills the remaining time (session duration minus elapsed playback) under the duration rule in §4.6 (the target is a minimum, overrun up to `MAX_OVERRUN_MINUTES`). *Example:* a 60-minute session transferred after 15 minutes gets the 15 played minutes plus at least 45 minutes of upcoming tracks, about 60 minutes in total.
+  - Playback continues from the next track on the new host's side. The old host's playlist is handled by the old host's toggle (saved with its name, or removed from their library), before their tokens are deleted if they are disconnecting. The new host is asked whether to save at session end; the default is the original host's choice [D22].
+- **Accepted trade-off:** a host whose phone is locked can't answer, so the role may move even though playback is fine. The people in the room decide whether to tap.
+- **FR-HOST-06 (definitive token failure)** If the host's token refresh fails definitively (SR-TOKEN-01), it is handled like a host disconnect: the host's app asks them to choose a successor; otherwise anyone can use "Take over as host" (case 1, immediate).
+  - **SR-HOST-09 (played estimate)** Since the server can't see the old host's playback after the failure, it **estimates** what was played: it assumes the old playlist kept playing in order from the **last confirmed playback position** plus the clock time passed since then (not since the failure was detected, which can be much later). Tracks whose estimated end is before the transfer count as played, and the new host continues from the **estimated next track** [O-15]. There is no manual correction of the estimate.
+  - If the estimate passes the end of the playlist, the session goes to `finished_playback` and the new host sees End / Extend.
+  - Elapsed playback for FR-HOST-05 is then measured in clock time, so a pause on the old host's side counts as played time.
+  - **Accepted trade-off:** if the old host had paused, some tracks nobody heard are treated as played. A skipped unheard track is preferred over a track playing twice.
+  - **Known limitation:** with the token gone, the old host's save/remove toggle can't be applied, so their playlist stays in their account as it is (private, without the final name).
+- **FR-HOST-07 (lone host)** If the host is alone (SR-START-02 denominator: "(left)" participants don't count), leaving, disconnecting Spotify or deleting the account **ends the session** through the normal end flow [D12]: the save/remove toggle is applied first, then tokens are deleted if they are disconnecting [O-12].
+  - The app first confirms: "You're the only one here. Leaving ends the session."
+  - A lone host's definitive token failure also ends the session, with the FR-HOST-06 limitation.
+- **FR-HOST-08 (updates paused)** While the host's token is gone (FR-HOST-06) and no one has taken over, everyone sees: "Playlist updates are paused until someone takes over as host." What is allowed meanwhile is in §2.4 [O-13].
+
+### 3.11 Session end and extension [D12, D23] **[TODO: extension choices are an open question]**
+
+### 3.12 Playlist lifecycle and "My playlists" [D23, D24] **[TODO]**
+
+### 3.13 Track sources [D11 as revised in PR #4]
+
+- **FR-SRC-01** Each track has a small "Track sources" button, placed next to the cover art, never on it (Branding Guidelines).
+- **FR-SRC-02** It opens participant names in two groups: "Voted for this artist" and "Has this track in their music" (in their session pool). Nothing else: no ranks, numbers, weights, scores, language or explanation text.
+- **FR-SRC-03** A fallback track (from a zero-vote artist) shows only the second group.
+- **FR-SRC-04** A participant who left is listed with "(left)" in both groups.
+- **FR-SRC-05** A participant who disconnected Spotify is removed from the second group and listed with "(left)" in the first.
+- **FR-SRC-06** A participant who deleted their account is shown as "a former participant" in the first group and removed from the second.
+- **FR-SRC-07** Demo Mode shows the same button with persona names.
+- UI wording ("in their music" vs. other) is decided in UI design; it must not call the pool the user's "library".
+
+### 3.14 Data lifecycle and deletion [definition §9, D15, D16] **[TODO]**
+
+### 3.15 Demo Mode [D6, D8, D10, D18, definition §10] **[TODO: own requirements area, as requested]**
+
+---
+
+## 4. Build algorithm
+
+All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session pool, done participants' votes and language selections, the target duration, the seed, and (for recalculation) the played tracks and the currently playing track.
+
+### 4.1 Principles
+
+- **SR-BUILD-01** The algorithm is deterministic for a given input and seed. Candidates are sorted deterministically **before** the seed is applied.
+- **SR-BUILD-02** The seed affects only tie-breaks, choices among similar candidates, and ordering. It never changes weights, slot counts or language shares.
+- **SR-BUILD-03** Every tunable value is a named constant (§4.10).
+- **SR-BUILD-04** The algorithm stays simple and testable. (Explaining every track is no longer a constraint, since Track sources shows only names.)
+
+### 4.2 Artist weight
+
+- **SR-BUILD-10** For an artist with at least one vote:
+  `weight = votes + OVERLAP_BONUS × (overlap − 1) + INTENSITY_FACTOR × intensity`
+  - `votes`: number of participants who voted for the artist.
+  - `overlap`: number of participants with the artist in their pool.
+  - `intensity`: the artist's aggregated combined score (§4.5) divided by the highest artist score in the session, so 0–1.
+  - `OVERLAP_BONUS = 0.5`; `INTENSITY_FACTOR = 0` (**off**; turned on only after the simulation harness shows results).
+- **SR-BUILD-11** The overlap bonus and the intensity component apply **only to artists with at least one vote**. Zero-vote artists have weight 0 and are used only as fallback (§4.7) [D20].
+
+### 4.3 Language shares
+
+- **SR-BUILD-20** A language nobody (among done participants) selected is filtered out [D20].
+- **SR-BUILD-21** Each selected language's share is proportional to how many participants selected it [D20].
+- **SR-BUILD-22** A track's language follows the D10 precedence: track correction > artist correction > auto-detection.
+- **[OPEN]** Are shares measured in playing time or in track count?
+
+### 4.4 Slot allocation
+
+- **SR-BUILD-30** First split the target by language shares; then, within each language, allocate slots to artists in proportion to weight.
+- **SR-BUILD-31** Allocation is per **artist × language**, since an artist can have tracks in more than one language (track-level corrections, D10).
+
+### 4.5 Combined track score
+
+- **SR-BUILD-40** For each appearance of a track in a participant's top list (short, medium or long term), add `51 − rank` points. The three time ranges have equal weight. Sum across all participants and time ranges.
+- **SR-BUILD-41** For each participant who has the track in recently played **and in none of their three top lists**, add `RECENT_ONLY_POINTS = 10`. Repeats within one participant's recently played count once.
+- **SR-BUILD-42 (limits)** The score, and any artist intensity derived from it:
+  1. is computed in memory during a build only, then discarded;
+  2. is never stored in the database;
+  3. is never shown to anyone (including in Track sources);
+  4. is never exported or sent anywhere;
+  5. is used only to select and order tracks within the current session.
+  (Recorded as a conscious risk decision in notes §4.1, PR #4.)
+
+### 4.6 Duration
+
+- **SR-BUILD-50** The target is a **minimum**. The result is at least the target and at most `MAX_OVERRUN_MINUTES = 5` over, preferring the closest result above the target. Tracks are never shortened.
+- **SR-BUILD-51** If no combination lands inside the window but the pool can reach the target, take the closest result above the target, even if more than 5 minutes over.
+- **SR-BUILD-52** The same rule applies to the first build, rebuilds, recalculation (remaining time) and extensions.
+- **SR-BUILD-53** Within the window, slot proportions take priority over hitting the target exactly.
+
+### 4.7 Shortfall order
+
+- **SR-BUILD-60** Voted artists' tracks are not enough → fill with zero-vote artists (fallback below). No group message; such tracks show only the second Track sources group.
+- **SR-BUILD-61** A language is still short after all its tracks (including fallback) → redistribute the shortfall to the other selected languages, and show the group a message that the language split changed.
+- **SR-BUILD-62** The whole eligible pool, in all selected languages, can't reach the minimum duration → build as long as possible and show the thin-pool message.
+- **SR-BUILD-63 (fallback order)** Zero-vote artists are ordered by overlap, then the track selection order (§4.8), and added **one track at a time, round-robin**, until the shortfall is covered. Overlap here only orders the fallback; it is not a weight bonus.
+
+### 4.8 Track selection within an artist's slots
+
+- **SR-BUILD-70** Candidates are ordered by: (1) number of participants' pools containing the track (more first); (2) combined score (§4.5); (3) among **similar** scores, the **least-represented participant** (soft tilt); (4) the seed.
+- **SR-BUILD-71 (similar)** A candidate is similar if its score is within `SIMILAR_SCORE_TOLERANCE = 10%` of the best remaining candidate's score.
+- **SR-BUILD-72 (representation)** A participant's representation = minutes of the playlist so far (played minutes plus tracks already chosen earlier in the same build) whose tracks are in that participant's pool. A track in several pools counts for each of them.
+- **SR-BUILD-73** The tilt never changes slot counts or language shares.
+
+### 4.9 Ordering
+
+- **SR-BUILD-80** Priority: (1) slot counts and duration are fixed; (2) no artist twice in a row, unless unavoidable; (3) languages mixed throughout. The order is decided with the seed.
+- **SR-BUILD-81** After a recalculation, the first new track is not by the currently playing artist, unless unavoidable (= SR-RECALC-04).
+
+### 4.10 Named constants
+
+| Constant | Value | Section |
+|---|---|---|
+| `OVERLAP_BONUS` | 0.5 | 4.2 |
+| `INTENSITY_FACTOR` | 0 (off) | 4.2 |
+| `RECENT_ONLY_POINTS` | 10 | 4.5 |
+| `RANK_POINTS_BASE` | 51 (points = base − rank) | 4.5 |
+| `SIMILAR_SCORE_TOLERANCE` | 10% | 4.8 |
+| `MAX_OVERRUN_MINUTES` | 5 | 4.6 |
+| `TAKEOVER_RESPONSE_SECONDS` | 60 | 3.10 |
+| `TAKEOVER_COOLDOWN_SECONDS` | 120 | 3.10 |
+
+---
+
+## 5. Edge cases and errors **[TODO]**
+
+To cover, as requested: expired or revoked Spotify token (rules in SR-TOKEN-01, FR-HOST-06), Premium-required error at first playback [D21], 429 rate limiting, Development Mode quota exceeded, network loss on a participant's phone and on the host's phone, host not answering (handled by "Take over as host", §3.10), the playing playlist being edited (definition §14 item 5), a non-allowlisted user [D25], thin pools (§4.7).
+
+## 6. Non-functional requirements **[TODO]**
+
+Fixed by existing rules (targets still to write): no secrets in the client or repo; tokens server-side only, encrypted at rest [D15]; RLS on every table; deletion of Spotify Personal Data immediately on disconnect (within 5 days at most, Appendix A.5); session data deleted at session end; logs never contain listening data; zero cost; Spotify attribution on screens with Spotify metadata. Still to define with you: real-time update latency, reliability, accessibility, testability targets.
+
+## 7. Testing strategy (requirements level)
+
+- **TEST-01** Every acceptance criterion in §3 maps to at least one automated test.
+- **TEST-02 Simulation harness.** Runs the build algorithm on synthetic groups with fixed seeds. Scenarios: similar tastes; one very different participant; someone voting for everything; few votes; a thin language pool; a mid-playback join. Measured outputs: duration error, language share accuracy, each participant's representation (and, from §4.9, unavoidable back-to-back repeats). Used to tune the named constants and to decide whether to turn on `INTENSITY_FACTOR`.
+- **TEST-03** The score limits in SR-BUILD-42 are checked: no table or API response contains the score.
+
+## 8. Open questions
+
+| # | Question | Status |
+|---|---|---|
+| O-1 | "Start without waiting" rule (§3.6) | **Resolved 2026-12-02, revised the same day:** the host can start any time after they are done; the majority threshold and escape hatch were dropped (D20 updated in PR #4) |
+| O-2 | Host disappearance (Q11) | **Resolved 2026-12-02:** no automatic transfer; "Take over as host" request flow (§3.10, D22 updated in PR #4) |
+| O-3 | Extension choices (which lengths the host can pick) | To ask |
+| O-4 | Language detection rules (rule-based, Unicode script; Policy §III.14 forbids ML) | To ask |
+| O-5 | Language shares by time or track count (§4.3) | To ask |
+| O-6 | Does a not-yet-done participant's pool count (overlap, fallback) before they tap "Done"? | To ask |
+| O-7 | State machine gaps (§2.2, §2.3) | To ask |
+| O-8 | Non-functional targets (§6) | To ask |
+| O-9 | Does the automatic first build ("all participants done", SR-START-01) use the same denominator as the threshold (connected, not left)? | **Resolved 2026-12-02:** yes; re-evaluated on leave/disconnect |
+| O-10 | Can someone be in a session without a connected Spotify account? | **Resolved 2026-12-02:** no (FR-SES-01); token refresh rules in SR-TOKEN-01 |
+| O-11 | "Hosting requires Spotify Premium" next to "Take over as host"? | **Resolved 2026-12-02:** yes (FR-HOST-03) |
+| O-12 | Lone host leaving, disconnecting or deleting the account | **Resolved 2026-12-02:** ends the session via D12 (FR-HOST-07) |
+| O-13 | What happens while the playlist can't be edited after a host token failure | **Resolved 2026-12-02:** upcoming part rebuilt on transfer, banner (FR-HOST-05, FR-HOST-08, §2.4) |
+| O-14 | "Keep" while the host's token is gone | **Resolved 2026-12-02:** takeover is immediate in that case (FR-HOST-03 case 1) |
+| O-15 | Which tracks count as played after a host token failure | **Resolved 2026-12-02:** estimate from the last confirmed position plus clock time (SR-HOST-09) |
+| O-16 | How is "elapsed playback" measured outside the token-failure estimate: playback time (played tracks + current position) or clock time? With clock time, a normal pause, or the time spent in `playback_blocked` (D21), would count as played and shrink the remaining time. | Asked 2026-12-02 |
+
+Spotify items still to verify are listed in definition §14 and notes §5.
+
+## 9. Traceability **[PARTIAL]**
+
+| Decision | Requirements |
+|---|---|
+| D4 | FR-REV-01, SR-RECALC-05 |
+| D10 | SR-BUILD-22, SR-BUILD-31 |
+| D11 (rev.) | FR-SRC-01…07, FR-ACC-03 |
+| D12 | §2.2, §3.11 |
+| D19 | FR-ACC-03, FR-SRC-04…06 |
+| D20 | FR-VOTE-*, SR-VOTE-03, SR-START-*, FR-START-*, SR-RECALC-*, SR-BUILD-11, -20, -21 |
+| D21 | §2.1 `playback_blocked`, §3.8 |
+| D22 (rev.) | FR-HOST-01…08, SR-HOST-09, FR-ACC-03, FR-ACC-04 |
+| D25 | FR-ACC-05 |
+| Others | **[TODO]** |
+
+## 10. Future ideas (out of MVP scope)
+
+- A "listener without Spotify" role (join a session without connecting Spotify) [O-10].
+- Veto [D3].
+- Flutter web build of Demo Mode [D7].
