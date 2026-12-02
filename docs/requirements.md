@@ -72,6 +72,7 @@ Derived from D4, D12, D20–D23 and stage 2 decisions. Shown for review; gaps ar
 | `playing` | Premium-required error with no Premium successor | `playback_blocked` | System [D21] |
 | `playback_blocked` | A Premium host takes the role | `playing` | Transfer host or Take over as host (§3.10) |
 | `playing` / `playback_blocked` / `finished_playback` | Host transfer | same state; the new host's playlist keeps played tracks and rebuilds the upcoming part (FR-HOST-05) | Transfer host or Take over as host |
+| `playing` (updates paused) | Take over as host, and the SR-HOST-09 estimate passes the end of the playlist | `finished_playback` | Participant (case 1) |
 | `playing` | Last track finished | `finished_playback` | System |
 | `finished_playback` | Extend (host picks a length) | `playing` | Host [D12] |
 | any non-terminal | End session | `ended` | Host [D12] |
@@ -108,8 +109,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 | Recalculation | Not run; no queue | Can't edit the playlist; the rebuild on transfer uses current votes (FR-HOST-05) |
 | First build (`collecting`) | Runs as usual | Needs no Spotify calls (§4) |
 | Rebuild, Start playing, Extend | Wait for the new host | *Derived:* Start playing and Extend need the host's Spotify; Rebuild is left to the new host, who will approve and play it |
-| Take over as host | Allowed | FR-HOST-03 |
-| "Keep" on a takeover request | **Not offered**; the old host can only hand over, or the request completes after 60 s | *Derived, flagged O-14:* the old host has no token and, per SR-TOKEN-01, has left; keeping the role would leave the session stuck |
+| "Take over as host" | Transfers **immediately**: no request, no Keep / Hand over, no countdown (FR-HOST-03, case 1) | O-14: the old host has no token and, per SR-TOKEN-01, has left; there is nothing to decline |
 | Transfer host (old host chooses a successor) | Allowed | FR-HOST-06 |
 | End session (old host) | Allowed, with the FR-HOST-06 limitation (playlist stays as it is) | *Derived* from D12 (host can end any time) and FR-HOST-07 |
 | Playback on the old host's phone | May continue; the app can't stop it | *Known limitation:* no token means no player control; people in the room stop it by hand after a transfer |
@@ -189,13 +189,24 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 - **FR-HOST-02** Leaving, disconnecting Spotify or deleting the account while hosting requires choosing a successor first.
 - **FR-HOST-03 (Take over as host)** Every participant other than the host always has a "Take over as host" button.
   - The button shows the note "Hosting requires Spotify Premium", as next to "Create session" [D21, O-11]. Premium can't be checked in advance; a non-Premium taker is handled by the D21 flow.
-  - *When* Dana taps it, *then* the host gets an in-app request "Dana wants to take over as host. Keep / Hand over", and everyone sees the request with a countdown of `TAKEOVER_RESPONSE_SECONDS = 60`.
+  - **Case 1, host token known to have failed** (SR-TOKEN-01, updates paused, §2.4): *when* Dana taps it, *then* the role moves to Dana **immediately** through the normal transfer (FR-HOST-05): no request, no Keep / Hand over, no countdown [O-14]. Reason: without a token the host can't manage the playlist, so there is nothing to decline, and waiting only leaves the music unmanaged.
+  - **Case 2, any other case** (the host's phone is locked, off or offline, or the app is closed, and the token is valid or not yet known to have failed): the request flow below applies. Reason: the server can't tell whether the host is still there.
+  - No extra checks or Spotify calls decide the case: the server learns about a token failure only when it already uses the token (e.g. for a recalculation). If the token was revoked but the server hasn't found out yet, case 2 applies; in that rare case the transfer waits up to 60 seconds.
+  - *(Case 2)* *When* Dana taps it, *then* the host gets an in-app request "Dana wants to take over as host. Keep / Hand over", and everyone sees the request with a countdown of `TAKEOVER_RESPONSE_SECONDS = 60`.
   - *When* the host taps "Hand over", **or** does not answer within 60 seconds, *then* the role moves to Dana through the normal transfer (FR-HOST-05).
   - *When* the host taps "Keep", *then* the request is declined and Dana cannot send another request for `TAKEOVER_COOLDOWN_SECONDS = 120`.
 - **FR-HOST-04** Only one takeover request can be pending at a time. While one is pending, others see "Dana asked to take over" and cannot send another.
-- **FR-HOST-05 (transfer effect)** A new playlist is created in the new host's account. It keeps the **played** tracks; its **upcoming part is rebuilt from current votes** (the recalculation rules, §3.9 and §4.6), not copied from the old playlist, so votes made while updates were paused are not lost and no queue is needed. Playback continues from the next track on the new host's side. The old host's playlist is handled by the old host's toggle (saved with its name, or removed from their library), before their tokens are deleted if they are disconnecting. The new host is asked whether to save at session end; the default is the original host's choice [D22].
+- **FR-HOST-05 (transfer effect)** Applies to every host transfer (Transfer host, Take over as host, leaving, disconnecting, account deletion, token failure). A new playlist is created in the new host's account:
+  - It contains **every track played so far**, as history.
+  - Its **upcoming part is rebuilt from current votes** (recalculation rules, §3.9), not copied from the old playlist, so votes made while updates were paused are not lost and no queue is needed.
+  - **Total duration never shrinks:** the upcoming part fills the remaining time (session duration minus elapsed playback) under the duration rule in §4.6 (the target is a minimum, overrun up to `MAX_OVERRUN_MINUTES`). *Example:* a 60-minute session transferred after 15 minutes gets the 15 played minutes plus at least 45 minutes of upcoming tracks, about 60 minutes in total.
+  - Playback continues from the next track on the new host's side. The old host's playlist is handled by the old host's toggle (saved with its name, or removed from their library), before their tokens are deleted if they are disconnecting. The new host is asked whether to save at session end; the default is the original host's choice [D22].
 - **Accepted trade-off:** a host whose phone is locked can't answer, so the role may move even though playback is fine. The people in the room decide whether to tap.
-- **FR-HOST-06 (definitive token failure)** If the host's token refresh fails definitively (SR-TOKEN-01), it is handled like a host disconnect: the host's app asks them to choose a successor; otherwise anyone can use "Take over as host".
+- **FR-HOST-06 (definitive token failure)** If the host's token refresh fails definitively (SR-TOKEN-01), it is handled like a host disconnect: the host's app asks them to choose a successor; otherwise anyone can use "Take over as host" (case 1, immediate).
+  - **SR-HOST-09 (played estimate)** Since the server can't see the old host's playback after the failure, it **estimates** what was played: it assumes the old playlist kept playing in order from the **last confirmed playback position** plus the clock time passed since then (not since the failure was detected, which can be much later). Tracks whose estimated end is before the transfer count as played, and the new host continues from the **estimated next track** [O-15]. There is no manual correction of the estimate.
+  - If the estimate passes the end of the playlist, the session goes to `finished_playback` and the new host sees End / Extend.
+  - Elapsed playback for FR-HOST-05 is then measured in clock time, so a pause on the old host's side counts as played time.
+  - **Accepted trade-off:** if the old host had paused, some tracks nobody heard are treated as played. A skipped unheard track is preferred over a track playing twice.
   - **Known limitation:** with the token gone, the old host's save/remove toggle can't be applied, so their playlist stays in their account as it is (private, without the final name).
 - **FR-HOST-07 (lone host)** If the host is alone (SR-START-02 denominator: "(left)" participants don't count), leaving, disconnecting Spotify or deleting the account **ends the session** through the normal end flow [D12]: the save/remove toggle is applied first, then tokens are deleted if they are disconnecting [O-12].
   - The app first confirms: "You're the only one here. Leaving ends the session."
@@ -340,8 +351,9 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 | O-11 | "Hosting requires Spotify Premium" next to "Take over as host"? | **Resolved 2026-12-02:** yes (FR-HOST-03) |
 | O-12 | Lone host leaving, disconnecting or deleting the account | **Resolved 2026-12-02:** ends the session via D12 (FR-HOST-07) |
 | O-13 | What happens while the playlist can't be edited after a host token failure | **Resolved 2026-12-02:** upcoming part rebuilt on transfer, banner (FR-HOST-05, FR-HOST-08, §2.4) |
-| O-14 | Derived: "Keep" is not offered on a takeover request while the host's token is gone (§2.4). Confirm. | Raised 2026-12-02 |
-| O-15 | After a host token failure the server can't see the old host's playback, so it doesn't know which tracks were played since. What does the new playlist treat as played? | Asked 2026-12-02 |
+| O-14 | "Keep" while the host's token is gone | **Resolved 2026-12-02:** takeover is immediate in that case (FR-HOST-03 case 1) |
+| O-15 | Which tracks count as played after a host token failure | **Resolved 2026-12-02:** estimate from the last confirmed position plus clock time (SR-HOST-09) |
+| O-16 | How is "elapsed playback" measured outside the token-failure estimate: playback time (played tracks + current position) or clock time? With clock time, a normal pause, or the time spent in `playback_blocked` (D21), would count as played and shrink the remaining time. | Asked 2026-12-02 |
 
 Spotify items still to verify are listed in definition §14 and notes §5.
 
@@ -356,7 +368,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 | D19 | FR-ACC-03, FR-SRC-04…06 |
 | D20 | FR-VOTE-*, SR-VOTE-03, SR-START-*, FR-START-*, SR-RECALC-*, SR-BUILD-11, -20, -21 |
 | D21 | §2.1 `playback_blocked`, §3.8 |
-| D22 (rev.) | FR-HOST-01…06, FR-ACC-03, FR-ACC-04 |
+| D22 (rev.) | FR-HOST-01…08, SR-HOST-09, FR-ACC-03, FR-ACC-04 |
 | D25 | FR-ACC-05 |
 | Others | **[TODO]** |
 
