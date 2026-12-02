@@ -289,16 +289,26 @@ Sources: [Spotify Developer Policy](https://developer.spotify.com/policy), effec
 
 | Rule | What it says | Meaning for us |
 |------|--------------|----------------|
-| §I.1.1 Transparency | Privacy policy describing how user data is accessed, used, processed and disclosed. Only request and process data needed for the app. No emails without consent. | We need a privacy policy, even for a portfolio app. Request the minimum scopes. |
+| §I.1.1 Transparency | Privacy policy describing how user data is accessed, used, processed and disclosed. Only request and process data needed for the app. No emails without consent. | We need a privacy policy, even for a portfolio app. Request the minimum scopes. The privacy policy and the join notice must say that session members see which artists a participant voted for and which tracks come from their music ("Track sources", D11). |
 | §I.1.2 User control | Data may be stored "as long as is necessary." Users must have an easy way to disconnect at any time. On disconnect, **delete their personal data** and stop processing. | A "Disconnect Spotify" action that deletes tokens and the user's listening data. Fits the plan to delete session data when a session ends. |
 | §I.1.4 Security | Industry-standard security, including at third parties we use (Supabase). | RLS, server-side tokens, as already planned. |
 | §III.9 No transfer | No transferring data to another service, except users moving their own data. | Do not export listening data anywhere else. |
-| §III.13 No analysis | Do not analyse Spotify Content "for any purpose," including "creating new or derived listenership metrics," user metrics, or "building profiles of users." | **Risk to discuss.** Weighting artists from several people's listening could be read as a derived metric. **[Inference]:** keep computation per session, ephemeral, used only to build that session's playlist, never stored as long-term taste profiles or shown as stats. |
+| §III.13 No analysis | Do not analyse Spotify Content "for any purpose," including "creating new or derived listenership metrics," user metrics, or "building profiles of users." | **Risk to discuss.** Weighting artists from several people's listening could be read as a derived metric. **[Inference]:** keep computation per session, ephemeral, used only to build that session's playlist, never stored as long-term taste profiles or shown as stats. **Decided (stage 2, 2026-12-02):** see "Internal ranking score" below this table. |
 | §III.14 No ML/AI | No training or ingesting Spotify Content into ML/AI models. | The language detection must be rule-based (e.g. Unicode script), not an ML model fed Spotify data. Sending artist names to an LLM is a grey area; avoid. |
 | §III.10 Personal use | Not for business use or public playback (bars, stores). | A private group of friends is fine. |
 | §III.4 Webcasting | No non-interactive webcasting (one source to many simultaneous listeners). | Playing on the host's phone in the room is normal use. Streaming audio to each participant's phone would not be. |
 | §III.11 Core experience | Must not mimic or replace a core Spotify experience; must add independent value. | Our value is the group taste blend. Spotify's own "Blend" / Jam exist, so the portfolio story should stress what's different. |
 | §III.8 Children | No products aimed at children. | Fine. |
+
+**Internal ranking score (decided in stage 2, 2026-12-02).** To choose and order tracks within an artist, the build combines each track's ranks across all participants and all three time ranges into one score. The artist weight is designed so the same score, aggregated per artist, can be added as an "intensity" component; its factor is a named constant that starts at **0 (off)** and is only turned on after the simulation harness shows results. Both the track score and any artist intensity component are bound by five limits:
+
+1. Computed in memory during a build only, then discarded.
+2. Never stored in the database.
+3. Never shown to anyone (including in "Track sources").
+4. Never exported or sent anywhere.
+5. Used only to select and order tracks within the current session.
+
+**Conscious risk decision (2026-12-02). [Inference], not legal advice.** Under a strict reading of §III.13's "for any purpose", any playlist built from listening data involves some analysis, including counting overlap and choosing top tracks, so no design option is risk-free. We accept that risk on these grounds: the app uses Spotify data only to operate its core feature (T III.1.ii, "for the sole purpose of operating the SDA"), it creates no data product (nothing is kept, shown as statistics, profiled or shared), and the five limits above contain the risk. Any change to the limits needs a new decision.
 
 The Policy itself gives no retention periods or cache limits; those are in the Terms (section 4.3).
 
