@@ -128,7 +128,7 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 
 ### 3.6 "Start without waiting" [D20, S2]
 
-- **SR-START-01** The first build runs automatically when all participants are done. **[OPEN, O-9]** whether "all participants" uses the same denominator as FR-START-02.
+- **SR-START-01** The first build runs automatically when all participants are done. **[OPEN, O-9]** whether "all participants" uses the same denominator as SR-START-02.
 - **SR-START-02 (denominator)** For the threshold, participants = those who connected Spotify and haven't left. Participants shown as "(left)" (including those who disconnected Spotify) don't count, in the denominator or as done.
 - **FR-START-03 (majority)** The host can tap "Start without waiting" once **more than half** of the participants are done. The host counts like any other participant, and does not have to be among those done for this route. The button unlocks **immediately** when the majority is reached, even if the escape-hatch timer is still running.
   - *Given* a 4-person session with 2 done, *then* the button is disabled and shows the counter (e.g. "2 of 4 done, 3 needed").
