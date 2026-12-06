@@ -124,7 +124,7 @@ All verified in S2 on 2026-12-01.
 - No `popularity` and no `followers`, so the artist weighting must use **our own signals** (how many participants have the artist, rank in their top lists, recency), not Spotify's popularity.
 - `product` is gone from `GET /me`, so the app **cannot check via the Web API whether a participant has Premium**. Any feature that needs Premium must handle the failure when it happens.
 - `email` is gone from `GET /me`. If we ever want an app account separate from Spotify, Spotify will not give us the email. Relevant to the open sign-in question.
-- Whether the Artist object still has `genres` and `images` is **[Not stated]** on the pages read; check the Get Artist reference before relying on them. This matters for the language-detection design.
+- **Updated 2026-12-06 (Get Artist reference, checked by the project owner):** the Artist object still has `images`; `genres`, `followers` and `popularity` are deprecated. Track objects carry simplified artists **without** images, so real artist images are available only for artists returned by `GET /me/top/artists`; others get generated covers (requirements FR-ART-01).
 
 ### 1.5 OAuth requirements
 
@@ -275,7 +275,7 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 | Create, edit, save and remove the session playlist | **Web API** (1.6) | Server-side with the host's token. |
 | "Save to my Spotify" for participants | **Web API** (`PUT /me/library`) | Server-side with the participant's token. |
 | **MVP live playback on the host's phone** | Web API Player endpoints **or** App Remote (1.7) | Architecture ADR. Web API: not beta, server-side, but async ordering. App Remote: local and in sync, but beta and a community Flutter package. |
-| Show "now playing" to all participants | App Remote on host, or Web API `GET /me/player` | Either; synced through Supabase Realtime. |
+| Show "now playing" to all participants | App Remote on host, or Web API `GET /me/player` | Either; synced through Supabase Realtime. *(2026-12-06: MVP shows it on the host's screen only; all participants is a future idea.)* |
 
 **[Inference]:** Live playback is now in the MVP (D1 revised). Everything except playback is Web API only. Whether the Android SDK enters the MVP depends on the playback ADR.
 
@@ -387,7 +387,7 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/documentati
 ## 5. Open questions to verify later
 
 1. ~~Custom-scheme redirect URIs~~: no longer blocking, D2 uses an HTTPS Edge Function redirect.
-2. Does the Artist object still include `genres` and `images`? (Check the Get Artist reference.)
+2. ~~Does the Artist object still include `genres` and `images`?~~ Answered 2026-12-06: `images` yes; `genres`, `followers`, `popularity` deprecated (section 1.4).
 3. Web API Player endpoints require Premium (S25, verified). Still open: does App Remote require Premium, and what exact error does each mechanism return for a free host? (Test.)
 4. Exact Development Mode quota numbers (not published, S9).
 5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S31, section 1.4).
