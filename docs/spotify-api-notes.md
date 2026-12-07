@@ -84,7 +84,7 @@ Spotify publishes an explicit "Endpoints still available" list (S2). Treat **any
 | Library | `POST /me/playlists` (create), `PUT /playlists/{id}` (details), `GET /me/playlists`, `GET /me/tracks`, `GET /me/albums`, `GET /me/following`, `GET /me/episodes`, `GET /me/shows`, `GET /me/audiobooks`, `PUT /me/library`, `DELETE /me/library` **Core:** create the session playlist; save / remove playlists in a user's library (see 1.6). |
 | Playlist | `GET /playlists/{id}`, `GET /playlists/{id}/images`, `PUT /playlists/{id}/images` | Read back / customise the session playlist. |
 | Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. |
-| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Artist names/images for the shared list. We do **not** use search or artist albums as track sources (see 1.3). |
+| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Not used for the shared list's images: those come only from top artists, with no extra calls (requirements FR-ART-01). We do **not** use search or artist albums as track sources (see 1.3). |
 | User | `GET /me` | Identify the logged-in Spotify user. |
 
 All verified in S2 on 2026-12-01.
@@ -177,6 +177,7 @@ The mechanism is a decision for the architecture ADR. Facts checked 2026-12-01.
 | Playing the playlist | `PUT /me/player/play` with `context_uri` = the playlist and `offset.position` (zero-based) to start at a given track. Add to Queue accepts only track/episode URIs. **[Verified]** |
 | Ordering | "The order of execution is not guaranteed when you use this API with other Player API endpoints." **[Verified]** |
 | Stability | Not marked beta. Can run from an Edge Function, so it fits "tokens server-side". |
+| State after the playlist ends | **[Unverified, user reports only]** Without Autoplay, Spotify jumps back to the playlist's first track and stops; with Autoplay it plays tracks outside the playlist. The reference doesn't document `GET /me/player` in these cases, or after a long pause. Requirements SR-PLAY-03 and FR-EXT-01 rely on this; to test (definition §14 item 14). |
 
 **Option B: Android SDK App Remote on the host's phone** (S12, S13, S27)
 
@@ -271,7 +272,7 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 | Each participant logs in with Spotify | Web API OAuth (Auth Code via Edge Function, or PKCE) | Tokens must reach the server. |
 | Fetch top artists, top tracks, recently played | **Web API** | Only available there. Server-side, per participant. |
 | Build the shared artist list | Our backend | Spotify has no such feature. |
-| Artist names/images for selection | **Web API** (`GET /artists/{id}`) | Metadata. |
+| Artist names/images for selection | **Web API**, from data already fetched: names from track objects, images only from `GET /me/top/artists` | *(2026-12-07)* No extra `GET /artists/{id}` calls; artists not in anyone's top artists get generated covers (requirements FR-ART-01). |
 | Create, edit, save and remove the session playlist | **Web API** (1.6) | Server-side with the host's token. |
 | "Save to my Spotify" for participants | **Web API** (`PUT /me/library`) | Server-side with the participant's token. |
 | **MVP live playback on the host's phone** | Web API Player endpoints **or** App Remote (1.7) | Architecture ADR. Web API: not beta, server-side, but async ordering. App Remote: local and in sync, but beta and a community Flutter package. |
