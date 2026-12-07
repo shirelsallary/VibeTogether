@@ -141,7 +141,7 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 - **Simulated playback** in accelerated time (about 10 seconds per track): "now playing", a progress bar, and a persona joining mid-way to show the recalculation.
 - The "Track sources" button works the same way as in real sessions, with persona names.
 - **Content:** real artist names and track titles, **typed by hand** from the author's knowledge or Wikipedia, never pulled from the Spotify API or copied from the Spotify app. No Spotify IDs, no audio, no lyrics. Clearly labelled as demo data, with no Spotify branding on demo screens and no implied artist endorsement. Hand-typed facts are not "Spotify Content" under the Developer Terms (reading of the text, not legal advice). The set includes Hebrew, Arabic and Latin-script artists so the language feature shows.
-- **Covers:** polished generated covers (gradients and shapes derived from the artist name, drawn in-app). Cover Art Archive was rejected: image rights stay with rights holders, plus extra IDs, unclear CORS and no offline use.
+- **Covers:** polished generated covers (gradients and shapes derived from the artist name, drawn in-app), standing in for album cover art while listening; the voting list shows names only, as in real sessions. Cover Art Archive was rejected: image rights stay with rights holders, plus extra IDs, unclear CORS and no offline use.
 
 ## 11. Feature list
 
