@@ -30,10 +30,10 @@ Each requirement links to the D-number it comes from (e.g. `[D20]`) or to the st
 | **Host** | The participant whose Spotify account owns the playlist and plays it. Needs Premium [D21]. |
 | **Participant** | Any member of a session, including the host. |
 | **Pool** (a participant's) | That participant's top tracks (short, medium, long term) and recently played tracks, fetched for this session only [D5]. Not the user's Spotify "library". |
-| **Session pool** | The union of all participants' pools, de-duplicated by track. |
+| **Session pool** | The union of the pools of all participants whose pool has been fetched, whether or not they are done, de-duplicated by track [O-6]. Includes participants who left (D19), excludes those who disconnected Spotify or deleted their account. |
 | **Shared artist list** | Artists with at least one track in the session pool [D20]. |
 | **Overlap** (of an artist or track) | How many participants have it in their pool. |
-| **Done** | A participant has tapped "Done voting". Our reading of D20: only then do their current votes and language selections count (to confirm with O-6, §8). |
+| **Done** | A participant has tapped "Done voting". Only then do their current votes and language selections count. Their pool counts from joining (SR-POOL-01). |
 | **Build** | Running the algorithm (§4) to produce an ordered list of tracks for a target duration. |
 | **Draft** | The result of the first build, shown to the host before "Start playing" [D4]. |
 | **Rebuild** | The host re-runs the build during review with a new seed; no Spotify calls [D4]. |
@@ -147,6 +147,11 @@ Create with the save toggle + name; join by code or QR at any time; one active s
 
 Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recently played; for this session only.
 
+- **SR-POOL-01 (pool counts from joining)** A participant's pool counts fully in every build from the moment it has been fetched, before they tap "Done voting": for overlap, as tracks of voted artists, and as fallback [O-6]. Votes and language selections still count only after "Done voting".
+  - Joining is **not** a new trigger: it starts no build or recalculation; the pool is included in the next one. The D20 triggers stay as they are.
+  - Why not "only after Done": the shared artist list shows everyone's artists, so a vote for an artist found only in a not-yet-done pool would silently do nothing; with "Start without waiting" the playlist could come from the host's music alone; and FR-REV-02 and the Extend message already treat a join as adding tracks.
+  - **Accepted trade-off:** a participant's tracks can appear before they vote. Limited: they enter only through artists that done participants voted for, or as fallback.
+
 ### 3.4 Languages [D10, D20] **[TODO: detection rules are an open question]**
 
 ### 3.5 Voting [D20]
@@ -199,6 +204,7 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 ### 3.9 Recalculation [D20, S2]
 
 - **SR-RECALC-01** Triggered when a new participant taps "Done voting", or an existing participant changes votes and taps "Done voting" again; also right after "Start playing" when the draft had pending changes (§3.7), and on every host transfer during playback (FR-HOST-05). Not run while updates are paused (§2.4).
+- *Joining is not a trigger:* a new participant's pool is included in the next build or recalculation, whatever triggers it (SR-POOL-01).
 - **SR-RECALC-02** Rebuilds only the not-yet-played part, to fill the remaining time (duration minus elapsed playback) under the duration rule in §4.6.
 - **SR-RECALC-03** Played tracks and the **currently playing track** never change. The current track is found as in SR-PLAY-03.
 - **SR-RECALC-04** The first new track after a recalculation is not by the currently playing artist, unless unavoidable.
@@ -281,7 +287,7 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 
 ## 4. Build algorithm
 
-All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session pool, done participants' votes and language selections, the target duration, the seed, and (for recalculation) the played tracks and the currently playing track.
+All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session pool (every fetched pool, done or not, SR-POOL-01), done participants' votes and language selections, the target duration, the seed, and (for recalculation) the played tracks and the currently playing track.
 
 ### 4.1 Principles
 
@@ -392,7 +398,7 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 | O-3 | Extension choices | **Resolved 2026-12-06:** 5–60 min in 5-min steps, any time during playback (FR-EXT-01, D12 revised in PR #4) |
 | O-4 | Language detection rules (rule-based, Unicode script; Policy §III.14 forbids ML) | To ask |
 | O-5 | Language shares by time or track count (§4.3) | To ask |
-| O-6 | Does a not-yet-done participant's pool count (overlap, fallback) before they tap "Done"? | To ask |
+| O-6 | Does a not-yet-done participant's pool count before they tap "Done"? | **Resolved 2026-12-07:** yes, fully, from joining; joining is not a trigger (SR-POOL-01) |
 | O-7 | State machine gaps (§2.2, §2.3) | To ask |
 | O-8 | Non-functional targets (§6) | To ask |
 | O-9 | Does the automatic first build ("all participants done", SR-START-01) use the same denominator as the threshold (connected, not left)? | **Resolved 2026-12-02:** yes; re-evaluated on leave/disconnect |
