@@ -39,7 +39,7 @@ Each requirement links to the D-number it comes from (e.g. `[D20]`) or to the st
 | **Rebuild** | The host re-runs the build during review with a new seed; no Spotify calls [D4]. |
 | **Recalculation** | During playback, rebuilding only the not-yet-played part to fill the remaining time [D20]. |
 | **Extension** | Appending a newly built part after "Extend" [D12]. |
-| **Elapsed playback** | Clock time since the last playback start the server issued itself and Spotify accepted (Start playing, host transfer, or an Extend that starts playback, FR-EXT-02), added to what was already elapsed before it. The clock stops at the end of the playlist. Pauses, skips and blocked time after the first successful start are not seen and count as played (SR-PLAY-02). |
+| **Elapsed playback** | Clock time since the last playback start the server issued itself and Spotify accepted (Start playing, host transfer, or an Extend that starts playback, FR-EXT-02), added to what was already elapsed before it. The clock stops at the end of the playlist and resumes when an extension is applied (FR-EXT-02); an Extend that starts playback makes it jump to the start of the extension. Pauses, skips and blocked time after the first successful start are not seen and count as played (SR-PLAY-02). |
 | **Seed** | The random seed for a build. Affects only tie-breaks, choices among similar candidates and ordering, never weights [S2]. |
 | **Track sources** | The per-track button listing participant names in two groups [D11, PR #4]. |
 
@@ -180,10 +180,11 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 ### 3.8 Playback and Premium [D1, D21, D23] **[TODO: rest of the area]**
 
 - **SR-PLAY-01 (no repeats)** A track never appears twice in the session playlist. A track already played, or already in the playlist outside the part being rebuilt, is never added again by an extension or a recalculation. A recalculation may re-pick tracks from the upcoming part it is replacing (approved 2026-12-07).
-- **SR-PLAY-02 (elapsed playback = clock time)** The server measures elapsed playback in clock time from the last playback start it issued itself (Start playing, host transfer, or an Extend that starts playback, FR-EXT-02). It receives no position reports from the host's app.
+- **SR-PLAY-02 (elapsed playback = clock time)** The server measures elapsed playback in clock time from the last playback start it issued itself (Start playing, host transfer, or an Extend that starts playback, FR-EXT-02). It receives no position reports from the host's app. This is the meaning of "last confirmed playback position" in SR-HOST-09, which is now the general rule [O-16].
   - The clock starts only once Spotify **accepts** a playback command. A failed first start, for any reason (Premium required, no available device, etc.), doesn't start it [O-17].
   - Time in `playback_blocked` counts as played only after playback has started successfully once in the session.
-  - The clock **stops at the end of the playlist**: waiting on the End / Extend screen doesn't count as elapsed. It continues when the extension starts playing. This is the meaning of "last confirmed playback position" in SR-HOST-09, which is now the general rule [O-16].
+  - The clock **stops at the end of the playlist**: waiting on the End / Extend screen doesn't count as elapsed. It continues when an extension is applied (FR-EXT-02): from the start of the extension if the Extend starts playback, or from the end of the old playlist at the moment the Extend is confirmed if it only appends.
+  - When an Extend starts playback from the first new track, the clock **jumps** to the start of the extension: all earlier tracks count as played, even if unheard [O-18]. Reason: the server issued that start, so it knows the position; keeping the old position would leave the clock behind the music (silence with no End / Extend screen), and it is consistent with skips counting as played.
   - Reason: the most common case is a locked host phone, where nothing can report (not even App Remote).
   - **Accepted trade-off:** pauses, skips and time in `playback_blocked` aren't seen and count as played, so the group may get less music than the duration. Extend (FR-EXT-01) compensates.
 - **SR-PLAY-03 (current track at recalculation)** On every recalculation (all SR-RECALC-01 triggers, including host transfers), the server makes **one** `GET /me/player` call, used only to find the track actually playing so it is never replaced (SR-RECALC-03). Elapsed time stays clock time. No polling.
@@ -252,7 +253,7 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
   - Empty response or a failed call → decide by the clock estimate: if it has reached the end of the playlist, append and start from the first new track; otherwise only append.
   - **Accepted trade-off:** after a long pause, or if the host switched to their own music, the guess can be wrong.
   - Depends on the playback ADR (Web API mechanism); see §11.
-  - **[OPEN, O-18]** When a start is issued from `playing` while the clock says old tracks are still upcoming (the host skipped ahead), are those old tracks then counted as played, so the clock jumps to the start of the extension?
+  - **Clock effect:** if playback is started, the clock jumps to the start of the extension and all earlier tracks count as played (SR-PLAY-02, O-18). If the clock had stopped at the end of the playlist (`finished_playback`) but the Extend only appends (a track from our playlist is still shown, e.g. the host paused earlier), the clock resumes from the end of the old playlist at the moment the Extend is confirmed. No extra calls. **Accepted trade-off:** the clock may then run a few minutes ahead of the music.
 - **SR-CONC-01 (no interference)** Extensions and recalculations must not interfere: neither may overwrite the other's result, and the same computation must not run twice. How is a stage 3 decision (§11).
 - **FR-END-01 (End/Extend screen)** When playback finishes (`finished_playback`), the host sees "End session" / "Extend" [D12].
 - **FR-END-02 (End session)** The host can end the session at any time. Ending doesn't touch the player: the music keeps playing in Spotify. The confirmation says: "The music will keep playing in Spotify."
@@ -403,7 +404,7 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 | O-15 | Which tracks count as played after a host token failure | **Resolved 2026-12-02:** estimate from the last confirmed position plus clock time (SR-HOST-09) |
 | O-16 | How is "elapsed playback" measured | **Resolved 2026-12-06:** clock time everywhere (SR-PLAY-02); one `GET /me/player` per recalculation for the current track only (SR-PLAY-03) |
 | O-17 | The clock starts only on an accepted playback command | **Resolved 2026-12-07:** yes, for any failure; blocked time counts only after a first successful start (SR-PLAY-02) |
-| O-18 | Extend that starts playback from `playing` while the clock says old tracks are still upcoming: do those count as played (FR-EXT-02)? | Asked 2026-12-07 |
+| O-18 | Extend that starts playback while the clock says old tracks are still upcoming | **Resolved 2026-12-07:** the clock jumps to the start of the extension; earlier tracks count as played (SR-PLAY-02, FR-EXT-02) |
 
 Spotify items still to verify are listed in definition §14 and notes §5.
 
