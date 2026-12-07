@@ -179,7 +179,7 @@ Top tracks for three time ranges (max 50 each, notes §1.4), top artists, recent
 
 ### 3.8 Playback and Premium [D1, D21, D23] **[TODO: rest of the area]**
 
-- **SR-PLAY-01 (no repeats)** A track never appears twice in the session playlist. A track already played, or already in the playlist outside the part being rebuilt, is never added again by an extension or a recalculation. (*Derived reading:* a recalculation may re-pick tracks from the upcoming part it is replacing.)
+- **SR-PLAY-01 (no repeats)** A track never appears twice in the session playlist. A track already played, or already in the playlist outside the part being rebuilt, is never added again by an extension or a recalculation. A recalculation may re-pick tracks from the upcoming part it is replacing (approved 2026-12-07).
 - **SR-PLAY-02 (elapsed playback = clock time)** The server measures elapsed playback in clock time from the last playback start it issued itself (Start playing, host transfer, or an Extend that starts playback, FR-EXT-02). It receives no position reports from the host's app.
   - The clock starts only once Spotify **accepts** a playback command. A failed first start, for any reason (Premium required, no available device, etc.), doesn't start it [O-17].
   - Time in `playback_blocked` counts as played only after playback has started successfully once in the session.
