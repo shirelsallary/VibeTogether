@@ -45,9 +45,9 @@ Each requirement links to the D-number it comes from (e.g. `[D20]`) or to the st
 
 ---
 
-## 2. Session state machine **[DRAFT]**
+## 2. Session state machine
 
-Derived from D4, D12, D20–D23 and stage 2 decisions. Shown for review; gaps are marked.
+Derived from D4, D12, D20–D23 and stage 2 decisions; all gaps are resolved (O-7).
 
 ### 2.1 States
 
@@ -71,12 +71,14 @@ Derived from D4, D12, D20–D23 and stage 2 decisions. Shown for review; gaps ar
 | `review` | Rebuild | `review` | Host |
 | `review` | Start playing | `playing` | Host |
 | `playing` | Premium-required error with no Premium successor | `playback_blocked` | System [D21] |
-| `playback_blocked` | A Premium host takes the role | `playing` | Transfer host or Take over as host (§3.10) |
-| `playing` / `playback_blocked` / `finished_playback` | Host transfer | same state; the new host's playlist keeps played tracks and rebuilds the upcoming part (FR-HOST-05) | Transfer host or Take over as host |
+| `playing` / `finished_playback` | Host transfer | same state; the new host's playlist keeps played tracks and rebuilds the upcoming part (FR-HOST-05) | Transfer host or Take over as host (§3.10) |
+| `playback_blocked` | Host transfer, and Spotify accepts the playback start on the new host's side | `playing` (FR-HOST-05) | Transfer host or Take over as host (§3.10) |
+| `playback_blocked` | Host transfer, and the new host also gets a Premium-required error | stays `playback_blocked` (D21) | Transfer host or Take over as host (§3.10) |
 | `playing` (updates paused) | Take over as host, and the SR-HOST-09 estimate passes the end of the playlist | `finished_playback` | Participant (case 1) |
 | `playing` | Elapsed playback (clock estimate, SR-PLAY-02) passes the end of the playlist | `finished_playback` | System |
 | `finished_playback` | Extend (host picks a length) | `playing`; tracks appended, and playback started from the first new track unless `GET /me/player` shows a track from our playlist (FR-EXT-02) | Host [D12] |
-| `playing` / `playback_blocked` | Extend | same state; tracks appended at the end, and playback may be started from the first new track (FR-EXT-02) | Host |
+| `playing` | Extend | same state; tracks appended at the end, and playback may be started from the first new track (FR-EXT-02) | Host |
+| `playback_blocked` | Extend | same state; tracks only appended: no `GET /me/player` call and no playback start (FR-EXT-02) | Host |
 | any non-terminal | End session | `ended` | Host [D12] |
 | any non-terminal | The host is alone (SR-START-02 denominator) and leaves, disconnects Spotify, deletes their account, or their token fails definitively (FR-HOST-07) | `ended` | Host / System |
 | any non-terminal | 12 hours without activity [D13] | `ended` | System (cleanup job) [D16] |
@@ -101,7 +103,7 @@ Derived from D4, D12, D20–D23 and stage 2 decisions. Shown for review; gaps ar
 
 ### 2.4 Host token lost: playlist updates paused (derived)
 
-Not a separate state: a condition that can hold in any non-terminal state, from a host's definitive token failure (FR-HOST-06) until a new host takes the role. Derived from existing rules on 2026-12-02; items marked *derived* follow from those rules and are listed for review.
+Not a separate state: a condition that can hold in any non-terminal state, from a host's definitive token failure (FR-HOST-06) until a new host takes the role. Derived from existing rules on 2026-12-02; items marked *derived* were approved on 2026-12-07.
 
 | Action | While paused | Rule it follows from |
 |---|---|---|
@@ -120,7 +122,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 ## 3. Functional requirements
 
-> Areas are listed in flow order. Acceptance criteria are written so they become tests directly. Items marked *derived* follow from existing decisions and are listed for review.
+> Areas are listed in flow order. Acceptance criteria are written so they become tests directly. Items marked *derived* follow from existing decisions and were approved on 2026-12-07.
 
 ### 3.1 Accounts and Spotify connection [D2, D15, D17, D25]
 
@@ -173,7 +175,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - Output is a **script bucket**: Hebrew, Arabic, Cyrillic, Latin or Other (bucket names are named constants).
   - **Accepted trade-offs:** languages that share a script stay together (English and Spanish; Arabic and Moroccan Arabic), and a wrongly detected track can't be fixed (e.g. a Hebrew song with an English title counts as Latin).
 - **SR-LANG-02 (single source)** A track's language is its auto-detected bucket, determined in **one place**, so manual corrections can be added later without changing the algorithm (§10, §11).
-- **FR-LANG-04 (selection)** Each participant sees the languages in their own pool and selects any number of them [D20]; selections count after "Done voting" (glossary).
+- **FR-LANG-04 (selection)** Each participant sees the languages in their own pool and selects at least one, unless their pool has none (FR-LANG-05) [D20]; selections count after "Done voting" (glossary).
 - **FR-LANG-05 (at least one language)** To tap "Done voting", a participant must have selected at least one language, unless their own pool has none [O-22]. Reason: prevents an empty build (e.g. the host done with no languages, then "Start without waiting").
   - A participant whose pool has no languages selects none; their votes still count. *(Derived, approved.)*
 
@@ -231,7 +233,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 ### 3.9 Recalculation [D20, S2]
 
-- **SR-RECALC-01** Triggered when a new participant taps "Done voting", or an existing participant changes votes and taps "Done voting" again; also right after "Start playing" when the draft had pending changes (§3.7), and on every host transfer during playback (FR-HOST-05). Not run while updates are paused (§2.4).
+- **SR-RECALC-01** Triggered when a new participant taps "Done voting", or an existing participant changes votes or language selections and taps "Done voting" again; also right after "Start playing" when the draft had pending changes (§3.7), and on every host transfer during playback (FR-HOST-05). Not run while updates are paused (§2.4).
 - *Joining is not a trigger:* a new participant's pool is included in the next build or recalculation, whatever triggers it (SR-POOL-01).
 - **SR-RECALC-02** Rebuilds only the not-yet-played part, to fill the remaining time (duration minus elapsed playback) under the duration rule in §4.6.
 - **SR-RECALC-03** Played tracks and the **currently playing track** never change. The current track is found as in SR-PLAY-03.
@@ -281,7 +283,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - *Given* less than 5 minutes are available, *then* the button is disabled with "No more tracks to add. New participants who join will add tracks."
   - After applying, only the host sees a confirmation ("X minutes added"), and the picker resets.
   - The appended part follows the build rules (§4) for its length, including the duration rule (§4.6) and no repeats (SR-PLAY-01).
-- **FR-EXT-02 (playback check on Extend)** On confirming an Extend, the server makes **one** `GET /me/player` call (opening the picker still makes none):
+- **FR-EXT-02 (playback check on Extend)** In `playback_blocked`, an Extend **only appends**: no `GET /me/player` call and no playback start, since playback can't work without a Premium host. In `playing` and `finished_playback`, on confirming an Extend the server makes **one** `GET /me/player` call (opening the picker still makes none):
   - A track from our playlist, playing or paused → only append.
   - "Looks finished" (SR-PLAY-03), or a track that isn't in our playlist (e.g. Autoplay) → append **and start playback from the first new track**.
   - Empty response or a failed call → decide by the clock estimate: if it has reached the end of the playlist, append and start from the first new track; otherwise only append.
@@ -430,7 +432,7 @@ All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session p
 
 ## 5. Edge cases and errors
 
-Items marked *derived* follow from existing rules and are listed for review.
+Items marked *derived* follow from existing rules and were approved on 2026-12-07.
 
 | Case | Required behaviour | Source |
 |---|---|---|
