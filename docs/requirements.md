@@ -309,13 +309,13 @@ All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session p
 ### 4.3 Language shares
 
 - **SR-BUILD-20** A language nobody (among done participants) selected is filtered out [D20].
-- **SR-BUILD-21** Each selected language's share is proportional to how many participants selected it [D20].
+- **SR-BUILD-21** Each selected language's share is proportional to how many participants selected it [D20]. Shares are measured in **number of tracks** [O-5].
 - **SR-BUILD-22** A track's language follows the D10 precedence: track correction > artist correction > auto-detection.
-- **[OPEN]** Are shares measured in playing time or in track count?
+- **SR-BUILD-23 (unit)** All fairness shares (between languages, and between artists within a language) are counted in tracks. Reason: people notice how many songs an artist or a language got, not how many minutes. **Accepted trade-off:** a language or an artist with long tracks takes more playing time than its share. Everything that measures time stays in minutes: session duration, overrun window (§4.6), Extend, elapsed playback.
 
 ### 4.4 Slot allocation
 
-- **SR-BUILD-30** First split the target by language shares; then, within each language, allocate slots to artists in proportion to weight.
+- **SR-BUILD-30** Split the **tracks** of the build by language shares; then, within each language, allocate track slots to artists in proportion to weight (SR-BUILD-10). The duration rule (§4.6) decides how long the build is, so the number of tracks is not known in advance: the shares apply to however many tracks the build ends up with.
 - **SR-BUILD-31** Allocation is per **artist × language**, since an artist can have tracks in more than one language (track-level corrections, D10).
 
 ### 4.5 Combined track score
@@ -339,6 +339,7 @@ All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session p
 
 ### 4.7 Shortfall order
 
+- Shortfalls against a share (SR-BUILD-60, 61, 63) are counted in **tracks**; the minimum duration (SR-BUILD-62) stays in minutes.
 - **SR-BUILD-60** Voted artists' tracks are not enough → fill with zero-vote artists (fallback below). No group message; such tracks show only the second Track sources group.
 - **SR-BUILD-61** A language is still short after all its tracks (including fallback) → redistribute the shortfall to the other selected languages, and show the group a message that the language split changed.
 - **SR-BUILD-62** The whole eligible pool, in all selected languages, can't reach the minimum duration → build as long as possible and show the thin-pool message.
@@ -348,7 +349,7 @@ All rules in this section are system rules (`SR-BUILD-*`). Inputs: the session p
 
 - **SR-BUILD-70** Candidates are ordered by: (1) number of participants' pools containing the track (more first); (2) combined score (§4.5); (3) among **similar** scores, the **least-represented participant** (soft tilt); (4) the seed.
 - **SR-BUILD-71 (similar)** A candidate is similar if its score is within `SIMILAR_SCORE_TOLERANCE = 10%` of the best remaining candidate's score.
-- **SR-BUILD-72 (representation)** A participant's representation = minutes of the playlist so far (played minutes plus tracks already chosen earlier in the same build) whose tracks are in that participant's pool. A track in several pools counts for each of them.
+- **SR-BUILD-72 (representation)** A participant's representation = the **number of tracks** in that participant's pool among every track that stays in the playlist (played, current and, on an Extend, the untouched upcoming tracks) plus the tracks already chosen earlier in the same build. A track in several pools counts for each of them [O-5].
 - **SR-BUILD-73** The tilt never changes slot counts or language shares.
 
 ### 4.9 Ordering
@@ -386,7 +387,7 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 ## 7. Testing strategy (requirements level)
 
 - **TEST-01** Every acceptance criterion in §3 maps to at least one automated test.
-- **TEST-02 Simulation harness.** Runs the build algorithm on synthetic groups with fixed seeds. Scenarios: similar tastes; one very different participant; someone voting for everything; few votes; a thin language pool; a mid-playback join. Measured outputs: duration error, language share accuracy, each participant's representation (and, from §4.9, unavoidable back-to-back repeats). Used to tune the named constants and to decide whether to turn on `INTENSITY_FACTOR`.
+- **TEST-02 Simulation harness.** Runs the build algorithm on synthetic groups with fixed seeds. Scenarios: similar tastes; one very different participant; someone voting for everything; few votes; a thin language pool; a mid-playback join. Measured outputs: duration error (minutes), language share accuracy (tracks), each participant's representation (tracks) (and, from §4.9, unavoidable back-to-back repeats). Used to tune the named constants and to decide whether to turn on `INTENSITY_FACTOR`.
 - **TEST-03** The score limits in SR-BUILD-42 are checked: no table or API response contains the score.
 
 ## 8. Open questions
@@ -397,7 +398,7 @@ Fixed by existing rules (targets still to write): no secrets in the client or re
 | O-2 | Host disappearance (Q11) | **Resolved 2026-12-02:** no automatic transfer; "Take over as host" request flow (§3.10, D22 updated in PR #4) |
 | O-3 | Extension choices | **Resolved 2026-12-06:** 5–60 min in 5-min steps, any time during playback (FR-EXT-01, D12 revised in PR #4) |
 | O-4 | Language detection rules (rule-based, Unicode script; Policy §III.14 forbids ML) | To ask |
-| O-5 | Language shares by time or track count (§4.3) | To ask |
+| O-5 | Language shares by time or track count (§4.3) | **Resolved 2026-12-07:** track count, for languages, artists and representation (SR-BUILD-23, -30, -72) |
 | O-6 | Does a not-yet-done participant's pool count before they tap "Done"? | **Resolved 2026-12-07:** yes, fully, from joining; joining is not a trigger (SR-POOL-01) |
 | O-7 | State machine gaps (§2.2, §2.3) | To ask |
 | O-8 | Non-functional targets (§6) | To ask |
