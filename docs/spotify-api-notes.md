@@ -78,13 +78,13 @@ Spotify publishes an explicit "Endpoints still available" list (S2). Treat **any
 
 | Group | Endpoints | Relevance to us |
 |-------|-----------|-----------------|
-| Personalisation | `GET /me/top/{type}` (artists or tracks) | **Core.** Top artists and top tracks per participant. |
+| Personalisation | `GET /me/top/{type}` (artists or tracks) | **Core.** Top tracks per participant. *(2026-12-07: top artists are not fetched; the voting list shows names only.)* |
 | Player | `GET /me/player/recently-played` | **Core.** Recently played per participant. |
 | Player | `GET /me/player`, `GET /me/player/currently-playing`, `GET /me/player/devices`, `GET /me/player/queue`, `POST /me/player/queue`, `PUT /me/player/play`, `PUT /me/player/pause`, `POST /me/player/next`, `POST /me/player/previous`, `PUT /me/player/seek`, `PUT /me/player/repeat`, `PUT /me/player/shuffle`, `PUT /me/player/volume`, `PUT /me/player` (transfer) **Core for MVP live playback** if the ADR picks the Web API mechanism (see 1.7). |
 | Library | `POST /me/playlists` (create), `PUT /playlists/{id}` (details), `GET /me/playlists`, `GET /me/tracks`, `GET /me/albums`, `GET /me/following`, `GET /me/episodes`, `GET /me/shows`, `GET /me/audiobooks`, `PUT /me/library`, `DELETE /me/library` **Core:** create the session playlist; save / remove playlists in a user's library (see 1.6). |
 | Playlist | `GET /playlists/{id}`, `GET /playlists/{id}/images`, `PUT /playlists/{id}/images` | Read back / customise the session playlist. |
 | Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. |
-| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Artist names/images for the shared list. We do **not** use search or artist albums as track sources (see 1.3). |
+| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Not used for the shared list, which shows names only (requirements FR-ART-01). We do **not** use search or artist albums as track sources (see 1.3). |
 | User | `GET /me` | Identify the logged-in Spotify user. |
 
 All verified in S2 on 2026-12-01.
@@ -124,7 +124,7 @@ All verified in S2 on 2026-12-01.
 - No `popularity` and no `followers`, so the artist weighting must use **our own signals** (how many participants have the artist, rank in their top lists, recency), not Spotify's popularity.
 - `product` is gone from `GET /me`, so the app **cannot check via the Web API whether a participant has Premium**. Any feature that needs Premium must handle the failure when it happens.
 - `email` is gone from `GET /me`. If we ever want an app account separate from Spotify, Spotify will not give us the email. Relevant to the open sign-in question.
-- Whether the Artist object still has `genres` and `images` is **[Not stated]** on the pages read; check the Get Artist reference before relying on them. This matters for the language-detection design.
+- **Updated 2026-12-06 (Get Artist reference, checked by the project owner):** the Artist object still has `images`; `genres`, `followers` and `popularity` are deprecated. Track objects carry simplified artists **without** images. *(2026-12-07: artist images were cut; the voting list shows names only, requirements FR-ART-01.)*
 
 ### 1.5 OAuth requirements
 
@@ -177,6 +177,7 @@ The mechanism is a decision for the architecture ADR. Facts checked 2026-12-01.
 | Playing the playlist | `PUT /me/player/play` with `context_uri` = the playlist and `offset.position` (zero-based) to start at a given track. Add to Queue accepts only track/episode URIs. **[Verified]** |
 | Ordering | "The order of execution is not guaranteed when you use this API with other Player API endpoints." **[Verified]** |
 | Stability | Not marked beta. Can run from an Edge Function, so it fits "tokens server-side". |
+| State after the playlist ends | **[Unverified, user reports only]** Without Autoplay, Spotify jumps back to the playlist's first track and stops; with Autoplay it plays tracks outside the playlist. The reference doesn't document `GET /me/player` in these cases, or after a long pause. Requirements SR-PLAY-03 and FR-EXT-01 rely on this; to test (definition §14 item 14). |
 
 **Option B: Android SDK App Remote on the host's phone** (S12, S13, S27)
 
@@ -269,13 +270,13 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 | Feature | Needs | Why |
 |---------|-------|-----|
 | Each participant logs in with Spotify | Web API OAuth (Auth Code via Edge Function, or PKCE) | Tokens must reach the server. |
-| Fetch top artists, top tracks, recently played | **Web API** | Only available there. Server-side, per participant. |
+| Fetch top tracks, recently played | **Web API** | Only available there. Server-side, per participant. |
 | Build the shared artist list | Our backend | Spotify has no such feature. |
-| Artist names/images for selection | **Web API** (`GET /artists/{id}`) | Metadata. |
+| Artist names for selection | **Web API**, from track objects already fetched | *(2026-12-07)* Names only, no images and no extra calls (requirements FR-ART-01). Attribution and link-back rules still apply to names. |
 | Create, edit, save and remove the session playlist | **Web API** (1.6) | Server-side with the host's token. |
 | "Save to my Spotify" for participants | **Web API** (`PUT /me/library`) | Server-side with the participant's token. |
 | **MVP live playback on the host's phone** | Web API Player endpoints **or** App Remote (1.7) | Architecture ADR. Web API: not beta, server-side, but async ordering. App Remote: local and in sync, but beta and a community Flutter package. |
-| Show "now playing" to all participants | App Remote on host, or Web API `GET /me/player` | Either; synced through Supabase Realtime. |
+| Show "now playing" to all participants | App Remote on host, or Web API `GET /me/player` | Either; synced through Supabase Realtime. *(2026-12-06: MVP shows it on the host's screen only; all participants is a future idea.)* |
 
 **[Inference]:** Live playback is now in the MVP (D1 revised). Everything except playback is Web API only. Whether the Android SDK enters the MVP depends on the playback ADR.
 
@@ -289,16 +290,26 @@ Sources: [Spotify Developer Policy](https://developer.spotify.com/policy), effec
 
 | Rule | What it says | Meaning for us |
 |------|--------------|----------------|
-| §I.1.1 Transparency | Privacy policy describing how user data is accessed, used, processed and disclosed. Only request and process data needed for the app. No emails without consent. | We need a privacy policy, even for a portfolio app. Request the minimum scopes. |
+| §I.1.1 Transparency | Privacy policy describing how user data is accessed, used, processed and disclosed. Only request and process data needed for the app. No emails without consent. | We need a privacy policy, even for a portfolio app. Request the minimum scopes. The privacy policy and the join notice must say that session members see which artists a participant voted for and which tracks come from their music ("Track sources", D11). |
 | §I.1.2 User control | Data may be stored "as long as is necessary." Users must have an easy way to disconnect at any time. On disconnect, **delete their personal data** and stop processing. | A "Disconnect Spotify" action that deletes tokens and the user's listening data. Fits the plan to delete session data when a session ends. |
 | §I.1.4 Security | Industry-standard security, including at third parties we use (Supabase). | RLS, server-side tokens, as already planned. |
 | §III.9 No transfer | No transferring data to another service, except users moving their own data. | Do not export listening data anywhere else. |
-| §III.13 No analysis | Do not analyse Spotify Content "for any purpose," including "creating new or derived listenership metrics," user metrics, or "building profiles of users." | **Risk to discuss.** Weighting artists from several people's listening could be read as a derived metric. **[Inference]:** keep computation per session, ephemeral, used only to build that session's playlist, never stored as long-term taste profiles or shown as stats. |
+| §III.13 No analysis | Do not analyse Spotify Content "for any purpose," including "creating new or derived listenership metrics," user metrics, or "building profiles of users." | **Risk to discuss.** Weighting artists from several people's listening could be read as a derived metric. **[Inference]:** keep computation per session, ephemeral, used only to build that session's playlist, never stored as long-term taste profiles or shown as stats. **Decided (stage 2, 2026-12-02):** see "Internal ranking score" below this table. |
 | §III.14 No ML/AI | No training or ingesting Spotify Content into ML/AI models. | The language detection must be rule-based (e.g. Unicode script), not an ML model fed Spotify data. Sending artist names to an LLM is a grey area; avoid. |
 | §III.10 Personal use | Not for business use or public playback (bars, stores). | A private group of friends is fine. |
 | §III.4 Webcasting | No non-interactive webcasting (one source to many simultaneous listeners). | Playing on the host's phone in the room is normal use. Streaming audio to each participant's phone would not be. |
 | §III.11 Core experience | Must not mimic or replace a core Spotify experience; must add independent value. | Our value is the group taste blend. Spotify's own "Blend" / Jam exist, so the portfolio story should stress what's different. |
 | §III.8 Children | No products aimed at children. | Fine. |
+
+**Internal ranking score (decided in stage 2, 2026-12-02).** To choose and order tracks within an artist, the build combines each track's ranks across all participants and all three time ranges into one score. The artist weight is designed so the same score, aggregated per artist, can be added as an "intensity" component; its factor is a named constant that starts at **0 (off)** and is only turned on after the simulation harness shows results. Both the track score and any artist intensity component are bound by five limits:
+
+1. Computed in memory during a build only, then discarded.
+2. Never stored in the database.
+3. Never shown to anyone (including in "Track sources").
+4. Never exported or sent anywhere.
+5. Used only to select and order tracks within the current session.
+
+**Conscious risk decision (2026-12-02). [Inference], not legal advice.** Under a strict reading of §III.13's "for any purpose", any playlist built from listening data involves some analysis, including counting overlap and choosing top tracks, so no design option is risk-free. We accept that risk on these grounds: the app uses Spotify data only to operate its core feature (T III.1.ii, "for the sole purpose of operating the SDA"), it creates no data product (nothing is kept, shown as statistics, profiled or shared), and the five limits above contain the risk. Any change to the limits needs a new decision.
 
 The Policy itself gives no retention periods or cache limits; those are in the Terms (section 4.3).
 
@@ -311,7 +322,7 @@ The Policy itself gives no retention periods or cache limits; those are in the T
 | §II.4.3 Not standalone | Metadata/cover art must not be offered as a standalone product. |
 | §II.5 Streaming display | When playing, show the relevant cover art and metadata. |
 | §II.1 Endorsement | Do not imply Spotify or any artist endorses the app. |
-| §II.3 Misleading use | Do not confuse anyone about which artist, creator or user is associated with Spotify Content. (Relevant to Demo Mode personas and to manual language corrections: we must never show content under the wrong artist.) |
+| §II.3 Misleading use | Do not confuse anyone about which artist, creator or user is associated with Spotify Content. (Relevant to Demo Mode personas and, if added later, manual language corrections: we must never show content under the wrong artist.) |
 | §VI.2 Naming | App name must not start with "Spot" or be confusable with Spotify. "VibeTogether" is fine. |
 | §IV.2 Commercial | A streaming app may not be commercial (no selling, ads, in-app payments). Fine for a portfolio project. |
 
@@ -326,7 +337,7 @@ Source: [Spotify Developer Terms](https://developer.spotify.com/terms), Version 
 | T IV.2.1.i | No training or feeding ML/AI models with Spotify Content. | Same as Policy §III.14: rule-based language detection only. |
 | T IV.2.1.ii | No modifying or derivative works of Spotify Content. "You may adjust the size of metadata or cover art as necessary." | Cover art may only be **resized**. No crops, blurs, overlays. (The coordinator's note cited this as IV.2.2.ii; on the page it is IV.2.1.ii. IV.2.2 is "Unauthorized access".) |
 | T IV.2.5 | No transfer of Spotify Content or derived data, "including aggregate, anonymous or derivative data," to ad networks or data brokers, even with consent. Hosting providers as processors are allowed. | Supabase as our host is fine. No analytics/ads SDKs that receive listening data. |
-| T IV.3.1.i | Do not "store, aggregate or create compilations or databases of Spotify Content, other than as strictly necessary to operate your SDA." Keep data current, delete older data. "Do not store Spotify Content indefinitely." | **Key constraint for the data model.** Store only what a live session needs and delete it when the session ends. No permanent artist catalogue. Per-artist language corrections need a retention rule we must justify (to discuss in the data-model ADR). |
+| T IV.3.1.i | Do not "store, aggregate or create compilations or databases of Spotify Content, other than as strictly necessary to operate your SDA." Keep data current, delete older data. "Do not store Spotify Content indefinitely." | **Key constraint for the data model.** Store only what a live session needs and delete it when the session ends. No permanent artist catalogue. Per-artist language corrections would need a justified retention rule (corrections moved to Later on 2026-12-07; D10 records the planned rule). |
 | T IV.3.1.ii | Spotify Personal Data is stored and deleted per Section V. | |
 | T IV.3.2 | Caching only as "strictly necessary to enhance the performance" of the SDA, and only for (i) metadata and cover art or (ii) Premium-only Conditional Downloads. | Only temporary caching of metadata and cover art. Audio is never cached. |
 | T V.8 | A working, easily accessible way to disconnect Spotify at any time; on disconnect, "delete and no longer request or process any of that user's Spotify Personal Data." | A "Disconnect Spotify" feature is mandatory, not optional. |
@@ -377,7 +388,7 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/documentati
 ## 5. Open questions to verify later
 
 1. ~~Custom-scheme redirect URIs~~: no longer blocking, D2 uses an HTTPS Edge Function redirect.
-2. Does the Artist object still include `genres` and `images`? (Check the Get Artist reference.)
+2. ~~Does the Artist object still include `genres` and `images`?~~ Answered 2026-12-06: `images` yes; `genres`, `followers`, `popularity` deprecated (section 1.4).
 3. Web API Player endpoints require Premium (S25, verified). Still open: does App Remote require Premium, and what exact error does each mechanism return for a free host? (Test.)
 4. Exact Development Mode quota numbers (not published, S9).
 5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S31, section 1.4).

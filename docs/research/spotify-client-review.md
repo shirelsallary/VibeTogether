@@ -44,13 +44,13 @@ Also noted: on `invalid_grant` the docs say to discard the refresh token and sta
 
 ## 3. Proposed minimal OAuth scopes
 
-What we call, per the decisions updated on 2026-12-01 (`docs/project-definition.md` D1, D21–D24): top artists and tracks in all three time ranges and recently played (every participant); create the playlist **private** at playback start, replace unplayed tracks, and at session end either make it public with a name and description or remove it from the host's library (host); "Save to my Spotify" (any participant); live playback on the host's side (mechanism decided in the ADR). Scopes per endpoint are verified in notes section 1.8.
+What we call, per the decisions updated on 2026-12-01 (`docs/project-definition.md` D1, D21–D24): top tracks in all three time ranges and recently played (every participant; top artists dropped on 2026-12-07); create the playlist **private** at playback start, replace unplayed tracks, and at session end either make it public with a name and description or remove it from the host's library (host); "Save to my Spotify" (any participant); live playback on the host's side (mechanism decided in the ADR). Scopes per endpoint are verified in notes section 1.8.
 
 **Everyone grants the same set at first connection.** Any participant can become host at any time (D22 host transfer), and adding a scope later means sending the user through Spotify's consent screen again (notes 1.6). So "host-only" scopes are still requested from everyone.
 
 | Scope | Needed for | Verdict |
 |-------|-----------|---------|
-| `user-top-read` | `GET /me/top/artists`, `GET /me/top/tracks` | **Request** |
+| `user-top-read` | `GET /me/top/tracks` (top artists are no longer fetched, 2026-12-07) | **Request** |
 | `user-read-recently-played` | `GET /me/player/recently-played` | **Request** |
 | `playlist-modify-private` | Create with `public: false` (required for private), add/remove items while private | **Request** |
 | `playlist-modify-public` | `PUT /playlists/{id}` making it public at session end (the page lists both playlist scopes without saying which one this change needs), and listed for `PUT`/`DELETE /me/library` | **Request** |
