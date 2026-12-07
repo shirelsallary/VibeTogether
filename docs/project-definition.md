@@ -3,7 +3,7 @@
 **Stage:** 1 of 5 (Project Definition)
 **Status:** Draft for approval
 **Date:** 2026-12-01
-**Revised:** 2026-12-02 (stage 2): "why this track" and "Hide my sources" replaced by **Track sources** (D11, D13, D19); disconnecting Spotify mid-session leaves the session (D19); "Start without waiting" rule finalised (D20, §7 step 7); 2026-12-07: pools count from joining, shares in track count (D20); join/vote window closes when playback time runs out (§7 step 4, §11); script-bucket detection (D10); no automatic host transfer, "Take over as host" instead (D22, §11); 2026-12-06/07: Extend during playback (extends the duration), End leaves the music playing, clock-time elapsed playback (D12, D13, D22, §7, §11, §14); lone host leaving ends the session (D12); Premium note on "Take over as host" (D21); the upcoming part is rebuilt on transfer, total duration never shrinks, immediate takeover after a known token failure (D22).
+**Revised:** 2026-12-02 (stage 2): "why this track" and "Hide my sources" replaced by **Track sources** (D11, D13, D19); disconnecting Spotify mid-session leaves the session (D19); "Start without waiting" rule finalised (D20, §7 step 7); 2026-12-07: pools count from joining, shares in track count (D20); join/vote window closes when playback time runs out (§7 step 4, §11); script-bucket detection, manual correction moved to Later (D10, D13, D16, §9, §11); no artist images (§7 step 5, §11); no automatic host transfer, "Take over as host" instead (D22, §11); 2026-12-06/07: Extend during playback (extends the duration), End leaves the music playing, clock-time elapsed playback (D12, D13, D22, §7, §11, §14); lone host leaving ends the session (D12); Premium note on "Take over as host" (D21); the upcoming part is rebuilt on transfer, total duration never shrinks, immediate takeover after a known token failure (D22).
 **Spotify reference:** [`docs/spotify-api-notes.md`](spotify-api-notes.md). Every Spotify-related statement here must agree with that file.
 
 ---
@@ -58,7 +58,7 @@ Spotify already has two group features. Based on general product knowledge (to r
 | Who decides | Spotify's algorithm | Whoever adds songs (host can control) | **The group, explicitly:** language selection + votes on artists from the shared list; the upcoming part adapts when people join or change votes |
 | Transparency | Limited | You see who added a song | **"Track sources":** who voted for the artist and whose music the track comes from (with a consent notice at join) |
 | Track source | Spotify's catalogue and recommendations | Anything anyone searches for | **Only the participants' own** top and recent tracks |
-| Language | Not a control | Not a control | **First-class**, proportional to the group's choices, with artist- and track-level correction (Hebrew, Arabic, Latin, ...) |
+| Language | Not a control | Not a control | **First-class**, proportional to the group's choices, detected by script (Hebrew, Arabic, Latin, ...) |
 | Data lifetime | Persistent | Session | **Session-scoped** listening data, deleted at session end |
 
 **The pitch in one line:** Blend guesses for you, Jam is a free-for-all queue; VibeTogether is a fair, transparent group decision built only from what the people in the room actually listen to, with language as a first-class choice.
@@ -75,7 +75,7 @@ Spotify already has two group features. Based on general product knowledge (to r
 2. Connect Spotify (Authorization Code flow, server-side via an Edge Function).
 3. **Create session** (note next to the button: "Hosting requires Spotify Premium"). The host sets the **playlist duration** (default 60 minutes, 15 to 180 in 5-minute steps; it can later only be **extended**, never shortened) and the **"Save the playlist to my library"** toggle, with a playlist name if it's on.
 4. Participants join with a typed code or a QR code, before playback starts or while the session has playback time left by the clock *(revised 2026-12-07)*. Once the time runs out, joining, language selection and voting are closed until the host extends. A user can be in only one active session. On joining, a notice states: "Session members will see which artists you voted for and which tracks come from your music."
-5. On joining, the backend fetches the participant's top tracks (short, medium and long term), top artists and recently played, for this session only.
+5. On joining, the backend fetches the participant's top tracks (short, medium and long term) and recently played, for this session only. *(Revised 2026-12-07: top artists are not fetched.)*
 6. Each participant sees the languages in **their own** track pool, selects any number of them, votes for any number of artists (one vote per artist), and taps **"Done voting"**.
 7. **First build** when all participants are done, or earlier if the host taps **"Start without waiting"**, available once the host has tapped "Done voting" themselves (D20).
 8. **Approval:** the host sees the built playlist and can tap **"Rebuild"** (no Spotify calls) as often as they like, then taps **"Start playing"**.
@@ -98,13 +98,13 @@ Spotify already has two group features. Based on general product knowledge (to r
 | D7 | Distribution | **APK on GitHub Releases** for the MVP. The architecture keeps a **Flutter web build of Demo Mode** possible from day one (platform code behind interfaces, web-compatible packages). | Free; web demo gives one-click access from a CV later. |
 | D8 | Demo data | Demo Mode runs **fully in the app**, using the same fake layer as the tests. No backend access. | Safe on a public link; free; enforces clean interfaces. |
 | D9 | MVP scope | See §11. | |
-| D10 | Language corrections | Auto-detection is computed live in each session and **never stored**. *(2026-12-07:)* It gives a script bucket (Hebrew, Arabic, Cyrillic, Latin, Other) from the track title, falling back to the artist name; finer languages come only from corrections, which may name any language (including varieties), with no language listed twice under different names. Only **manual corrections** are stored, at two levels: **artist** ("this artist sings in Hebrew") and **track** ("this track is in Moroccan Arabic"); the user chooses the level in the correction UI. **Precedence:** track correction > artist correction > auto-detection. Stored per correction: Spotify ID (artist or track) → language, level, `last_used_on` (date only). **No user recorded.** Deleted after **180 days** without appearing in any session. **Any participant** can correct; the correction applies immediately for everyone in the session and in future sessions. In Demo Mode, corrections live in memory for that run only. | Storing a user's fix is strictly necessary for the feature (Terms IV.3.1.i); retention is bounded; not personal data. Track level handles artists who sing in several languages. |
+| D10 | Languages | *(Revised 2026-12-07: manual correction moved out of the MVP, to Later.)* A track's language is **detected automatically**, computed live in each session and **never stored**: a Unicode-script bucket (Hebrew, Arabic, Cyrillic, Latin, Other) from the track title, falling back to the artist name. Nothing about languages is stored. Accepted trade-offs: languages sharing a script stay together (English and Spanish; Arabic and Moroccan Arabic), and a wrongly detected track can't be fixed (e.g. a Hebrew song with an English title counts as Latin). *Later:* manual corrections at artist and track level (any language, including varieties, no language listed twice; track > artist > auto-detection; stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused). The architecture determines a track's language in one place so corrections can be added without changing the algorithm. | Smaller MVP; no stored data for languages; rule-based only (Policy §III.14). |
 | D11 | Track sources | *(Revised 2026-12-02; replaces "why this track" and "Hide my sources".)* Each track has a small **"Track sources"** button that opens participant names in two groups: **"Voted for this artist"** and **"Has this track in their music"** (in their session pool: top tracks or recently played). **Nothing else** is shown: no ranks, numbers, weights, language or explanation text. A track added to fill the duration simply shows only the second group. **No hide toggle;** a consent notice at join: "Session members will see which artists you voted for and which tracks come from your music." A participant who **leaves** stays listed by name with "(left)" in both groups. A participant who **disconnects Spotify** is removed from "Has this track in their music" (Spotify Personal Data, deleted per the Terms) and stays in "Voted for this artist" with "(left)" (votes are our app's data). A participant who **deletes their account** shows as "a former participant" in "Voted for this artist" and is removed from the other group. Demo Mode uses the same button with persona names. UI wording ("in their music" vs. "library") is decided in UI design; the session pool is not the user's Spotify "library". | A group of friends; simple, honest transparency with consent, and deletion obligations still met. |
 | D12 | Session end | The host can end the session at any time. When playback finishes, a screen offers **"End session"** or **"Extend"**; on "Extend" the host chooses how long, and the additional part is built from the current pool and votes. The duration can only be extended, never shortened. *(Revised 2026-12-06:)* **Extend** is host-only and available throughout playback whenever the host's token works (playing, playback blocked, finished); it appends tracks at the end immediately without touching the upcoming part; 5 to 60 minutes per extension in 5-minute steps, repeatable, no undo; the picker offers only lengths the remaining eligible pool can fill. *(2026-12-07:)* An extension **increases the session duration** by the minutes chosen (or actually added), so a later recalculation can't remove it. On confirm, one `GET /me/player` call decides whether to only append or to also start playback from the first new track (if playback looks finished or has left our playlist). The playback clock stops at the end of the playlist. When an Extend starts playback, the clock jumps to the start of the extension and all earlier tracks count as played; when it only appends after the clock had stopped, the clock resumes from the end of the old playlist at that moment (accepted trade-off: it may run a few minutes ahead of the music). **Ending** never touches the player: the music keeps playing in Spotify. Ending mid-session with the save toggle on saves the whole playlist as it is, including unplayed tracks. If the host doesn't choose, it ends after **12 hours of inactivity**. *(Added 2026-12-02:)* A host who is **alone** (participants shown as "(left)" don't count) and leaves, disconnects Spotify or deletes their account ends the session through this flow, after a confirmation ("You're the only one here. Leaving ends the session."): the save/remove toggle is applied first, then tokens are deleted. A lone host's definitive token failure also ends the session, but their playlist stays as it is (D22). | Guaranteed cleanup. |
-| D13 | Activity | Any participant write counts: create, join, Connect Spotify, language selection, vote, "Done voting", language correction, host transfer, extend, start playing. *(Revised 2026-12-06: track changes on the host's side were removed, since the server can't see them. Safe because the duration is at most 180 minutes and every extension or other write resets the 12 hours.)* Tracked server-side as `last_activity_at`. Having the app open does not count. | An active or playing session is never cleaned up mid-use; data is not kept alive by an idle phone. |
+| D13 | Activity | Any participant write counts: create, join, Connect Spotify, language selection, vote, "Done voting", host transfer, extend, start playing. *(Revised 2026-12-06: track changes on the host's side were removed, since the server can't see them. Safe because the duration is at most 180 minutes and every extension or other write resets the 12 hours.)* Tracked server-side as `last_activity_at`. Having the app open does not count. | An active or playing session is never cleaned up mid-use; data is not kept alive by an idle phone. |
 | D14 | Saved playlists | Replaced by the playlist lifecycle (D23) and the "My playlists" tab (D24). | |
 | D15 | Tokens | Kept until Disconnect, Spotify's 6-month expiry, or **30 days without participating in a session (creating or joining)**. Encrypted at rest, unreadable by clients, used only by Edge Functions. | Removes dormant tokens, the biggest standing risk. |
-| D16 | Cleanup job | **One** scheduled job (`pg_cron`, e.g. hourly) with three independent, idempotent steps: (1) expire inactive sessions, (2) delete dormant tokens, (3) delete language corrections unused for 180 days. | One mechanism, testable SQL. |
+| D16 | Cleanup job | **One** scheduled job (`pg_cron`, e.g. hourly) with two independent, idempotent steps: (1) expire inactive sessions, (2) delete dormant tokens. *(Revised 2026-12-07: the language-corrections step left with corrections, D10.)* | One mechanism, testable SQL. |
 | D17 | Account deletion | In-app **Delete account** in the MVP (Edge Function, service key server-side). If the user is hosting, the host transfer mechanism applies (D22). | Complete, demonstrable data lifecycle. |
 | D18 | Demo content | Real artist and track names typed by hand, generated covers (see §10). | Recruiters connect with known names; stays outside Spotify Content rules. |
 | D19 | Participant leaves mid-session | **Leaving** (without disconnecting Spotify or deleting the account) changes nothing in the MVP: their tracks stay in the playlist, and their votes, language selections and track pool stay in the session until it ends (then deleted with all session data), so they keep counting in recalculations triggered by others. No extra work or Spotify calls for a leave. In "Track sources" a leaver stays listed with "(left)" (D11). **Disconnecting Spotify mid-session takes the participant out of the session;** they can rejoin after reconnecting, and their data is fetched again. If the host disconnects, host transfer applies (D22). If they **disconnect Spotify or delete their account**, their tracks stay in the playlist, their listening data is deleted as the Terms require, and "Track sources" shows them as D11 describes. | A stable playlist and no extra logic for a leave; deletion obligations still met on disconnect. |
@@ -122,7 +122,6 @@ Spotify already has two group features. Based on general product knowledge (to r
 | Participant listening data (tracks, artists), shared artist list, language selections, votes, participant rows, join code | Session end | Host action or cleanup job |
 | A participant's listening data, if they disconnect Spotify or delete their account mid-session | Immediately | Disconnect / Delete account |
 | Spotify tokens | Disconnect, 6-month expiry, or 30 days without participating in a session | Disconnect / Delete account / cleanup job |
-| Manual language corrections, artist level and track level (D10) | 180 days without appearing in a session | Cleanup job |
 | Saved playlist links (D24) | The playlist's owner disconnects Spotify or deletes their account | Disconnect / Delete account (owner) |
 | Participant lists of saved playlists (D24) | A user's entry: that user disconnects or deletes their account. The whole list: the owner does. | Disconnect / Delete account |
 | App account | User deletes it | Delete account |
@@ -137,7 +136,8 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 - Each run picks **3–4 personas at random**. They vote randomly but according to their taste, so repeated runs give different but believable results.
 - Simulated participants join and vote with **small random delays**, so it feels live.
 - Randomness is **seeded**: a fixed seed in tests, a new seed per demo run.
-- No Spotify playlist is created. Language corrections live in memory for that run only.
+- No Spotify playlist is created.
+- The visitor gets a ready-made pool, like a persona, so they have languages of their own to select. The demo covers the full session flow except the features that need a real Spotify account or a second real person (host transfer, Premium, save toggle, "My playlists", disconnect) (2026-12-07).
 - **Simulated playback** in accelerated time (about 10 seconds per track): "now playing", a progress bar, and a persona joining mid-way to show the recalculation.
 - The "Track sources" button works the same way as in real sessions, with persona names.
 - **Content:** real artist names and track titles, **typed by hand** from the author's knowledge or Wikipedia, never pulled from the Spotify API or copied from the Spotify app. No Spotify IDs, no audio, no lyrics. Clearly labelled as demo data, with no Spotify branding on demo screens and no implied artist endorsement. Hand-typed facts are not "Spotify Content" under the Developer Terms (reading of the text, not legal advice). The set includes Hebrew, Arabic and Latin-script artists so the language feature shows.
@@ -150,7 +150,7 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 - Connect / Disconnect Spotify (Authorization Code flow via Edge Function, token refresh)
 - Create session with duration and save toggle; join by code and QR while playback time is left (closed after the time runs out, until an Extend); one active session per user
 - Fetch participant data; shared artist list
-- Language auto-detection + manual correction at artist and track level
+- Language auto-detection by script
 - Language selection and unlimited voting with "Done voting" and live updates (Supabase Realtime)
 - Automatic first build ("Start without waiting" for the host)
 - **Live playback** on the host's side
@@ -161,7 +161,7 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 - Session end: by host (music keeps playing in Spotify), 12-hour inactivity; cleanup job
 - **Extend** at any time during playback (host), plus End/Extend when playback finishes
 - "Now playing" on the host's screen (cover art, track, artist, link back, Spotify attribution)
-- Shared artist list with real images for participants' top artists, generated covers for the rest
+- Shared artist list with artist names only (no images)
 - Playlist lifecycle: private during the session, saved (named, public, described) or removed at the end
 - **"My playlists"** tab and **"Save to my Spotify"**
 - Delete account
@@ -172,6 +172,7 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 ### Later
 - Veto
 - Flutter web build of Demo Mode
+- Manual language correction (artist and track level)
 - More stage 2 future ideas are listed in `requirements.md` §10
 
 ## 12. Success criteria
@@ -189,12 +190,12 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 | Artist weighting formula; how votes and overlap combine; how close a rebuild must get to the remaining time; thin-pool warning | 2. Requirements |
 | ~~"Start without waiting" majority threshold~~, ~~host-disappearance timeout~~ and ~~extension choices~~ (resolved in stage 2, see D20, D22 and D12) | 2. Requirements |
 | Where "My playlists" gets name, date and count (stored vs. read live from the playlist) | 3. Architecture (data model) |
-| Language detection method (rule-based, Unicode script) | 2–3 |
+| ~~Language detection method~~ (resolved in stage 2: script buckets, D10) | 2. Requirements |
 | **Playback mechanism:** Android SDK App Remote on the host's phone vs. Web API Player endpoints from the server | 3. Architecture (ADR) |
 | Sign-in method (email, Google, ...) | 3. Architecture (ADR) |
 | Spotify OAuth technical details: `state` handling, linking the Spotify account to the app user, the deep link back to the app, token encryption. (The choice of Authorization Code over PKCE is final, D2.) | 3. Architecture (ADR) |
 | Data model, RLS policies, Realtime channels | 3. Architecture |
-| Screens and exact UI (incl. "Track sources" button placement and wording, correction level picker) | UI design (within stage 2–3) |
+| Screens and exact UI (incl. "Track sources" button placement and wording) | UI design (within stage 2–3) |
 | Work breakdown | 4. Roadmap |
 
 ## 14. Open items to verify

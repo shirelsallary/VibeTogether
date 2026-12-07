@@ -78,13 +78,13 @@ Spotify publishes an explicit "Endpoints still available" list (S2). Treat **any
 
 | Group | Endpoints | Relevance to us |
 |-------|-----------|-----------------|
-| Personalisation | `GET /me/top/{type}` (artists or tracks) | **Core.** Top artists and top tracks per participant. |
+| Personalisation | `GET /me/top/{type}` (artists or tracks) | **Core.** Top tracks per participant. *(2026-12-07: top artists are not fetched; the voting list shows names only.)* |
 | Player | `GET /me/player/recently-played` | **Core.** Recently played per participant. |
 | Player | `GET /me/player`, `GET /me/player/currently-playing`, `GET /me/player/devices`, `GET /me/player/queue`, `POST /me/player/queue`, `PUT /me/player/play`, `PUT /me/player/pause`, `POST /me/player/next`, `POST /me/player/previous`, `PUT /me/player/seek`, `PUT /me/player/repeat`, `PUT /me/player/shuffle`, `PUT /me/player/volume`, `PUT /me/player` (transfer) **Core for MVP live playback** if the ADR picks the Web API mechanism (see 1.7). |
 | Library | `POST /me/playlists` (create), `PUT /playlists/{id}` (details), `GET /me/playlists`, `GET /me/tracks`, `GET /me/albums`, `GET /me/following`, `GET /me/episodes`, `GET /me/shows`, `GET /me/audiobooks`, `PUT /me/library`, `DELETE /me/library` **Core:** create the session playlist; save / remove playlists in a user's library (see 1.6). |
 | Playlist | `GET /playlists/{id}`, `GET /playlists/{id}/images`, `PUT /playlists/{id}/images` | Read back / customise the session playlist. |
 | Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. |
-| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Not used for the shared list's images: those come only from top artists, with no extra calls (requirements FR-ART-01). We do **not** use search or artist albums as track sources (see 1.3). |
+| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Not used for the shared list, which shows names only (requirements FR-ART-01). We do **not** use search or artist albums as track sources (see 1.3). |
 | User | `GET /me` | Identify the logged-in Spotify user. |
 
 All verified in S2 on 2026-12-01.
@@ -124,7 +124,7 @@ All verified in S2 on 2026-12-01.
 - No `popularity` and no `followers`, so the artist weighting must use **our own signals** (how many participants have the artist, rank in their top lists, recency), not Spotify's popularity.
 - `product` is gone from `GET /me`, so the app **cannot check via the Web API whether a participant has Premium**. Any feature that needs Premium must handle the failure when it happens.
 - `email` is gone from `GET /me`. If we ever want an app account separate from Spotify, Spotify will not give us the email. Relevant to the open sign-in question.
-- **Updated 2026-12-06 (Get Artist reference, checked by the project owner):** the Artist object still has `images`; `genres`, `followers` and `popularity` are deprecated. Track objects carry simplified artists **without** images, so real artist images are available only for artists returned by `GET /me/top/artists`; others get generated covers (requirements FR-ART-01).
+- **Updated 2026-12-06 (Get Artist reference, checked by the project owner):** the Artist object still has `images`; `genres`, `followers` and `popularity` are deprecated. Track objects carry simplified artists **without** images. *(2026-12-07: artist images were cut; the voting list shows names only, requirements FR-ART-01.)*
 
 ### 1.5 OAuth requirements
 
@@ -270,9 +270,9 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 | Feature | Needs | Why |
 |---------|-------|-----|
 | Each participant logs in with Spotify | Web API OAuth (Auth Code via Edge Function, or PKCE) | Tokens must reach the server. |
-| Fetch top artists, top tracks, recently played | **Web API** | Only available there. Server-side, per participant. |
+| Fetch top tracks, recently played | **Web API** | Only available there. Server-side, per participant. |
 | Build the shared artist list | Our backend | Spotify has no such feature. |
-| Artist names/images for selection | **Web API**, from data already fetched: names from track objects, images only from `GET /me/top/artists` | *(2026-12-07)* No extra `GET /artists/{id}` calls; artists not in anyone's top artists get generated covers (requirements FR-ART-01). |
+| Artist names for selection | **Web API**, from track objects already fetched | *(2026-12-07)* Names only, no images and no extra calls (requirements FR-ART-01). Attribution and link-back rules still apply to names. |
 | Create, edit, save and remove the session playlist | **Web API** (1.6) | Server-side with the host's token. |
 | "Save to my Spotify" for participants | **Web API** (`PUT /me/library`) | Server-side with the participant's token. |
 | **MVP live playback on the host's phone** | Web API Player endpoints **or** App Remote (1.7) | Architecture ADR. Web API: not beta, server-side, but async ordering. App Remote: local and in sync, but beta and a community Flutter package. |
@@ -322,7 +322,7 @@ The Policy itself gives no retention periods or cache limits; those are in the T
 | §II.4.3 Not standalone | Metadata/cover art must not be offered as a standalone product. |
 | §II.5 Streaming display | When playing, show the relevant cover art and metadata. |
 | §II.1 Endorsement | Do not imply Spotify or any artist endorses the app. |
-| §II.3 Misleading use | Do not confuse anyone about which artist, creator or user is associated with Spotify Content. (Relevant to Demo Mode personas and to manual language corrections: we must never show content under the wrong artist.) |
+| §II.3 Misleading use | Do not confuse anyone about which artist, creator or user is associated with Spotify Content. (Relevant to Demo Mode personas and, if added later, manual language corrections: we must never show content under the wrong artist.) |
 | §VI.2 Naming | App name must not start with "Spot" or be confusable with Spotify. "VibeTogether" is fine. |
 | §IV.2 Commercial | A streaming app may not be commercial (no selling, ads, in-app payments). Fine for a portfolio project. |
 
