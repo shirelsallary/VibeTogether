@@ -1,0 +1,4 @@
+# Local output of a probe run. Never commit it.
+results.txt
+*.log
+.dart_tool/

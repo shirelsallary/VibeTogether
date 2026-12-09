@@ -1,0 +1,13 @@
+name: spotify_probe
+description: >-
+  Behaviour probe against the Spotify Web API (definition §14 items 5, 11-14).
+  Not app code.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  # Only for PKCE: SHA-256 of the code verifier.
+  crypto: ^3.0.8
