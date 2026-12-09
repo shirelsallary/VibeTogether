@@ -1,10 +1,9 @@
 # VibeTogether: Requirements
 
 **Stage:** 2 of 5 (Requirements)
-**Status:** Complete draft for final review. All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
+**Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
 **Date:** 2026-12-02 (last updated 2026-12-07)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
-**Depends on:** PR #4 (Track sources replaces "why this track"; limits for the internal ranking score). This document already uses the PR #4 wording.
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
 
@@ -76,6 +75,7 @@ Derived from D4, D12, D20–D23 and stage 2 decisions; all gaps are resolved (O-
 | `playback_blocked` | Host transfer, and the new host also gets a Premium-required error | stays `playback_blocked` (D21) | Transfer host or Take over as host (§3.10) |
 | `playing` (updates paused) | Take over as host, and the SR-HOST-09 estimate passes the end of the playlist | `finished_playback` | Participant (case 1) |
 | `playing` | Elapsed playback (clock estimate, SR-PLAY-02) passes the end of the playlist | `finished_playback` | System |
+| `playback_blocked` | Elapsed playback (clock estimate, SR-PLAY-02) passes the end of the playlist; only after a first successful playback start | `finished_playback` | System |
 | `finished_playback` | Extend (host picks a length) | `playing`; tracks appended, and playback started from the first new track unless `GET /me/player` shows a track from our playlist (FR-EXT-02) | Host [D12] |
 | `playing` | Extend | same state; tracks appended at the end, and playback may be started from the first new track (FR-EXT-02) | Host |
 | `playback_blocked` | Extend | same state; tracks only appended: no `GET /me/player` call and no playback start (FR-EXT-02) | Host |
@@ -83,7 +83,7 @@ Derived from D4, D12, D20–D23 and stage 2 decisions; all gaps are resolved (O-
 | any non-terminal | The host is alone (SR-START-02 denominator) and leaves, disconnects Spotify, deletes their account, or their token fails definitively (FR-HOST-07) | `ended` | Host / System |
 | any non-terminal | 12 hours without activity [D13] | `ended` | System (cleanup job) [D16] |
 
-*Resolved gaps (O-7):* if the host never answers End / Extend, the session ends after 12 hours without activity [D12]. `finished_playback` is reached from `playback_blocked` too, once the clock passes the end of the playlist, because blocked time counts after a first successful start (SR-PLAY-02; *derived*). If everyone else leaves during `collecting`, the host alone behaves like a 1-person session (SR-START-01).
+*Resolved gaps (O-7):* if the host never answers End / Extend, the session ends after 12 hours without activity [D12]. The `playback_blocked` → `finished_playback` row holds because blocked time counts after a first successful start (SR-PLAY-02; *derived*). If everyone else leaves during `collecting`, the host alone behaves like a 1-person session (SR-START-01).
 
 ### 2.3 Who can do what in each state
 
