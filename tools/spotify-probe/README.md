@@ -1,0 +1,76 @@
+# Spotify playback probe
+
+A **behaviour probe**, not app code. It is a small interactive Dart script that checks how the real Spotify client behaves in cases the Web API docs don't describe. These cases are listed in `docs/project-definition.md` §14 (items 5, 11, 12, 13, 14, and item 2 and part of item 3 along the way):
+
+- editing the playlist that is playing,
+- appending tracks near its end,
+- replacing the track that is playing,
+- removing the playlist from the library while it plays,
+- what `GET /me/player` returns after the playlist ends and after a long pause.
+
+The results are **observations from one run**: one date, one Spotify app version, one Android version, one account. They are recorded in `docs/spotify-api-notes.md`, and the requirements and ADRs cite them from there, not from this folder.
+
+## Safety
+
+- **No secret exists.** It logs in with Authorization Code with PKCE on a loopback redirect, which needs only the Client ID. There is no client secret anywhere.
+- **The access token lives only in memory.** It is never printed, logged or saved, and it is gone when the script exits.
+- **No IDs or names in the results.** `results.txt` holds labels (`A1`–`A6` original tracks, `R1`–`R8` replacements, `E1`–`E2` extension), HTTP status codes and player fields. It never holds track names, Spotify IDs, device names or tokens. Track names appear on your screen only, with the `tracks` command.
+- **Local output is gitignored.** That covers `results.txt` and `.dart_tool/`.
+- **Every Spotify call is one you type.** A full run makes about 58 calls, counted by `calls`.
+
+## One-time setup
+
+**Spotify dashboard** ([developer.spotify.com/dashboard](https://developer.spotify.com/dashboard)): create a separate app and keep it for future probes. The production VibeTogether app gets none of these settings.
+
+1. Name: `VibeTogether probe`. Description: `Behaviour probes against the Spotify API. Not the production app.`
+2. Redirect URI: `http://127.0.0.1:8888/callback` exactly. Spotify rejects `localhost`.
+3. APIs used: **Web API** only.
+4. Settings > User Management: add your own Spotify account if it isn't listed.
+5. Copy the **Client ID**. You don't need the client secret.
+
+**Phone:** a Premium account and the Spotify app, with Autoplay off (Settings > Playback), shuffle off and repeat off. Before the run, play any song for a few seconds and pause, so the phone is the active device.
+
+## Run (PowerShell)
+
+```powershell
+cd tools\spotify-probe
+dart pub get
+$env:SPOTIFY_CLIENT_ID = "<your client id>"
+dart run bin/probe.dart
+```
+
+The browser opens Spotify's consent page. After you approve it, the script asks for the Spotify app version and the Android version, then shows a `>` prompt. Type `help` for the commands. Write anything you see on the phone with `note <text>`.
+
+When you're done, type `quit` and paste the contents of `results.txt`. Never paste anything else from the terminal.
+
+## Commands
+
+| Command | Spotify calls | What it does |
+| --- | --- | --- |
+| `setup` | 3 | Picks 16 of your top tracks (90 s or longer), creates a private playlist, adds A1–A6 |
+| `start` | 1 (+1) | Plays the playlist from A1. If there's no active device, it looks up the phone once |
+| `status` | 1 | `GET /me/player`, logged |
+| `near-end [s]` | 2 | Seeks to `s` seconds (default 20) before the end of the playing track |
+| `replace <labels>` | 2 | Removes these tracks and inserts the next R tracks in their place |
+| `replace-current` | 3 | A status, then replaces the playing track |
+| `append` | 1 | Adds the next E track at the end |
+| `play-last` | 2 | Plays the last track and seeks to 30 s before its end |
+| `play-from <label>` | 1 | Plays the playlist from that track |
+| `unfollow` / `refollow` | 1 | `DELETE` / `PUT /me/library` with the playlist URI |
+| `new-playlist` | 2 | A fresh private playlist with the current order |
+| `order`, `tracks`, `note`, `calls` | 0 | Local only |
+
+## Run sheet
+
+The full plan, with what each result changes, is the "Spotify playback behaviour test plan" doc. Run the tests in this order. The labels assume each step went as planned, so check with `order` if not.
+
+1. **T0:** `setup`, then `start` (phone unlocked).
+2. **T1a**, unlocked: while A1 plays, `replace A2 A3`, time how long until R1 shows as next, `near-end`, `status`.
+3. **T1b**, locked: while R1 plays, `near-end`, lock the phone, `replace R2 A4`, listen at the transition, `status`. Run T1c (the same kind of edit on the two tracks after the playing one, with more than a minute left) only if T1b fails. T1c uses two more R tracks, so the R labels in later steps shift by two: check with `order`.
+4. **T2a**, unlocked: `replace-current`, `status`, `near-end`, `status`. **T2b**, locked: the same steps.
+5. **T3a**, unlocked: `play-last`, `append`, `status`. **T3b**, locked: `near-end`, `append`, `status`.
+6. **T5a**, Autoplay off: `play-last`, let the playlist end, `status` at +30 s and at +3 min. **T5b**, Autoplay on: the same with one `status` at +30 s, then turn Autoplay off. **T5c:** `play-from A5`, pause on the phone, lock it, wait 11 min, `status`, `play-from A6`, `status`.
+7. **T4a**, unlocked: `play-from A5`, `unfollow`, `near-end`, `status`.
+8. **T4b**, locked: `refollow` (if it fails, `note` it and run `new-playlist`), `play-from R1`, lock the phone, `unfollow`, `near-end`, listen, `status`.
+
+The probe app can stay in the dashboard. Nothing sensitive is left behind.
