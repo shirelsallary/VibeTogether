@@ -1,7 +1,7 @@
 # VibeTogether: Project Definition
 
 **Stage:** 1 of 5 (Project Definition)
-**Status:** Draft for approval
+**Status:** Approved (merged 2026-12-07)
 **Date:** 2026-12-01
 **Revised:** 2026-12-02 (stage 2): "why this track" and "Hide my sources" replaced by **Track sources** (D11, D13, D19); disconnecting Spotify mid-session leaves the session (D19); "Start without waiting" rule finalised (D20, §7 step 7); 2026-12-07: pools count from joining, shares in track count (D20); join/vote window closes when playback time runs out (§7 step 4, §11); script-bucket detection, manual correction moved to Later (D10, D13, D16, §9, §11); no artist images (§7 step 5, §11); save toggle changeable until session end (D23); no automatic host transfer, "Take over as host" instead (D22, §11); 2026-12-06/07: Extend during playback (extends the duration), End leaves the music playing, clock-time elapsed playback (D12, D13, D22, §7, §11, §14); lone host leaving ends the session (D12); Premium note on "Take over as host" (D21); the upcoming part is rebuilt on transfer, total duration never shrinks, immediate takeover after a known token failure (D22).
 **Spotify reference:** [`docs/spotify-api-notes.md`](spotify-api-notes.md). Every Spotify-related statement here must agree with that file.
