@@ -32,7 +32,7 @@ const _scopes = [
 
 /// Labels in the order they are taken from the top tracks.
 const _originalLabels = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'];
-const _replacementLabels = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'];
+const _replacementLabels = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'];
 const _extensionLabels = ['E1', 'E2'];
 
 /// Tracks shorter than this are skipped, so seeking near the end leaves time

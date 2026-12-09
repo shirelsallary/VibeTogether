@@ -14,7 +14,7 @@ The results are **observations from one run**: one date, one Spotify app version
 
 - **No secret exists.** It logs in with Authorization Code with PKCE on a loopback redirect, which needs only the Client ID. There is no client secret anywhere.
 - **The access token lives only in memory.** It is never printed, logged or saved, and it is gone when the script exits.
-- **No IDs or names in the results.** `results.txt` holds labels (`A1`–`A6` original tracks, `R1`–`R6` replacements, `E1`–`E2` extension), HTTP status codes and player fields. It never holds track names, Spotify IDs, device names or tokens. Track names appear on your screen only, with the `tracks` command.
+- **No IDs or names in the results.** `results.txt` holds labels (`A1`–`A6` original tracks, `R1`–`R8` replacements, `E1`–`E2` extension), HTTP status codes and player fields. It never holds track names, Spotify IDs, device names or tokens. Track names appear on your screen only, with the `tracks` command.
 - **Local output is gitignored.** That covers `results.txt` and `.dart_tool/`.
 - **Every Spotify call is one you type.** A full run makes about 58 calls, counted by `calls`.
 
@@ -47,7 +47,7 @@ When you're done, type `quit` and paste the contents of `results.txt`. Never pas
 
 | Command | Spotify calls | What it does |
 | --- | --- | --- |
-| `setup` | 3 | Picks 14 of your top tracks (90 s or longer), creates a private playlist, adds A1–A6 |
+| `setup` | 3 | Picks 16 of your top tracks (90 s or longer), creates a private playlist, adds A1–A6 |
 | `start` | 1 (+1) | Plays the playlist from A1. If there's no active device, it looks up the phone once |
 | `status` | 1 | `GET /me/player`, logged |
 | `near-end [s]` | 2 | Seeks to `s` seconds (default 20) before the end of the playing track |
@@ -66,7 +66,7 @@ The full plan, with what each result changes, is the "Spotify playback behaviour
 
 1. **T0:** `setup`, then `start` (phone unlocked).
 2. **T1a**, unlocked: while A1 plays, `replace A2 A3`, time how long until R1 shows as next, `near-end`, `status`.
-3. **T1b**, locked: while R1 plays, `near-end`, lock the phone, `replace R2 A4`, listen at the transition, `status`. Run T1c (the same edit with more than a minute left) only if T1b fails.
+3. **T1b**, locked: while R1 plays, `near-end`, lock the phone, `replace R2 A4`, listen at the transition, `status`. Run T1c (the same kind of edit on the two tracks after the playing one, with more than a minute left) only if T1b fails. T1c uses two more R tracks, so the R labels in later steps shift by two: check with `order`.
 4. **T2a**, unlocked: `replace-current`, `status`, `near-end`, `status`. **T2b**, locked: the same steps.
 5. **T3a**, unlocked: `play-last`, `append`, `status`. **T3b**, locked: `near-end`, `append`, `status`.
 6. **T5a**, Autoplay off: `play-last`, let the playlist end, `status` at +30 s and at +3 min. **T5b**, Autoplay on: the same with one `status` at +30 s, then turn Autoplay off. **T5c:** `play-from A5`, pause on the phone, lock it, wait 11 min, `status`, `play-from A6`, `status`.
