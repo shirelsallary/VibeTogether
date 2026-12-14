@@ -480,7 +480,7 @@ Security and privacy rules are **mandatory** [O-8].
 | NFR-COST-01 | Free tiers only; any paid service needs explicit approval. | Definition §4 |
 | NFR-PORT-01 | Platform-specific code behind interfaces and web-compatible packages, so a Flutter web build of Demo Mode stays possible. | D7 |
 | NFR-TEST-01 | Every feature has tests; CI runs format, analyze and tests. | Definition §12 |
-| NFR-SCALE-01 | Sessions of up to 5 participants (Spotify's Personal tier, formerly Development Mode, limits allowlisted users). *User limit disputed (2026-12-12): User Management and Access tiers: owner + 5 others; Apps page and blog: up to 5; to verify in the Dashboard (notes §1.1).* | Definition §4 |
+| NFR-SCALE-01 | Sessions of up to 5 participants (Spotify's Personal tier, formerly Development Mode, limits allowlisted users). *User limit (2026-12-12): User Management and Access tiers say the owner plus up to 5 other users, and the Apps page's "up to five allowlisted users" agrees (the owner isn't on the allowlist); only the blog says "up to 5 users", less precisely. To confirm in the Dashboard (definition §14 item 15, notes §1.1).* | Definition §4 |
 | NFR-PERF-01 | **Deferred:** speed targets (e.g. real-time update latency) are set during implementation, after measuring what the Spotify and Supabase calls allow [O-8]. | O-8 |
 | NFR-A11Y-01 | Accessibility minimums from the start: system text scaling respected, text contrast at least 4.5:1, screen-reader labels on every control, tap targets at least 48 dp, and no state shown by colour alone. Checked with widget tests. | O-19 |
 
