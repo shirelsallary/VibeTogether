@@ -269,6 +269,7 @@ This fits T5a, where the phone showed E2 with 0:07 left and a Play button after 
 
 - The End / Extend screen and the `finished_playback` state come about 2 minutes after the music actually ends. Meanwhile there is silence (Autoplay off) or tracks outside the playlist (Autoplay on).
 - Joining and voting close about 2 minutes late.
+- An Extend after the music ended could have been append-only, leaving silence through the whole extension, if it had decided a `204` by the clock. So on `204`, FR-EXT-02 now always appends and starts playback (decided 2026-12-14); only a failed call still decides by the clock.
 - When `GET /me/player` fails, the clock fallback for recalculation, and the SR-HOST-09 estimate after a token failure, may treat the playing track as upcoming. The music doesn't stop (T2): the track inserted in its place plays next, and the heard track is missing from the saved playlist.
 
 **Other responses seen:** `POST /me/playlists` with `public: false` → `201`. `POST /playlists/{id}/items` → `201`. `DELETE /playlists/{id}/items` → `200`. `PUT /me/player/play` → `204`. `PUT /me/player/seek` → `200`, where the reference lists `204`. `GET /me/top/tracks?limit=50` → `200`.

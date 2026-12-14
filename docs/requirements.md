@@ -293,7 +293,9 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 - **FR-EXT-02 (playback check on Extend)** In `playback_blocked`, an Extend **only appends**: no `GET /me/player` call and no playback start, since playback can't work without a Premium host. In `playing` and `finished_playback`, on confirming an Extend the server makes **one** `GET /me/player` call (opening the picker still makes none):
   - A track from our playlist, playing or paused → only append.
   - A track that isn't in our playlist (e.g. Autoplay; matched on the track, SR-PLAY-03) → append **and start playback from the first new track**.
-  - Empty response or a failed call → decide by the clock estimate: if it has reached the end of the playlist, append and start from the first new track; otherwise only append. (An empty response is what Spotify returns after the playlist ends, and after a long pause; notes §1.9 T5.)
+  - Empty response (`204`, nothing playing) → append **and start playback from the first new track**. In the probe, `204` appeared only when nothing was playing: after the playlist ended, and after a long pause (notes §1.9 T5). *(Decided 2026-12-14.)* Reason: with Crossfade drift (SR-PLAY-02), the clock can say the playlist hasn't ended while the music already has, and an append-only Extend would then leave silence through the whole extension.
+  - A failed call (no information) → decide by the clock estimate: if it has reached the end of the playlist, append and start from the first new track; otherwise only append.
+  - **Accepted trade-off:** after a long pause in the middle of the playlist, a `204` also starts the extension, so the unheard tracks are skipped and count as played (consistent with O-18).
   - If the start fails because the phone is inactive, SR-PLAY-07 applies. The extension stays appended, and the clock stays stopped until a retry is accepted.
   - **Accepted trade-off:** after a long pause, or if the host switched to their own music, the guess can be wrong.
   - Depends on the playback ADR (Web API mechanism); see §11.
