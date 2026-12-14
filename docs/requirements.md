@@ -2,7 +2,7 @@
 
 **Stage:** 2 of 5 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9)
+**Date:** 2026-12-02 (last updated 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -236,7 +236,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - The current track is matched on the **track**, never on the context alone: with Autoplay on, `context` still names our playlist while a foreign track plays (observed, notes §1.9 T5b).
   - If the response is empty, or shows a track that isn't in the session playlist, the clock estimate is used.
   - Depends on the playback ADR (Web API mechanism); see §11.
-- **FR-NOW-01 ("Now playing", host only)** The host's screen shows the current track's cover art (resized only, Terms IV.2.1.ii), track name, artist, a link back to Spotify and Spotify attribution. Reason: Policy §II.5 says no playback of Spotify Content without showing relevant cover art and metadata in the app (our reading, not legal advice; the Policy doesn't address playback happening in the Spotify app). The data source (App Remote locally, or the clock estimate) is decided in the ADR (§11). "Now playing" for all participants is a future idea (§10).
+- **FR-NOW-01 ("Now playing", host only)** The host's screen shows the current track's cover art (resized only, Terms IV.2.1: "You may adjust the size of metadata or cover art as necessary"; exact sub-label unverified), track name, artist, a link back to Spotify and Spotify attribution. Reason: Policy §II.5 says no playback of Spotify Content without showing relevant cover art and metadata in the app (our reading, not legal advice; the Policy doesn't address playback happening in the Spotify app). The data source (App Remote locally, or the clock estimate) is decided in the ADR (§11). "Now playing" for all participants is a future idea (§10).
 
 ### 3.9 Recalculation [D20, S2]
 
@@ -450,7 +450,7 @@ Items marked *derived* follow from existing rules and were approved on 2026-12-0
 | Refresh token rejected (e.g. `invalid_grant`) | Definitive: the participant leaves as on disconnect; a host follows FR-HOST-06. | SR-TOKEN-01 |
 | Transient Spotify failure (network, 5xx) | Retried; never removes anyone. | SR-TOKEN-01 |
 | 429 rate limiting | Transient: retried, honouring `Retry-After` when present. | SR-TOKEN-01; `Retry-After` *derived* |
-| Development Mode quota exceeded (numbers unpublished, notes §5 item 4) | Treated as transient: retried with backoff; users see that Spotify is busy. | *derived* |
+| Personal-tier quota exceeded (formerly Development Mode quota; numbers unpublished, notes §5 item 4) | Treated as transient: retried with backoff; users see that Spotify is busy. | *derived* |
 | `GET /me/player` fails | Recalculation and Extend continue on the clock estimate. | SR-PLAY-03, FR-EXT-02 |
 | Premium-required error at first playback | Offer host transfer; otherwise `playback_blocked`. Clock doesn't start. | D21, SR-PLAY-02 |
 | Phone inactive or not found at a playback start (first start, host transfer, Extend after the end, after a long pause) | One device lookup and retry; otherwise "Open the Spotify app on your phone, then tap Retry here in VibeTogether". Clock doesn't start until a start is accepted. | SR-PLAY-07, SR-PLAY-02 |
@@ -480,7 +480,7 @@ Security and privacy rules are **mandatory** [O-8].
 | NFR-COST-01 | Free tiers only; any paid service needs explicit approval. | Definition §4 |
 | NFR-PORT-01 | Platform-specific code behind interfaces and web-compatible packages, so a Flutter web build of Demo Mode stays possible. | D7 |
 | NFR-TEST-01 | Every feature has tests; CI runs format, analyze and tests. | Definition §12 |
-| NFR-SCALE-01 | Sessions of up to 5 participants (Development Mode allows 5 users in total). | Definition §4 |
+| NFR-SCALE-01 | Sessions of up to 5 participants (Spotify's Personal tier, formerly Development Mode, limits allowlisted users). *User limit disputed (2026-12-12): User Management and Access tiers: owner + 5 others; Apps page and blog: up to 5; to verify in the Dashboard (notes §1.1).* | Definition §4 |
 | NFR-PERF-01 | **Deferred:** speed targets (e.g. real-time update latency) are set during implementation, after measuring what the Spotify and Supabase calls allow [O-8]. | O-8 |
 | NFR-A11Y-01 | Accessibility minimums from the start: system text scaling respected, text contrast at least 4.5:1, screen-reader labels on every control, tap targets at least 48 dp, and no state shown by colour alone. Checked with widget tests. | O-19 |
 

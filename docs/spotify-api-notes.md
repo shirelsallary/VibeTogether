@@ -1,12 +1,12 @@
 # Spotify API Notes
 
 **Status:** Reference document for every Spotify integration decision in VibeTogether.
-**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise). Section 1.9 adds observations from a probe run on 2026-12-14.
+**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise). **Re-checked 2026-12-12** for Spotify's December 2026 platform update (tier rename, Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, Developer Policy effective 2027-01-07): see the Checked column in Sources and the dated notes in sections 1.1, 1.2, 1.5, 4 and 4.3. Section 1.9 adds observations from a probe run on 2026-12-14.
 **Rule:** If a decision depends on Spotify behaviour, check it against this file. If this file is silent or older than the decision, re-check the live docs first and update this file in the same PR.
 
 Legend used in this file:
 
-- **[Verified]** stated on the cited page as of 2026-12-01. The whole page was read; the tables here are paraphrases with short exact quotes, not verbatim copies. Check the source for full wording.
+- **[Verified]** stated on the cited page as of 2026-12-01 (or the later date given in the row or in Sources). The whole page was read; the tables here are paraphrases with short exact quotes, not verbatim copies. Check the source for full wording.
 - **[Not stated]** we looked on the cited pages and the docs do not say. Do not design around an assumption here; verify first (usually by testing with our own app in the dashboard).
 - **[Inference]** our reading of what a verified rule means for VibeTogether. Open for discussion.
 - **[Observed]** seen in our own probe run (section 1.9): one run, one account, one Spotify app version, one Android version. Stronger than a user report, weaker than a documented rule: re-check if Spotify's app or API changes.
@@ -15,45 +15,52 @@ Legend used in this file:
 
 | ID | Page | Checked |
 |----|------|---------|
-| S1 | [February 2026 migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide) | 2026-12-01 |
-| S2 | [Changelog, February 2026](https://developer.spotify.com/documentation/web-api/references/changes/february-2026) | 2026-12-01 |
+| S1 | [February 2026 migration guide](https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide). *2026-12-12: this URL now opens the February 2026 changelog (S2); the guide is no longer a separate page.* | 2026-12-01 |
+| S2 | [Changelog, February 2026](https://developer.spotify.com/personal/documentation/web-api/references/changes/february-2026) (moved from `/documentation/web-api/references/changes/february-2026`). Still has the "Endpoints still available" list, now worded for Personal apps; no longer the authoritative list (see S39, section 1.2). | 2026-12-12 |
 | S3 | [Changelog, March 2026](https://developer.spotify.com/documentation/web-api/references/changes/march-2026) | 2026-12-01 |
 | S4 | [Changelog, July 2026](https://developer.spotify.com/documentation/web-api/references/changes/july-2026) | 2026-12-01 |
-| S5 | [Web API overview](https://developer.spotify.com/documentation/web-api) | 2026-12-01 |
-| S6 | [Concepts: Apps](https://developer.spotify.com/documentation/web-api/concepts/apps) | 2026-12-01 |
-| S7 | [Concepts: Authorization](https://developer.spotify.com/documentation/web-api/concepts/authorization) | 2026-12-01 |
-| S8 | [Concepts: Redirect URIs](https://developer.spotify.com/documentation/web-api/concepts/redirect_uri) | 2026-12-01 |
-| S9 | [Concepts: Quota modes](https://developer.spotify.com/documentation/web-api/concepts/quota-modes) | 2026-12-01 |
-| S10 | [Tutorial: Authorization Code with PKCE](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow) | 2026-12-01 |
-| S11 | [Tutorial: Refreshing tokens](https://developer.spotify.com/documentation/web-api/tutorials/refreshing-tokens) | 2026-12-01 |
-| S12 | [Android SDK overview](https://developer.spotify.com/documentation/android) | 2026-12-01 |
+| S5 | [Web API overview (Personal)](https://developer.spotify.com/personal/documentation/web-api) | 2026-12-12 |
+| S6 | [Concepts: Apps](https://developer.spotify.com/personal/documentation/web-api/concepts/apps) | 2026-12-12 |
+| S7 | [Concepts: Authorization](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization) | 2026-12-12 (path) |
+| S8 | [Concepts: Redirect URIs](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri) | 2026-12-12 (path) |
+| S9 | Concepts: Quota modes (old URL `/documentation/web-api/concepts/quota-modes`). *Replaced 2026-12-12: the URL now opens Quotas & Rate Limits (S38); tiers are in S37, users in S40.* Rows still citing S9 record what it said on 2026-12-01. | 2026-12-01 |
+| S10 | [Tutorial: Authorize users from a browser (PKCE)](https://developer.spotify.com/personal/documentation/web-api/tutorials/user-authorization-with-pkce) (the old `tutorials/code-pkce-flow` URL opens it) | 2026-12-12 (path) |
+| S11 | [Concepts: Refresh Tokens](https://developer.spotify.com/personal/documentation/web-api/concepts/refresh-tokens) (the old `tutorials/refreshing-tokens` URL opens it). 6-month (180-day) lifetime re-confirmed. | 2026-12-12 |
+| S12 | [Android SDK overview](https://developer.spotify.com/personal/documentation/android). Still "Beta". | 2026-12-12 |
 | S13 | [Android SDK: Getting started](https://developer.spotify.com/documentation/android/tutorials/getting-started) | 2026-12-01 |
 | S14 | [Android SDK: Authorization](https://developer.spotify.com/documentation/android/tutorials/authorization) | 2026-12-01 |
 | S15 | [spotify/android-sdk releases (GitHub)](https://github.com/spotify/android-sdk/releases) | 2026-12-01 |
-| S16 | [Spotify Developer Policy](https://developer.spotify.com/policy) (effective 15 May 2025) | 2026-12-01 |
+| S16 | [Spotify Developer Policy](https://developer.spotify.com/policy), "Effective as of 7 January, 2027" (replaces the 15 May 2025 version read on 2026-12-01). Also served at `/personal/documentation/policy`. | 2026-12-12 |
 | S17 | [pub.dev: spotify_sdk](https://pub.dev/packages/spotify_sdk) | 2026-12-01 |
 | S18 | [pub.dev: spotikit](https://pub.dev/packages/spotikit) | 2026-12-01 |
 | S19 | [pub.dev: flutter_spotify_remote](https://pub.dev/packages/flutter_spotify_remote) | 2026-12-01 |
-| S20 | [Spotify Developer Terms](https://developer.spotify.com/terms) (Version 10, effective 15 May 2025) | 2026-12-01 |
-| S21 | [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) | 2026-12-01 |
-| S22 | [Concepts: Playlists](https://developer.spotify.com/documentation/web-api/concepts/playlists) | 2026-12-01 |
-| S23 | Library reference: [Save to Library](https://developer.spotify.com/documentation/web-api/reference/save-library-items), [Remove from Library](https://developer.spotify.com/documentation/web-api/reference/remove-library-items), [Check Library Contains](https://developer.spotify.com/documentation/web-api/reference/check-library-contains) | 2026-12-01 |
-| S24 | Playlist reference: [Create Playlist](https://developer.spotify.com/documentation/web-api/reference/create-playlist), [Change Playlist Details](https://developer.spotify.com/documentation/web-api/reference/change-playlist-details), [Add Items](https://developer.spotify.com/documentation/web-api/reference/add-items-to-playlist), [Update Items](https://developer.spotify.com/documentation/web-api/reference/reorder-or-replace-playlists-items), [Remove Items](https://developer.spotify.com/documentation/web-api/reference/remove-items-playlist) | 2026-12-01 |
-| S25 | Player reference: [Start/Resume Playback](https://developer.spotify.com/documentation/web-api/reference/start-a-users-playback), [Add to Queue](https://developer.spotify.com/documentation/web-api/reference/add-to-queue), [Get Available Devices](https://developer.spotify.com/documentation/web-api/reference/get-a-users-available-devices), [Transfer Playback](https://developer.spotify.com/documentation/web-api/reference/transfer-a-users-playback), [Get Playback State](https://developer.spotify.com/documentation/web-api/reference/get-information-about-the-users-current-playback), [Skip to Next](https://developer.spotify.com/documentation/web-api/reference/skip-users-playback-to-next-track), [Seek](https://developer.spotify.com/documentation/web-api/reference/seek-to-position-in-currently-playing-track) | 2026-12-01 |
-| S26 | [Concepts: Scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes) | 2026-12-01 |
+| S20 | [Spotify Developer Terms](https://developer.spotify.com/terms), last updated 2026-12-08 ("Last Updated: December 8, 2026"; the page shows **no version number**), effective for existing developers 2027-01-07 (S36). Replaces Version 10 of 15 May 2025. Also served at `/personal/documentation/terms`. | 2026-12-12 |
+| S21 | [Design & Branding Guidelines](https://developer.spotify.com/personal/documentation/design) | 2026-12-12 |
+| S22 | [Concepts: Playlists](https://developer.spotify.com/personal/documentation/web-api/concepts/playlists) | 2026-12-12 (path) |
+| S23 | Library reference: [Save to Library](https://developer.spotify.com/personal/documentation/web-api/reference/save-library-items), [Remove from Library](https://developer.spotify.com/personal/documentation/web-api/reference/remove-library-items), [Check Library Contains](https://developer.spotify.com/personal/documentation/web-api/reference/check-library-contains) | 2026-12-12 (path) |
+| S24 | Playlist reference: [Create Playlist](https://developer.spotify.com/personal/documentation/web-api/reference/create-playlist), [Change Playlist Details](https://developer.spotify.com/personal/documentation/web-api/reference/change-playlist-details), [Add Items](https://developer.spotify.com/personal/documentation/web-api/reference/add-items-to-playlist), [Update Items](https://developer.spotify.com/personal/documentation/web-api/reference/reorder-or-replace-playlists-items), [Remove Items](https://developer.spotify.com/personal/documentation/web-api/reference/remove-items-playlist) | 2026-12-12 (path) |
+| S25 | Player reference: [Start/Resume Playback](https://developer.spotify.com/personal/documentation/web-api/reference/start-a-users-playback), [Add to Queue](https://developer.spotify.com/personal/documentation/web-api/reference/add-to-queue), [Get Available Devices](https://developer.spotify.com/personal/documentation/web-api/reference/get-a-users-available-devices), [Transfer Playback](https://developer.spotify.com/personal/documentation/web-api/reference/transfer-a-users-playback), [Get Playback State](https://developer.spotify.com/personal/documentation/web-api/reference/get-information-about-the-users-current-playback), [Skip to Next](https://developer.spotify.com/personal/documentation/web-api/reference/skip-users-playback-to-next-track), [Seek](https://developer.spotify.com/personal/documentation/web-api/reference/seek-to-position-in-currently-playing-track) | 2026-12-12 (path) |
+| S26 | [Concepts: Scopes](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes) | 2026-12-12 (path) |
 | S27 | [Android SDK reference](https://developer.spotify.com/documentation/android/reference) | 2026-12-01 |
-| S28 | [Concepts: Rate limits](https://developer.spotify.com/documentation/web-api/concepts/rate-limits) | 2026-12-01 |
+| S28 | Concepts: Rate limits (old URL `/documentation/web-api/concepts/rate-limits`). *Replaced 2026-12-12: the URL now opens Quotas & Rate Limits (S38).* Rows still citing S28 record what it said on 2026-12-01. | 2026-12-01 |
 | S29 | [Tutorial: Authorization Code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow) | 2026-12-01 |
-| S30 | [Reference: Get Artist's Albums](https://developer.spotify.com/documentation/web-api/reference/get-an-artists-albums) | 2026-12-01 |
-| S31 | [Reference: Get User's Top Items](https://developer.spotify.com/documentation/web-api/reference/get-users-top-artists-and-tracks) | 2026-12-01 |
-| S32 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/documentation/web-api/reference/get-recently-played) | 2026-12-01 |
-| S33 | [Reference: Get Playlist](https://developer.spotify.com/documentation/web-api/reference/get-playlist) (scopes section not confirmed, see 1.8) | 2026-12-01 |
-| S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile) | 2026-12-01 |
+| S30 | [Reference: Get Artist's Albums](https://developer.spotify.com/personal/documentation/web-api/reference/get-an-artists-albums) | 2026-12-12 (path) |
+| S31 | [Reference: Get User's Top Items](https://developer.spotify.com/personal/documentation/web-api/reference/get-users-top-artists-and-tracks) | 2026-12-12 (path) |
+| S32 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/personal/documentation/web-api/reference/get-recently-played) | 2026-12-12 (path) |
+| S33 | [Reference: Get Playlist](https://developer.spotify.com/personal/documentation/web-api/reference/get-playlist) (scopes section not confirmed, see 1.8) | 2026-12-12 (path) |
+| S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/personal/documentation/web-api/reference/get-current-users-profile) | 2026-12-12 (path) |
 | S35 | Our playback probe, [`tools/spotify-probe`](../tools/spotify-probe/README.md): two runs on 2026-12-14 by the project owner (section 1.9) | 2026-12-14 |
+| S36 | [Blog: Updates to Spotify for Developers](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers) (2026-12-08) | 2026-12-12 |
+| S37 | [Concepts: Access tiers (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) | 2026-12-12 |
+| S38 | [Concepts: Quotas & Rate Limits (Personal)](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal) | 2026-12-12 |
+| S39 | [Personal Web API reference](https://developer.spotify.com/personal/documentation/web-api/reference) (index of endpoints) | 2026-12-12 |
+| S40 | [Concepts: User Management (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/user-management) | 2026-12-12 |
 
 None of the Spotify pages show their own "last updated" date (only "© 2026 Spotify AB"), which is why the check date matters.
 
 S28–S34 were added on 2026-12-01 for `docs/research/spotify-client-review.md`.
+
+**2026-12-12 update.** On 2026-12-08 Spotify reorganised its developer site into three access tiers (S36, S37), and the docs moved under tier-based paths (`/personal/documentation/...`). In the Checked column, **2026-12-12** means the page content was re-read that day; **2026-12-12 (path)** means only the new location was confirmed (it is linked from the Personal docs navigation or the S39 index) and the content summarised here is still as read on 2026-12-01. The fetch tool served copies of the Spotify pages stored between 2026-12-09 and 2026-12-12. S3, S4, S13, S14, S27 and S29 were not re-checked and keep their old URLs. S36–S40 were added on 2026-12-12 (numbered after S35, our probe, which was added on 2026-12-14). S17–S19 are not Spotify pages.
 
 **Not read yet** (linked from the pages above, needed later): the Android application-fingerprints page, the App Remote Javadoc on spotify.github.io, and endpoint reference pages other than those in S23–S25.
 
@@ -61,22 +68,28 @@ S28–S34 were added on 2026-12-01 for `docs/research/spotify-client-review.md`.
 
 ## 1. Web API
 
-### 1.1 Development Mode rules
+### 1.1 Personal tier rules (formerly Development Mode)
+
+**Terminology (2026-12-12, S36, S37).** Spotify now has three access tiers. "Apps previously in Development Mode are now in the Personal Tier" (S36); **Extended Quota Mode / Extended Quota Access is now the Business tier**; a third tier, **Partner**, is listed on the site (the blog presents it as the tier for large strategic partners; S37 lists it without a description). Older rows below that say "Development Mode" describe the same tier as read on 2026-12-01.
 
 | Rule | Detail | Source |
 |------|--------|--------|
 | Owner needs Premium | The app owner must have active Spotify Premium. If it lapses, the app stops working until they resubscribe. **[Verified]** | S1, S9 |
-| 5 users per app | Up to 5 authenticated Spotify users, each added by hand to the allowlist (Dashboard > Settings > Users Management). Users not on the list may get through login but their API calls return **403**. **[Verified]** | S1, S9 |
-| Apps per developer | Was 1 (Feb 2026), raised to **25** in July 2026. **[Verified]** | S1, S4, S6 |
-| Quota per developer account | Development Mode quota is counted per developer account, shared by all its Client IDs, in endpoint "buckets". Exceeding it returns `429` with `"reason": "QUOTA_EXCEEDED"`. Groupings and numbers are not published and "subject to change". **[Verified]** | S4, S9 |
+| 5 users per app | Up to 5 authenticated Spotify users, each added by hand to the allowlist (Dashboard > Settings > Users Management). Users not on the list may get through login but their API calls return **403**. **[Verified 2026-12-01]** **2026-12-12, discrepancy between pages:** the User Management page says "The app owner is always allowed", the owner does not "count toward the limit", and "Up to 5 other users can be added" (Dashboard > your app > **User Management** tab, which shows a counter such as "2/5 added"); S37 says "The app owner and up to five other Spotify users"; S6 says "A Personal app can have up to five allowlisted users"; the blog says Personal apps "can serve up to 5 users" (S36). So it is either 5 in total or the owner plus 5. **To verify in our Dashboard** (does the counter count the owner?). Non-listed users still get `403 Forbidden`; removing a user can take "up to a couple of hours" and does not revoke their tokens (S40). | S1, S9, S6, S36, S37, S40 |
+| Apps per developer | Was 1 (Feb 2026), raised to **25** in July 2026. **[Verified]**, re-confirmed 2026-12-12: "You can create up to 25 apps per developer account" (S6). | S1, S4, S6 |
+| Quota per developer account | The Personal-tier quota limits "the total number of requests made across all apps belonging to a single developer account", in endpoint buckets ("Requests to endpoints in the same bucket count toward a shared limit"). Groupings and numbers are "not published and are subject to change". **Quota vs rate limit:** `429` with `"reason": "QUOTA_EXCEEDED"` is the quota; "A `429` response without a `reason` field means you hit a rate limit." Both send `Retry-After`; for a quota error the wait "can be much longer than for a rate limit", and the advice is to "stop sending requests to the affected endpoints and don't retry automatically". **New:** endpoints that fetch several catalog items by ID count "one unit of quota per item" (the page does not name the endpoints). **[Verified 2026-12-12]** | S4, S38 |
 | Timeline | New apps restricted from 2026-02-11; existing apps migrated 2026-03-09. Older apps keep users/Client IDs they already had. **[Verified]** | S1 |
-| Extended Quota Mode | Removes the user cap and allowlist. Since 2025-05-15 only organizations can apply: registered business, launched service, **at least 250k MAU**, key markets, commercial viability. Review up to 6 weeks. **[Verified]** | S9 |
+| Business tier (formerly Extended Quota Mode) | Removes the Personal user cap and allowlist. **2026-12-12:** the 250k MAU requirement is removed (S36: "any registered business can now apply"). It needs "A registered business, business verification, and approval for your integration" (S37); the blog names the verification **Know Your Business (KYB)** (S36). Pending Extended Quota applications must be resubmitted as Business applications (S36). The Policy still calls this "extended access" for a "business entity" (S16 §VII.3.2). Before 2026-12-08 it required a registered business, a launched service, at least 250k MAU, key markets and commercial viability (S9, read 2026-12-01). **[Verified]** | S9, S16, S36, S37 |
 
-**[Inference] for VibeTogether:** Extended Quota is out of reach for a student portfolio project. The app is permanently limited to 5 allowlisted people (you plus up to 4 friends), and your own Premium must stay active. Recruiters cannot log in with their own Spotify accounts, so a Demo Mode or video is required, as the handoff already suspected. Splitting into several Client IDs does not add quota, because quota is shared per developer account (S4).
+**[Inference] for VibeTogether:** The Business tier is out of reach for a student portfolio project: there is no registered business to pass KYB (since 2026-12-08 this, not the old 250k MAU rule, is the reason). The app stays on the Personal tier, limited to 5 allowlisted people (you plus up to 4 friends; see the 2026-12-12 discrepancy in the table, not yet acted on), and your own Premium must stay active (S37: "The app owner needs Spotify Premium"). Recruiters cannot log in with their own Spotify accounts, so a Demo Mode or video is required, as the handoff already suspected. Splitting into several Client IDs does not add quota, because quota is shared per developer account (S4).
 
-### 1.2 Endpoints still available
+### 1.2 Endpoints available on the Personal tier
 
-Spotify publishes an explicit "Endpoints still available" list (S2). Treat **anything not on this list as unavailable** in Development Mode.
+**Authoritative list (since 2026-12-12): the Personal Web API reference (S39).** S37 says to "Use the documentation and OpenAPI spec for the tier shown there", and the Personal docs show "You're viewing docs for Personal access" (S5). Treat **anything not in S39 as unavailable** on the Personal tier. The February 2026 "Endpoints still available" list (S2), which this section used before, still exists but is now background.
+
+**Check of every endpoint we plan to use (S39, 2026-12-12): all listed.** `GET /me`, `GET /me/top/{type}`, `GET /me/player/recently-played`, `POST /me/playlists`, `PUT /playlists/{id}`, `POST` and `DELETE /playlists/{id}/items`, `PUT` and `DELETE /me/library`, `GET /me/library/contains`, `GET /me/player`, `GET /me/player/devices`, `PUT /me/player/play`, `PUT /me/player/seek`. Being listed is not proof of Personal-tier behaviour; the open tests in section 5 still apply.
+
+The table below was built from S2 on 2026-12-01; every endpoint in it is also in S39 (2026-12-12).
 
 | Group | Endpoints | Relevance to us |
 |-------|-----------|-----------------|
@@ -85,24 +98,24 @@ Spotify publishes an explicit "Endpoints still available" list (S2). Treat **any
 | Player | `GET /me/player`, `GET /me/player/currently-playing`, `GET /me/player/devices`, `GET /me/player/queue`, `POST /me/player/queue`, `PUT /me/player/play`, `PUT /me/player/pause`, `POST /me/player/next`, `POST /me/player/previous`, `PUT /me/player/seek`, `PUT /me/player/repeat`, `PUT /me/player/shuffle`, `PUT /me/player/volume`, `PUT /me/player` (transfer) **Core for MVP live playback** if the ADR picks the Web API mechanism (see 1.7). |
 | Library | `POST /me/playlists` (create), `PUT /playlists/{id}` (details), `GET /me/playlists`, `GET /me/tracks`, `GET /me/albums`, `GET /me/following`, `GET /me/episodes`, `GET /me/shows`, `GET /me/audiobooks`, `PUT /me/library`, `DELETE /me/library` **Core:** create the session playlist; save / remove playlists in a user's library (see 1.6). |
 | Playlist | `GET /playlists/{id}`, `GET /playlists/{id}/images`, `PUT /playlists/{id}/images` | Read back / customise the session playlist. |
-| Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. *(Re-checked 2026-12-07: S2 lists the `/items` paths under "added", not under "still available". `POST` and `DELETE /playlists/{id}/items` worked in Development Mode in the probe, **[Observed]** S35, section 1.9.)* |
-| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Not used for the shared list, which shows names only (requirements FR-ART-01). We do **not** use search or artist albums as track sources (see 1.3). |
+| Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. *(Re-checked 2026-12-07: S2 lists the `/items` paths under "added", not under "still available". `POST` and `DELETE /playlists/{id}/items` worked in Development Mode (now the Personal tier) in the probe, **[Observed]** S35, section 1.9.)* |
+| Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters. *2026-12-12: S39 also lists the "Get Several" endpoints again (`GET /albums`, `/artists`, `/tracks`, `/episodes`, `/shows`, `/audiobooks`, `/chapters`); see 1.3.* Not used for the shared list, which shows names only (requirements FR-ART-01). We do **not** use search or artist albums as track sources (see 1.3). |
 | User | `GET /me` | Identify the logged-in Spotify user. |
 
-All verified in S2 on 2026-12-01.
+All verified in S2 on 2026-12-01 and present in S39 on 2026-12-12.
 
 ### 1.3 Endpoints removed
 
 **Removed in February 2026 (S1, S2) [Verified]:**
 
-- Batch metadata: `GET /tracks`, `GET /albums`, `GET /artists`, `GET /episodes`, `GET /shows`, `GET /audiobooks`, `GET /chapters`. Replacement: one call per item (`GET /tracks/{id}` and so on).
+- Batch metadata: `GET /tracks`, `GET /albums`, `GET /artists`, `GET /episodes`, `GET /shows`, `GET /audiobooks`, `GET /chapters`. Replacement: one call per item (`GET /tracks/{id}` and so on). **2026-12-12:** the Personal reference (S39) lists all seven again as "Get Several ...", and the Personal quota page says multi-item catalog requests cost one quota unit per item (S38). Whether they work on the Personal tier is untested; we don't use them (track data comes from top items and recently played).
 - `GET /artists/{id}/top-tracks`: no replacement.
 - `GET /browse/new-releases`, `GET /browse/categories`, `GET /browse/categories/{id}`: no replacement.
 - `GET /users/{id}` (use `GET /me`), `GET /users/{id}/playlists` (use `GET /me/playlists`), `POST /users/{user_id}/playlists` (replaced by `POST /me/playlists`), `GET /markets`.
 - Per-type library and follow endpoints (`PUT/DELETE /me/tracks`, `/me/albums`, `/me/following`, `/playlists/{id}/followers`, the `.../contains` checks, etc.). Replaced by `PUT/DELETE /me/library` and `GET /me/library/contains`, which take **Spotify URIs** (`spotify:track:...`) instead of IDs.
 - `POST/GET/PUT/DELETE /playlists/{id}/tracks`, renamed to `/playlists/{id}/items`. On `DELETE`, the body parameter `tracks` is renamed `items`. `GET .../items` works only for playlists the user owns or collaborates on.
 
-**Not on the "still available" list (S2), so unavailable [Inference from S2]:** recommendations, audio features / audio analysis, related artists, genre seeds. The pages read today do not describe when these were removed, only that they are absent from the list. The handoff's assumption that we cannot design around them holds.
+**Not on the "still available" list (S2), so unavailable [Inference from S2]:** recommendations, audio features / audio analysis, related artists, genre seeds. *(2026-12-12: none of these are in the Personal reference, S39, either.)* The pages read today do not describe when these were removed, only that they are absent from the list. The handoff's assumption that we cannot design around them holds.
 
 **[Inference] for VibeTogether:** We cannot ask Spotify for "more songs like this", for an artist's top tracks, or for audio mood features. **Decided (decisions update, 2026-12-01):** tracks come **only** from the participants' own top tracks (all three time ranges) and recently played tracks. We do not use artist albums or search as track sources.
 
@@ -140,22 +153,22 @@ All verified in S2 on 2026-12-01.
 | Custom URI schemes (e.g. `vibetogether://callback`) | **[Not stated]** on the Web API redirect page. **No longer blocking:** D2 is final (Authorization Code flow, Spotify redirects to an HTTPS Edge Function URL). Only relevant again if App Remote's own authorization needs a redirect URI on the phone. | S6, S8, S14 |
 | Authorization Code flow (server) | `state` is "Optional, but strongly recommended" against CSRF; on mismatch the app "should reject the request and stop the authentication flow." Token exchange: `POST /api/token` with `Authorization: Basic <base64 client_id:client_secret>`, form-encoded `grant_type=authorization_code`, `code`, `redirect_uri`. `expires_in` is in **seconds**. **[Verified]** | S29 |
 | Refresh request | `POST /api/token`, `grant_type=refresh_token`, `refresh_token`; Basic header for Authorization Code apps, `client_id` in the body only for PKCE. Response fields are snake_case (`access_token`, `expires_in`, `refresh_token`, `scope`). If `refresh_token` is absent, keep the old one. **[Verified]** | S11 |
-| Rate limits | Counted per app over a **rolling 30-second window**; exceeding it returns `429`, normally with `Retry-After` **in seconds**. Lower in Development Mode (no numbers given). Dev Mode quota is a separate mechanism (see 1.1). Suggested strategies: back off for `Retry-After`, store playlist `snapshot_id` to skip refetches, lazy loading. (The page still recommends batch endpoints such as Get Multiple Albums, which S2 lists as removed.) **[Verified]** | S28 |
+| Rate limits | **2026-12-12 (S38):** based on "how many requests are sent within a short period of time"; "A sudden burst of requests can be rate limited even when your app's overall traffic is low." `429` without a `reason` field, with `Retry-After` (seconds); retries should be limited "to a small number, such as three to five attempts." The **rolling 30-second window is no longer stated.** As read on 2026-12-01 (S28): counted per app over a rolling 30-second window, lower in Development Mode (no numbers given). The Personal-tier quota is a separate mechanism (see 1.1). Suggested strategies: back off for `Retry-After`, store playlist `snapshot_id` to skip refetches, lazy loading. (The page still recommends batch endpoints such as Get Multiple Albums, which S2 lists as removed.) **[Verified]** | S28 |
 | Android registration | Dashboard needs the Android package name and app fingerprint (SHA). **[Verified]**, details on a page not yet read. | S6, S13 |
 
 **Decided (D2, final):** Authorization Code flow with the token exchange in a Supabase Edge Function (secret in function secrets, never in the app), redirecting to an HTTPS Edge Function URL. Also, the 6-month refresh limit means stored tokens expire on their own, which is good for privacy.
 
 ### 1.6 Playlists and library: what the lifecycle needs
 
-Checked 2026-12-01 against S22, S23, S24. None of these pages mention Development Mode, and all are on the "still available" list (S2), so they should work in Development Mode. Final proof is a test with our own app.
+Checked 2026-12-01 against S22, S23, S24. None of these pages mention Development Mode (now the Personal tier), and all are on the "still available" list (S2) and, since 2026-12-12, the Personal reference (S39), so they should work on the Personal tier. Final proof is a test with our own app.
 
 | Need | Answer | Source |
 |------|--------|--------|
 | Create the playlist **private** at playback start | `POST /me/playlists` with `public: false`. Default is **public**, so we must send `false`. Private needs scope `playlist-modify-private`. Fields: `name` (required), `public`, `collaborative`, `description`. **[Verified]** | S24 |
 | Rename, make public, set description at session end | `PUT /playlists/{id}` with `name`, `public`, `description`. "The user must, of course, own the playlist." Scopes `playlist-modify-public` / `playlist-modify-private`. **[Verified]** | S24 |
 | Replace only unplayed tracks (recalculation) | `DELETE /playlists/{id}/items` (up to 100 per call, body `items: [{uri}]`, optional `snapshot_id`) then `POST /playlists/{id}/items` (up to 100, optional zero-based `position`). `PUT .../items` with `uris` **overwrites the whole playlist** (max 100), so it is not the tool for a partial rebuild. **[Verified]** | S24 |
-| **Remove the playlist from the host's library** (toggle off) | **Supported.** `DELETE /me/library` accepts `spotify:playlist:{id}` URIs (max 40). Spotify has no true delete: "Even if you are the playlist's owner and you choose to manually remove it from your own list of playlists, you are simply unfollowing it." Scopes listed for the endpoint: `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. **[Verified]** Works in Development Mode on the owner's private playlist (`200`), and playback continues **[Observed]**, section 1.9 T4. | S22, S23, S35 |
-| **"Save to my Spotify"** (a participant saves the host's playlist) | **Supported.** `PUT /me/library` accepts `spotify:playlist:{id}` (max 40), with the same three scopes. The playlist must be public by then (it is, once saved at session end). **[Verified]** In Development Mode, the owner re-saving their own private playlist returned `200` **[Observed]**, section 1.9 T4b. A participant saving another user's public playlist is still untested. | S23, S35 |
+| **Remove the playlist from the host's library** (toggle off) | **Supported.** `DELETE /me/library` accepts `spotify:playlist:{id}` URIs (max 40). Spotify has no true delete: "Even if you are the playlist's owner and you choose to manually remove it from your own list of playlists, you are simply unfollowing it." Scopes listed for the endpoint: `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. **[Verified]** Works in Development Mode (now the Personal tier) on the owner's private playlist (`200`), and playback continues **[Observed]**, section 1.9 T4. | S22, S23, S35 |
+| **"Save to my Spotify"** (a participant saves the host's playlist) | **Supported.** `PUT /me/library` accepts `spotify:playlist:{id}` (max 40), with the same three scopes. The playlist must be public by then (it is, once saved at session end). **[Verified]** In Development Mode (now the Personal tier), the owner re-saving their own private playlist returned `200` **[Observed]**, section 1.9 T4b. A participant saving another user's public playlist is still untested. | S23, S35 |
 | Check whether a user already saved it | `GET /me/library/contains` accepts playlist URIs (scopes `user-library-read`, `user-follow-read`, `playlist-read-private`). **[Verified]** | S23 |
 | Transfer playlist ownership | **No endpoint.** **[Verified by absence]** in S22–S24. | S22, S24 |
 | Add collaborators | Not possible: S22 says adding/removing collaborators "is currently not possible through the WebAPI." **[Verified]** | S22 |
@@ -284,7 +297,7 @@ This fits T5a, where the phone showed E2 with 0:07 left and a Play button after 
 - **"Looks finished"** wasn't seen: after the end, the state is empty (`204`), which the "empty" branch already covers. The rule was removed from the requirements on 2026-12-14.
 - **Starting playback after the end, or after a long pause, needs a device step.** Without `device_id`, the call gets `NO_ACTIVE_DEVICE`. After a long pause, even the `device_id` can be unknown until the host opens Spotify. Requirement SR-PLAY-07, added 2026-12-14, covers this.
 - **Matching on `context` is not enough** (Autoplay on): the current track must be matched against our playlist's tracks, as SR-PLAY-03 already says.
-- **Unfollowing at session end doesn't stop the music** (FR-END-02 holds with the save toggle off), and `DELETE /me/library` works in Development Mode (SR-LIFE-03).
+- **Unfollowing at session end doesn't stop the music** (FR-END-02 holds with the save toggle off), and `DELETE /me/library` works in Development Mode, now the Personal tier (SR-LIFE-03).
 
 ---
 
@@ -309,7 +322,7 @@ This fits T5a, where the phone showed E2 with 0:07 left and a Play button after 
 | Scope | App Remote requests `app-remote-control`. **[Verified]** | S13 |
 | Premium for the user | **[Not stated]** on the Android pages (S12, S13, S27). The Policy says streaming of music recordings is only for Premium subscribers (S16 §IV.1), the Web API Player endpoints require Premium (S25), and the community package README says free accounts cannot play single-track URIs (S19). Decided: only the host needs Premium. | S13, S16, S19, S25, S27 |
 | Min Android version | Overview says min SDK 14 (S12). Community packages require API 21+. **[Verified]** | S12, S18, S19 |
-| Development Mode | The host is a Spotify user of our app, so they count toward the 5-user limit. **[Inference]** | S9 |
+| Personal tier (formerly Development Mode) | The host is a Spotify user of our app, so they count toward the 5-user limit. **[Inference]** (2026-12-12: if the host is the app owner, the User Management page says the owner doesn't count toward the limit; see the discrepancy in 1.1.) | S9, S40 |
 
 ### 2.3 Using it from Flutter
 
@@ -336,7 +349,7 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 | Needs Spotify app on device | No | Yes |
 | Can run on our server | Yes (Edge Functions) | No, phone only |
 | Playback control | Yes, on any of the user's active devices (Spotify Connect) | Yes, on this phone's Spotify app only |
-| Stability | Stable, but Dev Mode limits | Beta |
+| Stability | Stable, but Personal-tier limits | Beta |
 
 **Which parts of VibeTogether need which:**
 
@@ -357,22 +370,24 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 
 ## 4. Developer Policy, Terms and Branding rules relevant to us
 
-Sources: [Spotify Developer Policy](https://developer.spotify.com/policy), effective 15 May 2025 (S16, "§"), and [Spotify Developer Terms](https://developer.spotify.com/terms), Version 10, effective 15 May 2025 (S20, "T"), both checked 2026-12-01. The Policy delegates data handling to the Terms, so section 4.3 is the stricter, more detailed source.
+Sources: [Spotify Developer Policy](https://developer.spotify.com/policy), effective 7 January 2027 (S16, "§"), and [Spotify Developer Terms](https://developer.spotify.com/terms), last updated 2026-12-08 (S20, "T"). Both apply to existing developers from **2027-01-07** and to new developers from sign-up (S36); they replace the Policy of 15 May 2025 and Terms Version 10 (15 May 2025), which this section was first checked against on 2026-12-01. **Re-checked 2026-12-12:** every Policy section number cited in 4.1 and 4.2 is unchanged; changes in wording and new sections are marked *2026-12-12* in the rows and listed after the 4.2 table. Terms section numbers changed: see 4.3. The Policy delegates data handling to the Terms, so section 4.3 is the stricter, more detailed source.
 
 ### 4.1 Storing and handling data
 
 | Rule | What it says | Meaning for us |
 |------|--------------|----------------|
 | §I.1.1 Transparency | Privacy policy describing how user data is accessed, used, processed and disclosed. Only request and process data needed for the app. No emails without consent. | We need a privacy policy, even for a portfolio app. Request the minimum scopes. The privacy policy and the join notice must say that session members see which artists a participant voted for and which tracks come from their music ("Track sources", D11). |
-| §I.1.2 User control | Data may be stored "as long as is necessary." Users must have an easy way to disconnect at any time. On disconnect, **delete their personal data** and stop processing. | A "Disconnect Spotify" action that deletes tokens and the user's listening data. Fits the plan to delete session data when a session ends. |
+| §I.1.2 User control | Data may be stored "as long as is necessary." Users must have an easy way to disconnect at any time. On disconnect, **delete their personal data** and stop processing. *2026-12-12:* now says "within five (5) days of disconnection". | A "Disconnect Spotify" action that deletes tokens and the user's listening data. Fits the plan to delete session data when a session ends. |
 | §I.1.4 Security | Industry-standard security, including at third parties we use (Supabase). | RLS, server-side tokens, as already planned. |
-| §III.9 No transfer | No transferring data to another service, except users moving their own data. | Do not export listening data anywhere else. |
+| §III.9 No transfer | No transferring data to another service, except users moving their own data. *2026-12-12:* the exception now covers a user's own personal data or own playlist metadata. | Do not export listening data anywhere else. |
 | §III.13 No analysis | Do not analyse Spotify Content "for any purpose," including "creating new or derived listenership metrics," user metrics, or "building profiles of users." | **Risk to discuss.** Weighting artists from several people's listening could be read as a derived metric. **[Inference]:** keep computation per session, ephemeral, used only to build that session's playlist, never stored as long-term taste profiles or shown as stats. **Decided (stage 2, 2026-12-02):** see "Internal ranking score" below this table. |
-| §III.14 No ML/AI | No training or ingesting Spotify Content into ML/AI models. | The language detection must be rule-based (e.g. Unicode script), not an ML model fed Spotify data. Sending artist names to an LLM is a grey area; avoid. |
-| §III.10 Personal use | Not for business use or public playback (bars, stores). | A private group of friends is fine. |
+| §III.14 No scraping, no ML/AI | No crawling or scraping ("whether manually or by automated means"), and no training or ingesting Spotify Content into ML/AI models. | The language detection must be rule-based (e.g. Unicode script), not an ML model fed Spotify data. Sending artist names to an LLM is a grey area; avoid. |
+| §III.10 Business or public use | Not for business use or public playback (bars, stores). *2026-12-12 wording:* "Do not build products or services which are targeted for use by businesses, such as in-store or by retail employees." | A private group of friends is fine. |
 | §III.4 Webcasting | No non-interactive webcasting (one source to many simultaneous listeners). | Playing on the host's phone in the room is normal use. Streaming audio to each participant's phone would not be. |
 | §III.11 Core experience | Must not mimic or replace a core Spotify experience; must add independent value. | Our value is the group taste blend. Spotify's own "Blend" / Jam exist, so the portfolio story should stress what's different. |
-| §III.8 Children | No products aimed at children. | Fine. |
+| §III.8 Children | No products aimed at children. *2026-12-12:* also block known child users. | Fine. |
+| §III.3 Agents and assistants *(row added 2026-12-12)* | "Do not create an agent or assistant (including any AI agent or AI assistant)", and no voice, eye, haptic or gesture control of Spotify. | VibeTogether is neither; no voice or gesture control. |
+| §III.2 Games *(row added 2026-12-12)* | No games, including trivia quizzes. | Not a game. |
 
 **Internal ranking score (decided in stage 2, 2026-12-02).** To choose and order tracks within an artist, the build combines each track's ranks across all participants and all three time ranges into one score. The artist weight is designed so the same score, aggregated per artist, can be added as an "intensity" component; its factor is a named constant that starts at **0 (off)** and is only turned on after the simulation harness shows results. Both the track score and any artist intensity component are bound by five limits:
 
@@ -382,7 +397,7 @@ Sources: [Spotify Developer Policy](https://developer.spotify.com/policy), effec
 4. Never exported or sent anywhere.
 5. Used only to select and order tracks within the current session.
 
-**Conscious risk decision (2026-12-02). [Inference], not legal advice.** Under a strict reading of §III.13's "for any purpose", any playlist built from listening data involves some analysis, including counting overlap and choosing top tracks, so no design option is risk-free. We accept that risk on these grounds: the app uses Spotify data only to operate its core feature (T III.1.ii, "for the sole purpose of operating the SDA"), it creates no data product (nothing is kept, shown as statistics, profiled or shared), and the five limits above contain the risk. Any change to the limits needs a new decision.
+**Conscious risk decision (2026-12-02). [Inference], not legal advice.** Under a strict reading of §III.13's "for any purpose", any playlist built from listening data involves some analysis, including counting overlap and choosing top tracks, so no design option is risk-free. We accept that risk on these grounds: the app uses Spotify data only to operate its core feature (T III.1.3, formerly III.1.ii, "for the sole purpose of operating the SDA"), it creates no data product (nothing is kept, shown as statistics, profiled or shared), and the five limits above contain the risk. Any change to the limits needs a new decision.
 
 The Policy itself gives no retention periods or cache limits; those are in the Terms (section 4.3).
 
@@ -398,61 +413,88 @@ The Policy itself gives no retention periods or cache limits; those are in the T
 | §II.3 Misleading use | Do not confuse anyone about which artist, creator or user is associated with Spotify Content. (Relevant to Demo Mode personas and, if added later, manual language corrections: we must never show content under the wrong artist.) |
 | §VI.2 Naming | App name must not start with "Spot" or be confusable with Spotify. "VibeTogether" is fine. |
 | §IV.2 Commercial | A streaming app may not be commercial (no selling, ads, in-app payments). Fine for a portfolio project. |
+| §II.4.4 Classifiers *(added 2026-12-12)* | "You must comply with relevant local laws and regulations on age and content classifiers": show required age and content classifications and don't alter them. |
+| §VI.4 Visually distinct *(added 2026-12-12)* | "Your SDA must be visually distinguishable from the Spotify Service." The same section says the SDA "must not adopt an overall look-and-feel, color scheme, typography, layout, or interface design" of Spotify (our fetch quoted this clause without its full sentence), and Spotify can require changes. |
+| §VI.3 Wrapped *(added 2026-12-12)* | "Wrapped" and confusingly similar names may not be used without written permission. |
+
+**Policy re-check (2026-12-12, S16 effective 7 January 2027).** Section III is still the list of prohibited applications, 1 to 14: ringtones/alarms (1), games including trivia (2), agents or assistants including AI, and voice/eye/haptic/gesture control (3), non-interactive webcasting (4), integration with other services' streams or content such as lyrics (5), syncing recordings with visual media (6), segueing/mixing (7), children (8), transfer of data (9), business or public use (10), core experience (11), news media or commercial offers (12), analysis (13), crawling/scraping and ML/AI (14). II.2 now reads "Don't artificially increase, or claim to artificially increase, play counts, follow counts" and similar metrics (bots, paid arrangements, other manipulation). II.4.1–II.4.3 and II.5 match the rows above; II.4.4 is new. Section VII (Access, usage and quotas) says Spotify may apply quotas (VII.3.1) and that business entities may apply for extended access (VII.3.2). We compared against our 2026-12-01 notes, not the full old text, so a change in a section we never recorded would not show here.
 
 ### 4.3 Developer Terms (data, storage, licence)
 
-Source: [Spotify Developer Terms](https://developer.spotify.com/terms), Version 10, effective 15 May 2025 (S20), checked 2026-12-01. All rows **[Verified]**: the full Terms, including Section IX.4 to the end and Appendix A, were read on 2026-12-01. Rows are paraphrases with short exact quotes, not a verbatim copy.
+Source: [Spotify Developer Terms](https://developer.spotify.com/terms) (S20), Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07 (S36), re-checked 2026-12-12. First checked 2026-12-01 against Version 10 (effective 15 May 2025), when the full Terms including Section IX.4 to the end and Appendix A were read. All rows **[Verified]**. Rows are paraphrases with short exact quotes, not a verbatim copy. **Old number** shows the Version 10 number where it changed.
 
-| Section | What it says | Meaning for us |
-|---------|--------------|----------------|
-| T III.1.i | The licence covers SDAs that follow the Branding Guidelines, "for private personal use," on Approved Devices, under the Developer Policy. | A friends-only portfolio app fits. Anything public or commercial would not. |
-| T III.1.ii | Spotify Content may be used only "for the sole purpose of operating the SDA." | No reuse of data for anything else (e.g. analytics for the portfolio). |
-| T IV.2.1.i | No training or feeding ML/AI models with Spotify Content. | Same as Policy §III.14: rule-based language detection only. |
-| T IV.2.1.ii | No modifying or derivative works of Spotify Content. "You may adjust the size of metadata or cover art as necessary." | Cover art may only be **resized**. No crops, blurs, overlays. (The coordinator's note cited this as IV.2.2.ii; on the page it is IV.2.1.ii. IV.2.2 is "Unauthorized access".) |
-| T IV.2.5 | No transfer of Spotify Content or derived data, "including aggregate, anonymous or derivative data," to ad networks or data brokers, even with consent. Hosting providers as processors are allowed. | Supabase as our host is fine. No analytics/ads SDKs that receive listening data. |
-| T IV.3.1.i | Do not "store, aggregate or create compilations or databases of Spotify Content, other than as strictly necessary to operate your SDA." Keep data current, delete older data. "Do not store Spotify Content indefinitely." | **Key constraint for the data model.** Store only what a live session needs and delete it when the session ends. No permanent artist catalogue. Per-artist language corrections would need a justified retention rule (corrections moved to Later on 2026-12-07; D10 records the planned rule). |
-| T IV.3.1.ii | Spotify Personal Data is stored and deleted per Section V. | |
-| T IV.3.2 | Caching only as "strictly necessary to enhance the performance" of the SDA, and only for (i) metadata and cover art or (ii) Premium-only Conditional Downloads. | Only temporary caching of metadata and cover art. Audio is never cached. |
-| T V.8 | A working, easily accessible way to disconnect Spotify at any time; on disconnect, "delete and no longer request or process any of that user's Spotify Personal Data." | A "Disconnect Spotify" feature is mandatory, not optional. |
-| T V.10 | Industry-standard security before using the Platform. | |
-| T V.12 | "You must display a privacy policy to end users before they install or signup to your SDA." It must cover data collected, use, sharing, contact, and cookies. | The privacy policy must be shown **before sign-up**, so it is an MVP screen/link, not a later add-on. |
-| T IX.7 | No suggestion of partnership or endorsement by Spotify without written approval. | |
-| T IX.8.5 | Spotify may suspend access for permissions unused for a "90-day period." | If the demo app sits idle for 3 months, the real Spotify integration may stop working. Plan to log in now and then. |
-| T IX.8.7 | On termination, stop using the Platform and "delete all Spotify Content (including Spotify Personal Data)," including on servers. | |
-| T IX.4–IX.6, IX.9–IX.11, X | Export law, no assignment, affiliates as third-party beneficiaries, severability, California/Swedish law, no waiver, individual arbitration with class-action waiver. | Legal boilerplate; no design impact. |
+**Note on sub-item labels.** Neither our fetch of the page nor the full page text the project owner has shows the list labels below numbered subsections (e.g. under IV.2.1 or IV.3.1), so letters such as IV.2.1.a or IV.3.1.a **cannot be confirmed**. Rows cite the level that can be confirmed (IV.2.1, IV.3.1) with a short quote and the item's position; the exact sub-label is marked *unverified*.
 
-**Appendix A (Data Protection Appendix)** applies to anyone who processes Spotify Personal Data. Read in full on 2026-12-01; key lines below (paraphrased, quotes exact). The source text has two apparent typos ("Spotify Party" in A.4, "Personnel Data" in A.8), reproduced here as their evident meaning.
+| Section | Old number | What it says | Meaning for us |
+|---------|------------|--------------|----------------|
+| T III.1.1 | III.1.i | The licence covers SDAs that follow the Branding Guidelines, on Approved Devices, under the Developer Policy, "for private personal use by you or your end users." | A friends-only portfolio app fits. Anything public or commercial would not. |
+| T III.1.3 | III.1.ii | Spotify Content may be used only "for the sole purpose of operating the SDA." | No reuse of data for anything else (e.g. analytics for the portfolio). |
+| T IV.2.1, first item (sub-label unverified) | IV.2.1.i | No crawling or scraping, and no using the Platform or Spotify Content "to train, fine-tune, or otherwise improve a machine learning or AI model." | Same as Policy §III.14: rule-based language detection only. |
+| T IV.2.1, second item (sub-label unverified) | IV.2.1.ii | No modifying or derivative works of Spotify Content. "You may adjust the size of metadata or cover art as necessary." | Cover art may only be **resized**. No crops, blurs, overlays. (The coordinator's note once cited this as IV.2.2.ii; IV.2.2 is "Unauthorized access", re-confirmed 2026-12-12.) |
+| T IV.2.5 | | "Transfer to third parties": no transfer of Spotify Content or derived data to ad networks, ad exchanges, data brokers or other advertising or monetisation tools, even with consent. Transfers to data processors only as necessary to provide the SDA. | Supabase as our host is fine. No analytics/ads SDKs that receive listening data. |
+| T IV.3.1, first item (sub-label unverified) | IV.3.1.i | No persistent copies, storage, compilations or databases of Spotify Content unless the Terms allow it. **2026-12-12 wording:** temporary storage is allowed only "to the extent it is essential for the immediate operation, performance, or delivery of your SDA, or as required by law", and "you must promptly delete such Spotify Content once those specific needs are met". "You may not store Spotify Content indefinitely." Use reasonable efforts to show "the most up to date data available through the Spotify Platform" and delete older data. (Version 10 said "other than as strictly necessary to operate your SDA"; that phrase is no longer in IV.3.1.) | **Key constraint for the data model.** Store only what a live session needs and delete it when the session ends. No permanent artist catalogue. Per-artist language corrections would need a justified retention rule (corrections moved to Later on 2026-12-07; D10 records the planned rule). |
+| T IV.3.1, second item (sub-label unverified) | IV.3.1.ii | Spotify Personal Data is stored and deleted per Section V. | |
+| T IV.3.2 | | Caching only "as strictly necessary to enhance the performance of your SDA and its functionality", and only for (i) metadata and cover art or (ii) Premium-only Conditional Downloads. | Only temporary caching of metadata and cover art. Audio is never cached. |
+| T IV.4 *(new on 2026-12-08)* | | **AI-Assisted Development Tools.** **IV.4.1:** only Documentation, Sample Materials and APIs may be entered into an AI-assisted development tool, "for the sole purpose of assisting you in the development of your SDA"; no other Spotify Content. **IV.4.2:** Platform elements sent to a third-party AI tool provider must not be kept or used beyond the immediate processing session, used to train, fine-tune or otherwise improve any ML or AI model, or further disclosed. **IV.4.3:** on request, disclose which AI tools were used, for what, and provide documentation of compliance. **IV.4.4:** the developer stays responsible for their use of any AI tool. | Applies to how we build VibeTogether with AI assistants (this repo is built with one). No Spotify Content (API responses, real listening data, cover art) goes into an AI tool, the repo or chat; docs and API shapes are fine. Workflow rules not decided yet. |
+| T V.8 | | A working, easily accessible way to disconnect Spotify at any time, explained to users; on disconnect, delete and no longer request or process that user's Spotify Personal Data "within five (5) days of disconnection." *(2026-12-12: the five days are now in V.8 itself; Version 10 had them only in Appendix A.5.)* | A "Disconnect Spotify" feature is mandatory, not optional. |
+| T V.10 | | Industry-standard security before using the Platform, including for third parties we use. | |
+| T V.12 | | A privacy policy shown to end users "before they install or sign up to your SDA." It must cover data collected, use, sharing, contact, and cookies. | The privacy policy must be shown **before sign-up**, so it is an MVP screen/link, not a later add-on. |
+| T IX.7 | | No suggestion of partnership or endorsement by Spotify without written approval. | |
+| T IX.8.5 | | Spotify may suspend or end access to the Platform or to individual permissions unused for 90 days, with or without notice. | If the demo app sits idle for 3 months, the real Spotify integration may stop working. Plan to log in now and then. |
+| T IX.8.7 | | On termination, stop using the Platform and delete all Spotify Content (including Spotify Personal Data), including on servers. | |
+| T IX.4–IX.6, IX.9–IX.11, X | | Export control and sanctions, assignment, third parties, severability, governing law with class-action and jury-trial waivers, no waiver, arbitration agreement (headings re-confirmed 2026-12-12). | Legal boilerplate; no design impact. |
+| T VI.7.2 | | A business entity that reaches a quota limit may apply for extended access (no numbers). | The Business tier (1.1); not for us. |
+
+**Further facts from the 2026-12-08 Terms (added 2026-12-12 at the project owner's request, each checked against the page).** "Version 10?" says whether our 2026-12-01 notes show Version 10 already had it. We cannot re-read Version 10 itself (the archive copy is not reachable from our tools), so **can't tell** means it is not in our notes, not that it is new.
+
+| Section | Version 10? | What it says | Meaning for us |
+|---------|-------------|--------------|----------------|
+| T II (Definitions) | Likely new: the term is used by the new IV.4 and is not in our notes | "AI-Assisted Development Tool" explicitly covers "large language model-based coding agents and integrated development environment extensions". | Covers the AI assistants used to build this repo (see IV.4). |
+| T III.4 (Sample Materials) | Can't tell | "Sample Materials" include "code snippets, AI prompts, ready-made templates". | Spotify's own sample prompts may go into an AI tool (IV.4.1). |
+| T IV.2, "Improper use" item (position IV.2.4, item b; sub-label unverified) | Can't tell | No "making excessive service calls that are not strictly required for the proper functioning of your SDA". | Fits the existing plan to fetch each participant's data once and avoid bursts (client review §1). |
+| T IV.3.1, first item | New with the rewritten storage clause (our Version 10 note had only "keep current, delete older data") | Temporarily stored Spotify Content: "you must promptly delete such Spotify Content once those specific needs are met" (also recorded in the IV.3.1 row above). | |
+| T V.4 (consent) | Can't tell | Users may consent to sharing "certain categories of Spotify Personal Data" for specific purposes, "those categories selected by you in advance". For other Spotify Personal Data, the developer needs "explicit consent from the user who provided the data to us" before using it for anything other than displaying it back to that user in the SDA. | Session members see other participants' votes and track sources (D11, FR-SES-06). |
+| T V.11 (end user agreement) | Can't tell | "You must display and require end users to agree to an enforceable end user agreement" with at least five terms (V.11.1–V.11.5): warranty disclaimers on Spotify's behalf; no modifying or derivative works of the Platform, Service or Content; no decompiling or reverse engineering "to the full extent allowed by law"; the developer is responsible for its products and third-party (e.g. Spotify) liability is disclaimed; Spotify is a third-party beneficiary entitled to enforce it directly. | The MVP plans a privacy policy (FR-ACC-01) but no end user agreement. |
+| T V.12 | Version 10 had it | Privacy policy before install or sign-up (row above). | |
+| T VI.1 (Security Codes) | Can't tell for the base rule (Policy §VII.2 has a similar one); the AI part is likely new | "You must use a separate Security Code for each SDA. You may not use more than one Security Code for each SDA." (position VI.1.2). "You are fully responsible for all activities that occur using your account and Security Codes" (position VI.1.4), including activity by an AI-Assisted Development Tool. | One Client ID for the real app; the probe app is a separate SDA with its own (stage 3 probe notes). |
+| T VI.3 (App Reviews) | Can't tell | "We may review your SDA for compliance with the Developer Agreement from time to time, in our sole discretion", and may ask for access. | |
+| Appendix A ¶5 (Account Linking) | Partly: our notes had "tell users what data is accessed and why", easy disconnect, stop access, delete within five days. Can't tell for the responsibility statement | The linking request must state "the Spotify Personal Data Developer will access and the purposes of that processing", and "that Developer, not Spotify, is responsible for its processing of that data under Developer's own privacy policy". On disconnect: "immediately stop accessing" and delete "within five (5) days". | The Spotify connect screen text. |
+| Appendix A, Annex II (security measures) | Can't tell (our notes had only the general A.6 security duty and the 24-hour notice) | Encrypt "Spotify Content and tokens in transit (TLS 1.2 or higher)" and, "where stored, at rest"; "limit access to those who need it"; "require multi-factor authentication on your developer account and on administrative access" to relevant systems; "promptly remediate known vulnerabilities"; "You must not embed client secrets in code distributed to end user devices" or public repositories, and where a secret can't be kept confidential use the flow the Documentation designates "(e.g., PKCE)"; "Spotify may require you to rotate any Security Code at any time"; report Security Incidents, expressly including a compromised token, Security Code or developer account, to security@spotify.com "within twenty-four (24) hours"; on discontinuance or Spotify's request, "immediately delete all Spotify Content (including Spotify Personal Data) and tokens". | D2 already keeps the secret server-side (Authorization Code flow in an Edge Function). Other items: see possible impacts in PR 9. |
+
+**Appendix A (Data Protection Appendix)** applies to anyone who processes Spotify Personal Data. Read in full on 2026-12-01; key lines below (paraphrased, quotes exact). On 2026-12-12 paragraphs 5, 6 and 9 and Annex II were re-checked (notes in those rows and in the added table under 4.3); A.2–A.4 and A.8 were not re-read. The source text has two apparent typos ("Spotify Party" in A.4, "Personnel Data" in A.8), reproduced here as their evident meaning.
 
 | Section | What it says |
 |---------|--------------|
 | A.2 | We are an **independent controller** and must meet GDPR-level obligations wherever we are. |
 | A.3 | Transfers outside the EEA/UK must be lawful (EU SCCs). Retention is "As set out in your privacy policy." |
 | A.4 | Process "only as is strictly necessary for the provision of your SDA." Notify Spotify immediately of a breach or suspected breach. |
-| A.5 | (a) Tell users what data is accessed and why. (b) Easy disconnect. (c) On disconnect or Spotify's request, stop access and "delete the applicable Spotify Personal Data in your possession or control within five (5) days." |
-| A.6 | Appropriate technical, administrative and organisational security measures. |
+| A.5 | (a) Tell users what data is accessed and why. (b) Easy disconnect. (c) On disconnect or Spotify's request, stop access and "delete the applicable Spotify Personal Data in your possession or control within five (5) days." | *(2026-12-12: still paragraph 5, "Account Linking"; see the added table under 4.3.)*
+| A.6 | Appropriate technical, administrative and organisational security measures. | *(2026-12-12: paragraph 6 is now "Information Security Practices" and also holds the 24-hour notice; Annex II lists the measures.)*
 | A.8 | No processing outside the Developer Agreement, and no making Personal Data available "for any valuable consideration (monetary or otherwise)." |
-| A.9 | Notify security@spotify.com "without undue delay (and in any event within twenty-four (24) hours)" of suspected loss or unauthorised access. |
+| A.9 | Notify security@spotify.com "without undue delay (and in any event within twenty-four (24) hours)" of suspected loss or unauthorised access. | *(2026-12-12: this notice is now in paragraph 6 and Annex II item 4; paragraph 9 is now "Indemnity". The page numbers the appendix paragraphs 1–10, not "A.1" etc.)*
 
 **[Inference] for VibeTogether:**
 
 - **Deletion within 5 days of disconnect** is a hard requirement. Simplest compliant design: delete immediately and synchronously on disconnect (tokens, listening data, session rows), with a scheduled cleanup job as a safety net.
 - Session data should be deleted when the session ends, which satisfies "no indefinite storage" and "strictly necessary."
 - Our privacy policy must state retention periods, because A.3 points to it.
-- **Demo Mode (decided, D18 in `docs/project-definition.md`):** the demo uses real artist names and track titles **typed by hand** (from the author's knowledge or Wikipedia), never fetched from the Spotify API or copied from the Spotify app, with no Spotify IDs, audio or lyrics, and **generated covers** drawn in-app. Our reading (not legal advice): hand-typed public facts are not "Spotify Content", so T IV.3.1.i (no stored compilations) and the attribution and link-back rules (§II.4, section 4.4) do not apply to demo screens. Because demo screens carry no Spotify content, they also carry no Spotify branding. What still applies: no implied endorsement by artists (Policy §II.1) and no confusion about which artist is associated with content (§II.3), so demo data is clearly labelled as demo data. If the demo ever shows real Spotify cover art or data pulled from the API, all of section 4.3 and 4.4 applies again.
+- **Demo Mode (decided, D18 in `docs/project-definition.md`):** the demo uses real artist names and track titles **typed by hand** (from the author's knowledge or Wikipedia), never fetched from the Spotify API or copied from the Spotify app, with no Spotify IDs, audio or lyrics, and **generated covers** drawn in-app. Our reading (not legal advice): hand-typed public facts are not "Spotify Content", so T IV.3.1 (no stored compilations) and the attribution and link-back rules (§II.4, section 4.4) do not apply to demo screens. Because demo screens carry no Spotify content, they also carry no Spotify branding. What still applies: no implied endorsement by artists (Policy §II.1) and no confusion about which artist is associated with content (§II.3), so demo data is clearly labelled as demo data. If the demo ever shows real Spotify cover art or data pulled from the API, all of section 4.3 and 4.4 applies again.
 
 ### 4.4 Branding Guidelines
 
-Source: [Design & Branding Guidelines](https://developer.spotify.com/documentation/design) (S21), checked 2026-12-01. No date on the page. All rows **[Verified]**: the whole page was read; rows are paraphrases with short exact quotes.
+Source: [Design & Branding Guidelines](https://developer.spotify.com/personal/documentation/design) (S21), checked 2026-12-01, **re-checked 2026-12-12** (every row below confirmed). No date on the page. All rows **[Verified]**: rows are paraphrases with short exact quotes.
 
 | Topic | Rule |
 |-------|------|
 | Attribution | Any Spotify metadata (artist, album, track names, artwork, playback) "must always be accompanied by the Spotify brand," using the logo, in browsing and playing views. |
-| Logo | Use the full logo (icon + wordmark); icon alone only when space is short or the brand is established. Green logo only on black or white; otherwise monochrome (black on light, white on dark). Clear space = half the icon's height. Minimum 70px (logo) / 21px (icon). Never rotate, stretch, recolour, or use in a sentence. Official logo files are downloadable from the page. |
+| Logo | Use the full logo (icon + wordmark); icon alone only when space is short or the brand is established. Green logo only on black or white; otherwise monochrome (black on light, white on dark). Clear space (the page calls it the "exclusion zone") = half the icon's height. Minimum 70px (logo) / 21px (icon). Never rotate, stretch, recolour, or use in a sentence. Official logo files are downloadable from the page. |
 | Cover art | Only Spotify-provided artwork, in original form: no cropping, animation, distortion, blur, overlays, text or controls on top. Corner radius 4px (small/medium screens) or 8px (large). Omitting artwork is OK when space is short. |
 | Linking back | Metadata and playback must link to Spotify, opening the Spotify app when installed. Button text: "OPEN SPOTIFY", "PLAY ON SPOTIFY" or "LISTEN ON SPOTIFY"; "GET SPOTIFY FREE" if not installed. |
 | Metadata | Show names as Spotify provides them, legible and unaltered. Truncation allowed if users can see the full text. Design for 25 chars (playlist/album), 18 (artist), 23 (track). Show explicit badges using the `explicit` field (required in South Korea). |
 | App name and logo | Name must not include or sound like "Spotify"; "for Spotify" is acceptable without implying endorsement. Our logo must not use Spotify Green, the circle, or the waves. No co-branding. |
 | Fonts | Platform default sans-serif, then Helvetica Neue / Helvetica / Arial. |
+| Playing views *(row added 2026-12-12)* | Recommended: "Extract artwork color for background"; "If not possible, use Spotify color #191414." The section also covers Spotify Free restricted actions, upgrade information, podcast playback and a "Like" icon. |
+| Colours outside the palette *(row added 2026-12-12)* | Under the heading **"Using our colors"**, a DON'T caption: "Don't introduce new colors outside our brand palette". Other captions there: "Do get creative with surprising color combinations", "Do choose colors with high contrast to ensure accessibility", "Don't use over-saturated colors for CMYK printing". The section's intro begins "While embracing a much more colorful language in our brand communications, Spotify Green is our resting color" and says Green is "used whenever Spotify's voice needs to be recognizable". **Scope as written:** the section has no "When does this apply?" text and names no asset or app; it talks about Spotify's own "brand communications". The page does not say whether the rule binds the developer's whole app UI or only Spotify brand elements. Elsewhere, colour rules are scoped to the Spotify logo ("Which color logo to use", "Logo misuse") and to playing-view backgrounds (above). Related: Policy §VI.4 requires the app to be visually distinguishable from Spotify, including its colour scheme (4.2). |
 
 **[Inference] for VibeTogether:** Every screen that shows artist names or art (shared artist list, voting, preview playlist) needs Spotify attribution and links back to Spotify. The final playlist screen gets an "OPEN SPOTIFY" button. Our app's colour palette should avoid Spotify Green as the primary colour.
 
@@ -463,9 +505,9 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/documentati
 1. ~~Custom-scheme redirect URIs~~: no longer blocking, D2 uses an HTTPS Edge Function redirect.
 2. ~~Does the Artist object still include `genres` and `images`?~~ Answered 2026-12-06: `images` yes; `genres`, `followers`, `popularity` deprecated (section 1.4).
 3. Web API Player endpoints require Premium (S25, verified). Still open: does App Remote require Premium, and what exact error does each mechanism return for a free host? (Test.)
-4. Exact Development Mode quota numbers (not published, S9).
+4. Exact Personal-tier quota numbers (not published, S9, S38).
 5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S31, section 1.4).
-6. ~~Test in Development Mode: `DELETE /me/library` and `PUT /me/library` with a playlist URI (1.6).~~ Observed 2026-12-14: both return `200` on the owner's playlist (1.9 T4). Still open: `PUT /me/library` by a participant on someone else's public playlist.
+6. ~~Test on the Personal tier (formerly Development Mode): `DELETE /me/library` and `PUT /me/library` with a playlist URI (1.6).~~ Observed 2026-12-14: both return `200` on the owner's playlist (1.9 T4). Still open: `PUT /me/library` by a participant on someone else's public playlist.
 7. ~~Test: how the Spotify client behaves when the playing playlist is edited (1.7).~~ Observed 2026-12-14 (1.9 T1–T3).
 8. Test: does `GET /me` work without `user-read-private`? Does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (1.8)
 9. Test: which of `user-library-modify`, `user-follow-modify`, `playlist-modify-public` does `PUT`/`DELETE /me/library` with a playlist URI actually need? Drop the ones it doesn't. (1.8)
