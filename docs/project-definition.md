@@ -4,6 +4,7 @@
 **Status:** Approved (merged 2026-12-07)
 **Date:** 2026-12-01
 **Revised:** 2026-12-02 (stage 2): "why this track" and "Hide my sources" replaced by **Track sources** (D11, D13, D19); disconnecting Spotify mid-session leaves the session (D19); "Start without waiting" rule finalised (D20, §7 step 7); 2026-12-07: pools count from joining, shares in track count (D20); join/vote window closes when playback time runs out (§7 step 4, §11); script-bucket detection, manual correction moved to Later (D10, D13, D16, §9, §11); no artist images (§7 step 5, §11); save toggle changeable until session end (D23); no automatic host transfer, "Take over as host" instead (D22, §11); 2026-12-06/07: Extend during playback (extends the duration), End leaves the music playing, clock-time elapsed playback (D12, D13, D22, §7, §11, §14); lone host leaving ends the session (D12); Premium note on "Take over as host" (D21); the upcoming part is rebuilt on transfer, total duration never shrinks, immediate takeover after a known token failure (D22).
+**Revised 2026-12-14:** §14 items 2, 3, 5, 11–14 updated with the playback probe results (notes §1.9).
 **Spotify reference:** [`docs/spotify-api-notes.md`](spotify-api-notes.md). Every Spotify-related statement here must agree with that file.
 
 ---
@@ -201,18 +202,18 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 ## 14. Open items to verify
 
 1. ~~Top-tracks and recently-played limits and time ranges~~ Resolved: max 50, three time ranges (notes §1.4, §5 item 5).
-2. **Test with our app:** `DELETE /me/library` with a playlist URI removes the host's playlist (documented as unfollowing; endpoint is on the "still available" list; Development Mode not mentioned). (D23, notes §1.6)
-3. **Test with our app:** `PUT /me/library` with a playlist URI, for "Save to my Spotify". (D24, notes §1.6)
+2. ~~**Test with our app:** `DELETE /me/library` with a playlist URI removes the host's playlist~~ **Observed 2026-12-14:** `200` in Development Mode on the host's own private playlist, and playback continues (notes §1.9 T4). (D23, notes §1.6)
+3. **Test with our app:** `PUT /me/library` with a playlist URI, for "Save to my Spotify". **Partly observed 2026-12-14:** `200` when the owner re-saves their own private playlist (notes §1.9 T4b). Still open: a participant saving another user's public playlist. (D24, notes §1.6)
 4. Playlist description length. (`public: false` on create and later changes via `PUT /playlists/{id}` are confirmed, notes §1.6.)
-5. **Test early:** what the Spotify client does when the playlist that is playing is edited. Replacing only unplayed tracks means `DELETE` + `POST` with a position on `/playlists/{id}/items`, because `PUT .../items` with URIs overwrites the whole playlist (max 100). (D23, notes §1.6, §1.7)
+5. ~~**Test early:** what the Spotify client does when the playlist that is playing is edited.~~ **Observed 2026-12-14:** `DELETE` + `POST` with a position on `/playlists/{id}/items` is picked up within about 1 s, locked or unlocked, without interrupting the playing track; an edit about 19 s before a track change still applied (notes §1.9 T1). (D23, notes §1.6, §1.7)
 6. All required scopes must be requested at the first Spotify connection (list in notes §1.6).
 7. Whether Spotify offers a token revoke endpoint, and the link to the connected-apps page.
 8. `pg_cron` availability on the Supabase free tier.
 9. Spotify Blend and Jam descriptions (for §5), against Spotify's current pages.
 10. **Test with our app:** the error a non-Premium user gets on a playback command. The Web API Player endpoints require Premium but no page names the error; the App Remote pages don't mention Premium. (D21, notes §1.7)
-11. **Test with our app:** playback continues into tracks appended near the end of the playing playlist (Extend). (D12)
-12. **Test with our app:** what happens when the currently playing track is replaced in the playlist. (D20, requirements SR-RECALC-03)
-13. **Test with our app:** what happens when the playlist is removed from the host's library while it is playing. (D23)
-14. **Test with our app:** what `GET /me/player` returns (a) after the playlist ends with Autoplay on, (b) after it ends with Autoplay off, (c) after a pause of more than 10 minutes. The reference doesn't say; the requirements' "looks finished" rule relies on user reports (notes §1.7). (D12, requirements SR-PLAY-03, FR-EXT-01)
+11. ~~**Test with our app:** playback continues into tracks appended near the end of the playing playlist (Extend).~~ **Observed 2026-12-14:** it does, locked and unlocked, with the append about 15 s before the end (notes §1.9 T3). (D12)
+12. ~~**Test with our app:** what happens when the currently playing track is replaced in the playlist.~~ **Observed 2026-12-14:** it keeps playing to its end, then the track inserted at its position plays next, locked and unlocked (notes §1.9 T2). (D20, requirements SR-RECALC-03)
+13. ~~**Test with our app:** what happens when the playlist is removed from the host's library while it is playing.~~ **Observed 2026-12-14:** nothing audible; playback continues into the next tracks, locked and unlocked (notes §1.9 T4). (D23)
+14. ~~**Test with our app:** what `GET /me/player` returns after the playlist ends (Autoplay on / off) and after a pause of more than 10 minutes.~~ **Observed 2026-12-14** (notes §1.9 T5): (a) Autoplay on: a track outside the playlist, while `context` still names our playlist; (b) Autoplay off: `204` (no state), the phone becomes inactive and a start needs its `device_id`; no jump back to track 1, so the "looks finished" rule never fired; (c) after 11 minutes paused and locked: `204`, and even the `device_id` was "not found" until the Spotify app was opened. Requirement changes are proposed separately. (D12, requirements SR-PLAY-03, FR-EXT-01)
 
 The Developer Terms (incl. IX.4 onward and Appendix A) and the Branding Guidelines are read and verified in `docs/spotify-api-notes.md` §4.3 and §4.4; this document relies on them.
