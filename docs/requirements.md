@@ -228,6 +228,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - When an Extend starts playback from the first new track, the clock **jumps** to the start of the extension: all earlier tracks count as played, even if unheard [O-18]. Reason: the server issued that start, so it knows the position; keeping the old position would leave the clock behind the music (silence with no End / Extend screen), and it is consistent with skips counting as played.
   - Reason: the most common case is a locked host phone, where nothing can report (not even App Remote).
   - **Accepted trade-off:** pauses, skips and time in `playback_blocked` aren't seen and count as played, so the group may get less music than the duration. Extend (FR-EXT-01) compensates.
+  - **Accepted trade-off (Crossfade drift, 2026-12-14):** with Crossfade on in the host's Spotify app, the next track starts about the crossfade length before the previous track's nominal end. The clock counts full durations, so it falls behind the music by that much per track change, about 2 minutes over 60 minutes at 8 s. The End / Extend screen and the close of joining and voting then come late. Until they come, there is silence (Autoplay off) or tracks outside the playlist (Autoplay on). With Crossfade off we expect no drift (not tested). Observed with Crossfade at 8 s and Automix on, notes §1.9.
 - **SR-PLAY-03 (current track at recalculation)** On every recalculation (all SR-RECALC-01 triggers, including host transfers), the server makes **one** `GET /me/player` call, used only to find the track actually playing so it is never replaced (SR-RECALC-03). Elapsed time stays clock time. No polling.
   - If the call fails (429, quota, network), the recalculation is not blocked; it falls back to the clock estimate.
   - A transfer after a token failure makes no call (no token); the SR-HOST-09 estimate applies.
@@ -552,6 +553,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - Trim unplayed tracks before saving on a mid-session end (FR-END-03; not retroactive).
 - "Now playing" for all participants (FR-NOW-01).
 - Artist images in the voting list (FR-ART-01).
+- A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage: the server can't read the setting, so the hint would be shown to every host.
 - Manual language correction at artist and track level: any language including varieties, no duplicates, track > artist > auto-detection, stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused (D10, SR-LANG-02).
 
 ## 11. Inputs for stage 3 ADRs

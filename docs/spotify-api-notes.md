@@ -219,6 +219,8 @@ The Scopes page does not itself say "request only what you need"; that rule is D
 
 **Run:** 2026-12-14, by the project owner, with [`tools/spotify-probe`](../tools/spotify-probe/README.md) (S35). One Premium account, Spotify app 9.2.8.2987, Android 16, one phone. There were two runs: the first stopped in T5c on a probe client error (see "Probe issues" below). The second run used a fresh test playlist for T5c, T4a and T4b. Each result is **[Observed]**: one run, not a guarantee. Call numbers (`#n`) refer to the run's `results.txt`, which isn't committed. Numbering restarts in the second run, which covers T5c, T4 and "Start of the second run". Observations the owner made on the phone are marked *(phone)*.
 
+**Run conditions (phone, Settings > Playback), for every test:** Crossfade **on at 8 s**, Automix **on**, shuffle and repeat off. Autoplay was off except in T5b.
+
 **Edits to the playing playlist (definition §14 items 5, 11, 12)**
 
 | Test | Phone | What we did | Observed |
@@ -259,11 +261,13 @@ The Scopes page does not itself say "request only what you need"; that rule is D
 | A5 → A6 (T4a, run 2) | 3:44 / 4:04 at 19:12:31 | 19:12:51 | 0:08 at 19:12:51 | 19:12:43 | ~8 s |
 | A1 → A2 (T4b, run 2) | 3:09 / 3:29 at 19:15:35 | 19:15:55 | 0:08 at 19:15:56 | 19:15:48 | ~7 s |
 
-This fits T5a, where the phone showed E2 with 0:07 left and a Play button after the playlist ended *(phone)*: the audio most likely ended about 7 s before `duration_ms`, so the phone wasn't frozen. The cause isn't known. It could be the Crossfade setting on the phone (Settings > Playback), Spotify's own transitions, or silence at the end of the tracks, which Spotify may skip. Whether it depends on the phone's settings wasn't checked.
+This fits T5a, where the phone showed E2 with 0:07 left and a Play button after the playlist ended *(phone)*: the audio most likely ended about 7 s before `duration_ms`, so the phone wasn't frozen.
 
-**[Inference] effect on the clock estimate (SR-PLAY-02):** the clock counts full track durations, so it runs behind the music by about 8 s per track change. Over a 60-minute playlist (about 17 changes), that is roughly 2 minutes:
+**Likely cause: Crossfade.** The phone had Crossfade on at 8 s, which matches the 7–9 s gap. With Crossfade on, the next track starts about the crossfade length before the previous track's nominal end. Automix was also on, so the run can't tell which of the two caused the early starts. With Crossfade off, we expect no drift (not tested).
 
-- The End / Extend screen and the `finished_playback` state come about 2 minutes after the music actually ends.
+**[Inference] effect on the clock estimate (SR-PLAY-02):** the clock counts full track durations, so with Crossfade on it falls behind the music by about the crossfade length per track change. At 8 s and a 60-minute playlist (about 17 changes), that is roughly 2 minutes. Accepted as a trade-off on 2026-12-14 (requirements SR-PLAY-02). Its effects:
+
+- The End / Extend screen and the `finished_playback` state come about 2 minutes after the music actually ends. Meanwhile there is silence (Autoplay off) or tracks outside the playlist (Autoplay on).
 - Joining and voting close about 2 minutes late.
 - When `GET /me/player` fails, the clock fallback for recalculation, and the SR-HOST-09 estimate after a token failure, may treat the playing track as upcoming. The music doesn't stop (T2): the track inserted in its place plays next, and the heard track is missing from the saved playlist.
 
