@@ -236,7 +236,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - The current track is matched on the **track**, never on the context alone: with Autoplay on, `context` still names our playlist while a foreign track plays (observed, notes §1.9 T5b).
   - If the response is empty, or shows a track that isn't in the session playlist, the clock estimate is used.
   - Depends on the playback ADR (Web API mechanism); see §11.
-- **FR-NOW-01 ("Now playing", host only)** The host's screen shows the current track's cover art (resized only, Terms IV.2.1: "You may adjust the size of metadata or cover art as necessary"; exact sub-label unverified), track name, artist, a link back to Spotify and Spotify attribution. Reason: Policy §II.5 says no playback of Spotify Content without showing relevant cover art and metadata in the app (our reading, not legal advice; the Policy doesn't address playback happening in the Spotify app). The data source (App Remote locally, or the clock estimate) is decided in the ADR (§11). "Now playing" for all participants is a future idea (§10).
+- **FR-NOW-01 ("Now playing", host only)** The host's screen shows the current track's cover art (resized only, Terms IV.2.1.2: "You may adjust the size of metadata or cover art as necessary"), track name, artist, a link back to Spotify and Spotify attribution. Reason: Policy §II.5 says no playback of Spotify Content without showing relevant cover art and metadata in the app (our reading, not legal advice; the Policy doesn't address playback happening in the Spotify app). The data source (App Remote locally, or the clock estimate) is decided in the ADR (§11). "Now playing" for all participants is a future idea (§10).
 
 ### 3.9 Recalculation [D20, S2]
 
