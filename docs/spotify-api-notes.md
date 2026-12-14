@@ -224,11 +224,11 @@ The Scopes page does not itself say "request only what you need"; that rule is D
 | Test | Phone | What we did | Observed |
 |---|---|---|---|
 | T1a: replace upcoming tracks | Unlocked | While A1 played (more than 1 min left), `DELETE` A2, A3 then `POST` R1, R2 at position 1 (#5, #6). | The queue showed R1 as next after about 1 s *(phone)*. After A1 ended, R1 played (#10). |
-| T1b: replace upcoming, late | Locked, not touched *(phone)* | Seeked R1 to 40 s before its end (run sheet said 20 s), then `DELETE` R2, A4 + `POST` R3, R4 about 19 s before the end (#12–#14). | After R1 ended, R3 played (#15). T1c was skipped because T1b passed. |
+| T1b: replace upcoming, late | Locked, not touched *(phone)* | Seeked R1 to 40 s before its end (run sheet said 20 s), then `DELETE` R2, A4 + `POST` R3, R4 about 19 s before its nominal end, so about 11 s before the actual change (see "Track changes come early") (#12–#14). | After R1 ended, R3 played (#15). T1c was skipped because T1b passed. |
 | T2a: replace the playing track | Unlocked | While R3 played, `DELETE` R3 + `POST` R5 at R3's position (#17, #18). | R3 kept playing to its end (#19, #20, both `item=R3`, `context` our playlist). Then R5, the track inserted in R3's place, played (#22). |
 | T2b: replace the playing track | Locked | The same with R5 → R6 (#24, #25). | R5 kept playing (#26, #27). Then R6 played (#29). |
 | T3a: append at the end | Unlocked | Played A6 (last), seeked to 30 s before its end, appended E1 (#30–#32). | E1 showed as next and played after A6 (#33, #34). `is_playing=false` at 0:03 in #33 was probably the owner tapping pause *(phone)*. |
-| T3b: append at the end | Locked, not touched *(phone)* | Seeked E1 to 20 s before its end, appended E2 about 15 s before the end (#36, #37). | E2 started by itself after E1 (#38). |
+| T3b: append at the end | Locked, not touched *(phone)* | Seeked E1 to 20 s before its end, appended E2 about 15 s before its nominal end, about 7 s before the actual change (#36, #37). | E2 started by itself after E1 (#38). |
 
 **State after the end and after a long pause (item 14)**
 
@@ -246,17 +246,38 @@ The Scopes page does not itself say "request only what you need"; that rule is D
 | T4a | Unlocked | Played A5, then `DELETE /me/library` with the playlist URI (#14, #15). | `200`. A5 kept playing, and A6 followed (#16, #18). |
 | T4b | Locked | `PUT /me/library` (re-save) → `200` (#19). Played from A1, not R1, because the second run's playlist was fresh (#20). Then `DELETE /me/library` (#21). | `200`. A1 kept playing, and A2 followed (#22, #24). |
 
+**Track changes come early.** At every track change whose timing the log allows us to work out, the next track started 7–9 s before the previous track's nominal end (`duration_ms`). Each estimate is accurate to 1–2 s, because the calls are a second or two apart.
+
+| Change | Seek (position / duration, time) | Nominal end | Next track at (status) | Next track started | Early by |
+|---|---|---|---|---|---|
+| A1 → R1 (T1a) | 3:09 / 3:29 at 18:10:18 | 18:10:38 | 0:11 at 18:10:40 | 18:10:29 | ~9 s |
+| R1 → R3 (T1b) | 2:29 / 3:09 at 18:13:05 | 18:13:45 | 0:28 at 18:14:05 | 18:13:37 | ~8 s |
+| R3 → R5 (T2a) | 2:40 / 3:00 at 18:15:46 | 18:16:06 | 0:39 at 18:16:37 | 18:15:58 | ~8 s |
+| R5 → R6 (T2b) | 5:29 / 5:49 at 18:22:17 | 18:22:37 | 0:13 at 18:22:42 | 18:22:29 | ~8 s |
+| E1 → E2 (T3b) | 2:25 / 2:45 at 18:29:17 | 18:29:37 | 0:50 at 18:30:19 | 18:29:29 | ~8 s |
+| E2 → foreign (T5b) | 3:51 / 4:21 at 18:36:19 | 18:36:49 | 1:29 at 18:38:10 | 18:36:41 | ~8 s |
+| A5 → A6 (T4a, run 2) | 3:44 / 4:04 at 19:12:31 | 19:12:51 | 0:08 at 19:12:51 | 19:12:43 | ~8 s |
+| A1 → A2 (T4b, run 2) | 3:09 / 3:29 at 19:15:35 | 19:15:55 | 0:08 at 19:15:56 | 19:15:48 | ~7 s |
+
+This fits T5a, where the phone showed E2 with 0:07 left and a Play button after the playlist ended *(phone)*: the audio most likely ended about 7 s before `duration_ms`, so the phone wasn't frozen. The cause isn't known. It could be the Crossfade setting on the phone (Settings > Playback), Spotify's own transitions, or silence at the end of the tracks, which Spotify may skip. Whether it depends on the phone's settings wasn't checked.
+
+**[Inference] effect on the clock estimate (SR-PLAY-02):** the clock counts full track durations, so it runs behind the music by about 8 s per track change. Over a 60-minute playlist (about 17 changes), that is roughly 2 minutes:
+
+- The End / Extend screen and the `finished_playback` state come about 2 minutes after the music actually ends.
+- Joining and voting close about 2 minutes late.
+- When `GET /me/player` fails, the clock fallback for recalculation, and the SR-HOST-09 estimate after a token failure, may treat the playing track as upcoming. The music doesn't stop (T2): the track inserted in its place plays next, and the heard track is missing from the saved playlist.
+
 **Other responses seen:** `POST /me/playlists` with `public: false` → `201`. `POST /playlists/{id}/items` → `201`. `DELETE /playlists/{id}/items` → `200`. `PUT /me/player/play` → `204`. `PUT /me/player/seek` → `200`, where the reference lists `204`. `GET /me/top/tracks?limit=50` → `200`.
 
 **Probe issues (not Spotify behaviour):** in both runs, the first call after the 11-minute idle failed in the probe's Dart `HttpClient` with `HttpException: Connection closed before full header was received`. Typing the command again worked. The first run crashed on it; the second logged it. The fix is in PR #10. The cause isn't determined: it could be connection reuse in the client or a drop on the network path.
 
 **[Inference] what this means for VibeTogether:**
 
-- **Recalculation** (`DELETE` + `POST` on the upcoming part, SR-PLAY-06) works without any playback command, locked or not. An edit about 19 s before a track change was still picked up. Edits in the last few seconds were not tested.
+- **Recalculation** (`DELETE` + `POST` on the upcoming part, SR-PLAY-06) works without any playback command, locked or not. An edit about 11 s before the actual track change (19 s before the nominal end) was still picked up. Edits in the last few seconds were not tested.
 - **Replacing the playing track** doesn't interrupt the music. The client continues by position: the track inserted in its place plays next. SR-RECALC-03 still matters, because otherwise the playlist wouldn't contain a track that was heard. But a mistake costs a repeated slot, not silence.
 - **Extend's append-only branch** (FR-EXT-02) works while our track is playing, locked too.
-- **"Looks finished"** (SR-PLAY-03) wasn't seen: after the end, the state is empty (`204`), which the "empty" branch already covers.
-- **Starting playback after the end, or after a long pause, needs a device step.** Without `device_id`, the call gets `NO_ACTIVE_DEVICE`. After a long pause, even the `device_id` can be unknown until the host opens Spotify. This affects FR-EXT-02's start branch, FR-PLAY-04 and host transfer.
+- **"Looks finished"** wasn't seen: after the end, the state is empty (`204`), which the "empty" branch already covers. The rule was removed from the requirements on 2026-12-14.
+- **Starting playback after the end, or after a long pause, needs a device step.** Without `device_id`, the call gets `NO_ACTIVE_DEVICE`. After a long pause, even the `device_id` can be unknown until the host opens Spotify. Requirement SR-PLAY-07, added 2026-12-14, covers this.
 - **Matching on `context` is not enough** (Autoplay on): the current track must be matched against our playlist's tracks, as SR-PLAY-03 already says.
 - **Unfollowing at session end doesn't stop the music** (FR-END-02 holds with the save toggle off), and `DELETE /me/library` works in Development Mode (SR-LIFE-03).
 
