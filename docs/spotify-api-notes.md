@@ -1,7 +1,7 @@
 # Spotify API Notes
 
 **Status:** Reference document for every Spotify integration decision in VibeTogether.
-**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise). **Re-checked 2026-12-12** for Spotify's December 2026 platform update (tier rename, Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, Developer Policy effective 2027-01-07): see the Checked column in Sources and the dated notes in sections 1.1, 1.2, 1.5, 4 and 4.3. Section 1.9 adds observations from a probe run on 2026-12-14.
+**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise). **Re-checked 2026-12-12** for Spotify's December 2026 platform update (tier rename, Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, Developer Policy effective 2027-01-07): see the Checked column in Sources and the dated notes in sections 1.1, 1.2, 1.5, 4 and 4.3. Section 1.9 adds observations from a probe run on 2026-12-14. **Re-checked 2026-12-14** against the Personal docs (sources S41–S56 added; see the 2026-12-14 note under Sources).
 **Rule:** If a decision depends on Spotify behaviour, check it against this file. If this file is silent or older than the decision, re-check the live docs first and update this file in the same PR.
 
 Legend used in this file:
@@ -19,48 +19,66 @@ Legend used in this file:
 | S2 | [Changelog, February 2026](https://developer.spotify.com/personal/documentation/web-api/references/changes/february-2026) (moved from `/documentation/web-api/references/changes/february-2026`). Still has the "Endpoints still available" list, now worded for Personal apps; no longer the authoritative list (see S39, section 1.2). | 2026-12-12 |
 | S3 | [Changelog, March 2026](https://developer.spotify.com/documentation/web-api/references/changes/march-2026) | 2026-12-01 |
 | S4 | [Changelog, July 2026](https://developer.spotify.com/documentation/web-api/references/changes/july-2026) | 2026-12-01 |
-| S5 | [Web API overview (Personal)](https://developer.spotify.com/personal/documentation/web-api) | 2026-12-12 |
-| S6 | [Concepts: Apps](https://developer.spotify.com/personal/documentation/web-api/concepts/apps) | 2026-12-12 |
-| S7 | [Concepts: Authorization](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization) | 2026-12-12 (path) |
-| S8 | [Concepts: Redirect URIs](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri) | 2026-12-12 (path) |
+| S5 | [Web API overview (Personal)](https://developer.spotify.com/personal/documentation/web-api) | 2026-12-14 |
+| S6 | [Concepts: Apps](https://developer.spotify.com/personal/documentation/web-api/concepts/apps) *2026-12-14:* shows a custom-scheme redirect example for mobile apps, "Android packages" (no fingerprint mentioned) and "Web API tier" on the app overview; the app name and description are shown to users when they authorize (1.5). | 2026-12-14 |
+| S7 | [Concepts: Authorization](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization) | 2026-12-14 |
+| S8 | [Concepts: Redirect URIs](https://developer.spotify.com/personal/documentation/web-api/concepts/redirect_uri) | 2026-12-14 |
 | S9 | Concepts: Quota modes (old URL `/documentation/web-api/concepts/quota-modes`). *Replaced 2026-12-12: the URL now opens Quotas & Rate Limits (S38); tiers are in S37, users in S40.* Rows still citing S9 record what it said on 2026-12-01. | 2026-12-01 |
-| S10 | [Tutorial: Authorize users from a browser (PKCE)](https://developer.spotify.com/personal/documentation/web-api/tutorials/user-authorization-with-pkce) (the old `tutorials/code-pkce-flow` URL opens it) | 2026-12-12 (path) |
-| S11 | [Concepts: Refresh Tokens](https://developer.spotify.com/personal/documentation/web-api/concepts/refresh-tokens) (the old `tutorials/refreshing-tokens` URL opens it). 6-month (180-day) lifetime re-confirmed. | 2026-12-12 |
+| S10 | [Guide: Authorize users from a browser](https://developer.spotify.com/personal/documentation/web-api/tutorials/user-authorization-with-pkce) (PKCE; the old `tutorials/code-pkce-flow` URL opens it) | 2026-12-14 |
+| S11 | [Concepts: Refresh Tokens](https://developer.spotify.com/personal/documentation/web-api/concepts/refresh-tokens) (the old `tutorials/refreshing-tokens` URL opens it). 6-month (180-day) lifetime re-confirmed. | 2026-12-14 |
 | S12 | [Android SDK overview](https://developer.spotify.com/personal/documentation/android). Still "Beta". | 2026-12-12 |
 | S13 | [Android SDK: Getting started](https://developer.spotify.com/documentation/android/tutorials/getting-started) | 2026-12-01 |
 | S14 | [Android SDK: Authorization](https://developer.spotify.com/documentation/android/tutorials/authorization) | 2026-12-01 |
 | S15 | [spotify/android-sdk releases (GitHub)](https://github.com/spotify/android-sdk/releases) | 2026-12-01 |
-| S16 | [Spotify Developer Policy](https://developer.spotify.com/policy), "Effective as of 7 January, 2027" (replaces the 15 May 2025 version read on 2026-12-01). Also served at `/personal/documentation/policy`. | 2026-12-12 |
+| S16 | [Spotify Developer Policy](https://developer.spotify.com/policy), "Effective as of 7 January, 2027" (replaces the 15 May 2025 version read on 2026-12-01). Also served at `/personal/documentation/policy`. *2026-12-14:* I.1.1, I.1.2, III.3, III.13, III.14, VI.4 and VII re-read; VI.4 names the forbidden typefaces, VII.1.2 asks for a monitored email (4.2). | 2026-12-14 |
 | S17 | [pub.dev: spotify_sdk](https://pub.dev/packages/spotify_sdk) | 2026-12-01 |
 | S18 | [pub.dev: spotikit](https://pub.dev/packages/spotikit) | 2026-12-01 |
 | S19 | [pub.dev: flutter_spotify_remote](https://pub.dev/packages/flutter_spotify_remote) | 2026-12-01 |
-| S20 | [Spotify Developer Terms](https://developer.spotify.com/terms) (nested sub-labels such as IV.3.1.1 taken from the page's complete Markdown version, 2026-12-14; see 4.3), last updated 2026-12-08 ("Last Updated: December 8, 2026"; the page shows **no version number**), effective for existing developers 2027-01-07 (S36). Replaces Version 10 of 15 May 2025. Also served at `/personal/documentation/terms`. | 2026-12-12 |
-| S21 | [Design & Branding Guidelines](https://developer.spotify.com/personal/documentation/design) | 2026-12-12 |
-| S22 | [Concepts: Playlists](https://developer.spotify.com/personal/documentation/web-api/concepts/playlists) | 2026-12-12 (path) |
+| S20 | [Spotify Developer Terms](https://developer.spotify.com/terms) (nested sub-labels such as IV.3.1.1 taken from the page's complete Markdown version, 2026-12-14; see 4.3), last updated 2026-12-08 ("Last Updated: December 8, 2026"; the page shows **no version number**), effective for existing developers 2027-01-07 (S36). Replaces Version 10 of 15 May 2025. Also served at `/personal/documentation/terms`. Not re-read on 2026-12-14 (the project owner compared it and reports it unchanged). | 2026-12-12 |
+| S21 | [Design & Branding Guidelines](https://developer.spotify.com/personal/documentation/design) | 2026-12-14 |
+| S22 | [Concepts: Playlists](https://developer.spotify.com/personal/documentation/web-api/concepts/playlists) | 2026-12-14 |
 | S23 | Library reference: [Save to Library](https://developer.spotify.com/personal/documentation/web-api/reference/save-library-items), [Remove from Library](https://developer.spotify.com/personal/documentation/web-api/reference/remove-library-items), [Check Library Contains](https://developer.spotify.com/personal/documentation/web-api/reference/check-library-contains) | 2026-12-12 (path) |
 | S24 | Playlist reference: [Create Playlist](https://developer.spotify.com/personal/documentation/web-api/reference/create-playlist), [Change Playlist Details](https://developer.spotify.com/personal/documentation/web-api/reference/change-playlist-details), [Add Items](https://developer.spotify.com/personal/documentation/web-api/reference/add-items-to-playlist), [Update Items](https://developer.spotify.com/personal/documentation/web-api/reference/reorder-or-replace-playlists-items), [Remove Items](https://developer.spotify.com/personal/documentation/web-api/reference/remove-items-playlist) | 2026-12-12 (path) |
 | S25 | Player reference: [Start/Resume Playback](https://developer.spotify.com/personal/documentation/web-api/reference/start-a-users-playback), [Add to Queue](https://developer.spotify.com/personal/documentation/web-api/reference/add-to-queue), [Get Available Devices](https://developer.spotify.com/personal/documentation/web-api/reference/get-a-users-available-devices), [Transfer Playback](https://developer.spotify.com/personal/documentation/web-api/reference/transfer-a-users-playback), [Get Playback State](https://developer.spotify.com/personal/documentation/web-api/reference/get-information-about-the-users-current-playback), [Skip to Next](https://developer.spotify.com/personal/documentation/web-api/reference/skip-users-playback-to-next-track), [Seek](https://developer.spotify.com/personal/documentation/web-api/reference/seek-to-position-in-currently-playing-track) | 2026-12-12 (path) |
-| S26 | [Concepts: Scopes](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes) | 2026-12-12 (path) |
+| S26 | [Concepts: Scopes](https://developer.spotify.com/personal/documentation/web-api/concepts/scopes) | 2026-12-14 |
 | S27 | [Android SDK reference](https://developer.spotify.com/documentation/android/reference) | 2026-12-01 |
 | S28 | Concepts: Rate limits (old URL `/documentation/web-api/concepts/rate-limits`). *Replaced 2026-12-12: the URL now opens Quotas & Rate Limits (S38).* Rows still citing S28 record what it said on 2026-12-01. | 2026-12-01 |
-| S29 | [Tutorial: Authorization Code flow](https://developer.spotify.com/documentation/web-api/tutorials/code-flow) | 2026-12-01 |
+| S29 | [Guide: Authorize users from a server](https://developer.spotify.com/personal/documentation/web-api/tutorials/user-authorization) (Authorization Code flow with a server-side session; replaces the old tutorial `/documentation/web-api/tutorials/code-flow`, read 2026-12-01, whose flow details are now in the Authorization Code Flow concept page, S49) | 2026-12-14 |
 | S30 | [Reference: Get Artist's Albums](https://developer.spotify.com/personal/documentation/web-api/reference/get-an-artists-albums) | 2026-12-12 (path) |
 | S31 | [Reference: Get User's Top Items](https://developer.spotify.com/personal/documentation/web-api/reference/get-users-top-artists-and-tracks) | 2026-12-12 (path) |
 | S32 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/personal/documentation/web-api/reference/get-recently-played) | 2026-12-12 (path) |
-| S33 | [Reference: Get Playlist](https://developer.spotify.com/personal/documentation/web-api/reference/get-playlist) (scopes section not confirmed, see 1.8) | 2026-12-12 (path) |
-| S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/personal/documentation/web-api/reference/get-current-users-profile) | 2026-12-12 (path) |
+| S33 | [Reference: Get Playlist](https://developer.spotify.com/personal/documentation/web-api/reference/get-playlist). *2026-12-14:* lists no scopes, and neither does the OpenAPI spec (S55); see 1.8. Says playlist image URLs are temporary (1.6). | 2026-12-14 |
+| S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/personal/documentation/web-api/reference/get-current-users-profile). *2026-12-14:* lists no scopes (1.8); the response now documents `account_id` (1.4). | 2026-12-14 |
 | S35 | Our playback probe, [`tools/spotify-probe`](../tools/spotify-probe/README.md): two runs on 2026-12-14 by the project owner (section 1.9) | 2026-12-14 |
 | S36 | [Blog: Updates to Spotify for Developers](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers) (2026-12-08) | 2026-12-12 |
-| S37 | [Concepts: Access tiers (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) | 2026-12-12 |
-| S38 | [Concepts: Quotas & Rate Limits (Personal)](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal) | 2026-12-12 |
+| S37 | [Concepts: Access tiers (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) | 2026-12-14 |
+| S38 | [Concepts: Quotas & Rate Limits (Personal)](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal) | 2026-12-14 |
 | S39 | [Personal Web API reference](https://developer.spotify.com/personal/documentation/web-api/reference) (index of endpoints) | 2026-12-12 |
-| S40 | [Concepts: User Management (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/user-management) | 2026-12-12 |
+| S40 | [Concepts: User Management (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/user-management) | 2026-12-14 |
+| S41 | [Guide: Getting Started](https://developer.spotify.com/personal/documentation/web-api/tutorials/getting-started) | 2026-12-14 |
+| S42 | [Guide: Build with agents](https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai) | 2026-12-14 |
+| S43 | [Guide: Read your playlist library](https://developer.spotify.com/personal/documentation/web-api/tutorials/read-playlists) | 2026-12-14 |
+| S44 | [Guide: Search and browse the catalog](https://developer.spotify.com/personal/documentation/web-api/tutorials/search-catalog) | 2026-12-14 |
+| S45 | [Guide: Control playback](https://developer.spotify.com/personal/documentation/web-api/tutorials/control-playback) | 2026-12-14 |
+| S46 | [Guide: Build an artist search script](https://developer.spotify.com/personal/documentation/web-api/tutorials/client-credentials-search) | 2026-12-14 |
+| S47 | [Concepts: Access Token](https://developer.spotify.com/personal/documentation/web-api/concepts/access-token) | 2026-12-14 |
+| S48 | [Concepts: API Calls](https://developer.spotify.com/personal/documentation/web-api/concepts/api-calls) | 2026-12-14 |
+| S49 | [Concepts: Authorization Code Flow](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-flow) | 2026-12-14 |
+| S50 | [Concepts: Authorization Code with PKCE Flow](https://developer.spotify.com/personal/documentation/web-api/concepts/authorization-code-pkce-flow) | 2026-12-14 |
+| S51 | [Concepts: Client Credentials Flow](https://developer.spotify.com/personal/documentation/web-api/concepts/client-credentials-flow) | 2026-12-14 |
+| S52 | [Concepts: Spotify URIs and IDs](https://developer.spotify.com/personal/documentation/web-api/concepts/spotify-uris-ids) | 2026-12-14 |
+| S53 | [Accessibility guidelines](https://developer.spotify.com/personal/documentation/accessibility) | 2026-12-14 |
+| S54 | [Third Party Licenses](https://developer.spotify.com/personal/documentation/third-party-licenses) | 2026-12-14 |
+| S55 | [Personal Web API OpenAPI spec](https://developer.spotify.com/reference/web-api/open-api-schema-personal.yaml) ("Spotify Web API", version 1.0.0, server `https://api.spotify.com/v1`). The fetch tool read about 100,000 of its 120,000 characters in one pass; specific schemas past that point were cut off (see 5). | 2026-12-14 |
+| S56 | [llms.txt](https://developer.spotify.com/llms.txt). The fetch tool served a copy stored on **2026-12-01** that holds only two links (the OpenAPI spec and "Building with AI"), not an index of the docs; the live file could not be read (see 5). | 2026-12-14 (stored copy of 2026-12-01) |
 
 None of the Spotify pages show their own "last updated" date (only "© 2026 Spotify AB"), which is why the check date matters.
 
 S28–S34 were added on 2026-12-01 for `docs/research/spotify-client-review.md`.
 
 **2026-12-12 update.** On 2026-12-08 Spotify reorganised its developer site into three access tiers (S36, S37), and the docs moved under tier-based paths (`/personal/documentation/...`). In the Checked column, **2026-12-12** means the page content was re-read that day; **2026-12-12 (path)** means only the new location was confirmed (it is linked from the Personal docs navigation or the S39 index) and the content summarised here is still as read on 2026-12-01. The fetch tool served copies of the Spotify pages stored between 2026-12-09 and 2026-12-12. S3, S4, S13, S14, S27 and S29 were not re-checked and keep their old URLs. S36–S40 were added on 2026-12-12 (numbered after S35, our probe, which was added on 2026-12-14). S17–S19 are not Spotify pages.
+
+**2026-12-14 update.** The Personal docs were re-read at the project owner's request, after the owner compared about 35 pages with this file. **2026-12-14** in the Checked column means the page content was re-read that day (S5–S8, S10, S11, S16, S21, S22, S26, S29, S33, S34, S37, S38, S40), and S41–S56 were added. S29 now points to the guide that replaced the old Authorization Code tutorial; the old tutorial's facts in 1.5 are re-confirmed on the concept page S49. The fetch tool again served stored copies, dated 2026-12-09 to 2026-12-14 (llms.txt: 2026-12-01). Not re-read on 2026-12-14: the Developer Terms (S20; the owner reports them unchanged), S1–S4, S12–S15, S23–S25, S27, S30–S32, S36 and S39. New sections: 1.10 (errors, retries and HTTP conventions), 4.5 (accessibility) and 6 (inputs for later stages).
 
 **Not read yet** (linked from the pages above, needed later): the Android application-fingerprints page, the App Remote Javadoc on spotify.github.io, and endpoint reference pages other than those in S23–S25.
 
@@ -74,10 +92,10 @@ S28–S34 were added on 2026-12-01 for `docs/research/spotify-client-review.md`.
 
 | Rule | Detail | Source |
 |------|--------|--------|
-| Owner needs Premium | The app owner must have active Spotify Premium. If it lapses, the app stops working until they resubscribe. **[Verified]** | S1, S9 |
-| Owner + 5 users per app | Up to 5 authenticated Spotify users, each added by hand to the allowlist (Dashboard > Settings > Users Management). Users not on the list may get through login but their API calls return **403**. **[Verified 2026-12-01]** **2026-12-12, owner plus 5:** the User Management page says "The app owner is always allowed", the owner does not "count toward the limit", and "Up to 5 other users can be added" (Dashboard > your app > **User Management** tab, which shows a counter such as "2/5 added"); S37 says "The app owner and up to five other Spotify users"; S6 says "A Personal app can have up to five allowlisted users"; the blog says Personal apps "can serve up to 5 users" (S36). The specific pages agree on **the owner plus up to 5 other users**: S6's "up to five allowlisted users" fits, because the owner is always allowed and isn't on the allowlist. Only the blog is less precise. **Confirmed 2026-12-14 in the Dashboard: the probe app's User Management tab shows "0/5 added, 5 slots left" with the owner not listed, and the owner still logged in and ran the probe; the banner says "You can add a maximum of 5 users" without mentioning the owner. So the owner does not count: owner + 5.** **[Observed]** Requirements now allow sessions of up to 6 participants (NFR-SCALE-01, decided 2026-12-14). Non-listed users still get `403 Forbidden`; removing a user can take "up to a couple of hours" and does not revoke their tokens (S40). | S1, S9, S6, S36, S37, S40 |
+| Owner needs Premium | The app owner must have active Spotify Premium. If it lapses, the app stops working until they resubscribe. **[Verified]** **2026-12-14:** without the owner's Premium, "every request returns 403" (S42); S6 and S37 still say only that the owner needs Premium. Users who sign in "don't need Premium, except to control playback" (S42), which matches D21. | S1, S9, S6, S37, S42 |
+| Owner + 5 users per app | Up to 5 authenticated Spotify users, each added by hand to the allowlist (Dashboard > Settings > Users Management). Users not on the list may get through login but their API calls return **403**. **[Verified 2026-12-01]** **2026-12-12, owner plus 5:** the User Management page says "The app owner is always allowed", the owner does not "count toward the limit", and "Up to 5 other users can be added" (Dashboard > your app > **User Management** tab, which shows a counter such as "2/5 added"); S37 says "The app owner and up to five other Spotify users"; S6 says "A Personal app can have up to five allowlisted users"; the blog says Personal apps "can serve up to 5 users" (S36). The specific pages agree on **the owner plus up to 5 other users**: S6's "up to five allowlisted users" fits, because the owner is always allowed and isn't on the allowlist. Only the blog is less precise. **Confirmed 2026-12-14 in the Dashboard: the probe app's User Management tab shows "0/5 added, 5 slots left" with the owner not listed, and the owner still logged in and ran the probe; the banner says "You can add a maximum of 5 users" without mentioning the owner. So the owner does not count: owner + 5.** **[Observed]** Requirements now allow sessions of up to 6 participants (NFR-SCALE-01, decided 2026-12-14). Non-listed users still get `403 Forbidden`; removing a user can take "up to a couple of hours" and does not revoke their tokens (S40). **2026-12-14 (S40):** the allowlist is checked on every Web API call made with the user's token, not when they authorize, so authorization succeeds either way and only a real request shows it. The non-listed user's 403 body says "the user may not be registered" (with a Dashboard link); the API Calls page says to branch on status, `reason` and the token `error` only, never on message text (S47, S48; see 1.10). The email entered in User Management "must match the one on the user's Spotify account exactly", otherwise that user gets 403. A user who removes our app in their Spotify account settings stays on the allowlist. | S1, S9, S6, S36, S37, S40, S47, S48 |
 | Apps per developer | Was 1 (Feb 2026), raised to **25** in July 2026. **[Verified]**, re-confirmed 2026-12-12: "You can create up to 25 apps per developer account" (S6). | S1, S4, S6 |
-| Quota per developer account | The Personal-tier quota limits "the total number of requests made across all apps belonging to a single developer account", in endpoint buckets ("Requests to endpoints in the same bucket count toward a shared limit"). Groupings and numbers are "not published and are subject to change". **Quota vs rate limit:** `429` with `"reason": "QUOTA_EXCEEDED"` is the quota; "A `429` response without a `reason` field means you hit a rate limit." Both send `Retry-After`; for a quota error the wait "can be much longer than for a rate limit", and the advice is to "stop sending requests to the affected endpoints and don't retry automatically". **New:** endpoints that fetch several catalog items by ID count "one unit of quota per item" (the page does not name the endpoints). **[Verified 2026-12-12]** | S4, S38 |
+| Quota per developer account | The Personal-tier quota limits "the total number of requests made across all apps belonging to a single developer account", in endpoint buckets ("Requests to endpoints in the same bucket count toward a shared limit"). Groupings and numbers are "not published and are subject to change". **Quota vs rate limit:** `429` with `"reason": "QUOTA_EXCEEDED"` is the quota; "A `429` response without a `reason` field means you hit a rate limit." Both send `Retry-After`; for a quota error the wait "can be much longer than for a rate limit", and the advice is to "stop sending requests to the affected endpoints and don't retry automatically". **New:** endpoints that fetch several catalog items by ID count "one unit of quota per item" (the page does not name the endpoints). **[Verified 2026-12-12]** **Re-checked 2026-12-14:** same rules; on a quota error also "show the user a clear message" rather than failing silently. The page's example helper retries up to 3 times and waits 1 s when `Retry-After` is missing. 5xx and network retries are not covered there (they are in S48, see 1.10). | S4, S38, S38, S48 |
 | Timeline | New apps restricted from 2026-02-11; existing apps migrated 2026-03-09. Older apps keep users/Client IDs they already had. **[Verified]** | S1 |
 | Business tier (formerly Extended Quota Mode) | Removes the Personal user cap and allowlist. **2026-12-12:** the 250k MAU requirement is removed (S36: "any registered business can now apply"). It needs "A registered business, business verification, and approval for your integration" (S37); the blog names the verification **Know Your Business (KYB)** (S36). Pending Extended Quota applications must be resubmitted as Business applications (S36). The Policy still calls this "extended access" for a "business entity" (S16 §VII.3.2). Before 2026-12-08 it required a registered business, a launched service, at least 250k MAU, key markets and commercial viability (S9, read 2026-12-01). **[Verified]** | S9, S16, S36, S37 |
 
@@ -88,6 +106,8 @@ S28–S34 were added on 2026-12-01 for `docs/research/spotify-client-review.md`.
 **Authoritative list (since 2026-12-12): the Personal Web API reference (S39).** S37 says to "Use the documentation and OpenAPI spec for the tier shown there", and the Personal docs show "You're viewing docs for Personal access" (S5). Treat **anything not in S39 as unavailable** on the Personal tier. The February 2026 "Endpoints still available" list (S2), which this section used before, still exists but is now background.
 
 **Check of every endpoint we plan to use (S39, 2026-12-12): all listed.** `GET /me`, `GET /me/top/{type}`, `GET /me/player/recently-played`, `POST /me/playlists`, `PUT /playlists/{id}`, `POST` and `DELETE /playlists/{id}/items`, `PUT` and `DELETE /me/library`, `GET /me/library/contains`, `GET /me/player`, `GET /me/player/devices`, `PUT /me/player/play`, `PUT /me/player/seek`. Being listed is not proof of Personal-tier behaviour; the open tests in section 5 still apply.
+
+**OpenAPI spec (S55, 2026-12-14).** Build with agents (S42) tells developers to use the Personal OpenAPI spec as the source of truth for paths, parameters and schemas and not to guess; S37 says the same per tier. Every endpoint above is in it, including `GET /playlists/{id}` and `PUT /me/player` (transfer). Use S39 for the human-readable pages and S55 for exact shapes. One gap: the spec's `ErrorObject` has only `status` and `message`, with no `reason` field, although S48 says some errors carry one (1.10).
 
 The table below was built from S2 on 2026-12-01; every endpoint in it is also in S39 (2026-12-12).
 
@@ -130,7 +150,7 @@ All verified in S2 on 2026-12-01 and present in S39 on 2026-12-12.
 | Track | Removed `available_markets`, `linked_from`, `popularity`. `external_ids` (ISRC) was removed in February, then **reverted** in March: still available. | S1, S2, S3 |
 | Album | Removed `album_group`, `available_markets`, `label`, `popularity`. `external_ids` reverted (still available). | S1, S2, S3 |
 | Artist | Removed `followers`, `popularity`. | S1, S2 |
-| User (`GET /me`) | Removed `country`, `email`, `explicit_content`, `followers`, `product`. | S1, S2 |
+| User (`GET /me`) | Removed `country`, `email`, `explicit_content`, `followers`, `product`. **2026-12-14:** the response now documents `account_id`: "A public, immutable identifier for the user's account", to be used "rather than `id` for account linking" (S34). S52 calls it pseudonymous and says to send `id` (the Spotify user ID) only where an endpoint asks for a user ID. | S1, S2, S34, S52 |
 | Playlist | `tracks` → `items`, `tracks.tracks` → `items.items`, `tracks.tracks.track` → `items.items.item`. `items` is absent for playlists the user neither owns nor collaborates on. | S1, S2 |
 | Show / Audiobook / Chapter | Removed `available_markets`; show and audiobook also lose `publisher`. | S1, S2 |
 
@@ -145,16 +165,21 @@ All verified in S2 on 2026-12-01 and present in S39 on 2026-12-12.
 
 | Topic | Detail | Source |
 |-------|--------|--------|
-| Supported flows | Authorization Code, Authorization Code with PKCE, Client Credentials. Implicit grant is not listed. **[Verified]** | S7 |
+| Supported flows | Authorization Code, Authorization Code with PKCE, Client Credentials. Implicit grant is not listed. **[Verified]** **2026-12-14:** S7 maps them: Authorization Code for a server that can keep a secret, PKCE for browser, mobile and desktop apps, Client Credentials for public catalog data only. Client Credentials tokens have no user, no scopes and no refresh token, and can't call `/me` (S46, S51). D2 (Authorization Code, secret on the server) is the documented choice for an app with a server. | S7, S46, S51 |
 | Which flow | Authorization Code (with secret) for long-running servers that can keep the secret; PKCE where a secret can't be stored (mobile, SPA). Client Credentials has no user, so no `/me` data. **[Verified]** | S7 |
 | PKCE details | `GET https://accounts.spotify.com/authorize` with `response_type=code`, `code_challenge_method=S256`, `code_challenge`, `state` (recommended), `scope`. Exchange at `POST https://accounts.spotify.com/api/token` with `code_verifier` (43–128 chars) and no secret. **[Verified]** | S10 |
-| Token lifetime | Access token 1 hour. Refresh token valid **6 months from the user's authorization**, not extended by refreshing; then the user must log in again. A refresh may or may not return a new refresh token (store it if returned). Revoked/expired returns `invalid_grant`. **[Verified]** | S11 |
-| Redirect URIs | Must match the registered URI exactly. HTTPS required, except loopback IP literals (`http://127.0.0.1:PORT`, `http://[::1]:PORT`). **`localhost` is not allowed.** Enforced for new apps since 2025-04-09. **[Verified]** | S8 |
-| Custom URI schemes (e.g. `vibetogether://callback`) | **[Not stated]** on the Web API redirect page. **No longer blocking:** D2 is final (Authorization Code flow, Spotify redirects to an HTTPS Edge Function URL). Only relevant again if App Remote's own authorization needs a redirect URI on the phone. | S6, S8, S14 |
-| Authorization Code flow (server) | `state` is "Optional, but strongly recommended" against CSRF; on mismatch the app "should reject the request and stop the authentication flow." Token exchange: `POST /api/token` with `Authorization: Basic <base64 client_id:client_secret>`, form-encoded `grant_type=authorization_code`, `code`, `redirect_uri`. `expires_in` is in **seconds**. **[Verified]** | S29 |
+| Token lifetime | Access token 1 hour. Refresh token valid **6 months from the user's authorization**, not extended by refreshing; then the user must log in again. A refresh may or may not return a new refresh token (store it if returned). Revoked/expired returns `invalid_grant`. **[Verified]** **2026-12-14:** if a refresh returns a new `refresh_token`, "the old one stops working" (S11). The 180 days apply "for apps that show a refresh token lifetime in the Dashboard" (S7, S29), so the value is per app and visible in the Dashboard; it counts from authorization. A refresh token also stops working when the user removes the app (S11). | S11, S7, S29 |
+| Redirect URIs | Must match the registered URI exactly. HTTPS required, except loopback IP literals (`http://127.0.0.1:PORT`, `http://[::1]:PORT`). **`localhost` is not allowed.** Enforced for new apps since 2025-04-09. **[Verified]** **2026-12-14:** the Dashboard "doesn't accept a loopback address without a port". In a **PKCE** request Spotify accepts any port on a loopback address if the path matches; other URIs, and Authorization Code requests without PKCE, must match the port exactly. The page no longer shows the 2025-04-09 enforcement date. | S8 |
+| Custom URI schemes (e.g. `vibetogether://callback`) | **[Verified 2026-12-14]** allowed: "A mobile app can use a custom scheme, like `my-app-login://callback`", using a scheme only our app uses (S8); S6 shows a custom-scheme example too. (On 2026-12-01 the page didn't say.) **Not needed:** D2 is final (Authorization Code flow, Spotify redirects to an HTTPS Edge Function URL). Only relevant again if App Remote's own authorization needs a redirect URI on the phone. | S6, S8, S14 |
+| Authorization Code flow (server) | `state` is "Optional, but strongly recommended" against CSRF; on mismatch the app "should reject the request and stop the authentication flow." Token exchange: `POST /api/token` with `Authorization: Basic <base64 client_id:client_secret>`, form-encoded `grant_type=authorization_code`, `code`, `redirect_uri`. `expires_in` is in **seconds**. **[Verified]** **Re-checked 2026-12-14 on S49 and S7** (S29 now points to the server guide): `state` is recommended; store it, compare it on return, reject a mismatch and discard the stored value; "PKCE does not replace this check" (S7). `show_dialog=true` always shows the approval dialog, otherwise a returning user may skip it (S49). The token response has `access_token`, `token_type`, `scope`, `expires_in` and `refresh_token` (S49; S47 and the S29 sample type don't list `scope`). Never send the exchange "from a browser or mobile app" (S49). Whether a code is single-use is not stated on S49; S7 lists an already exchanged code under `invalid_grant`, and the S29 sample says the code works only once. Users see the app name and description when they authorize (S6). | S29, S6, S7, S49 |
 | Refresh request | `POST /api/token`, `grant_type=refresh_token`, `refresh_token`; Basic header for Authorization Code apps, `client_id` in the body only for PKCE. Response fields are snake_case (`access_token`, `expires_in`, `refresh_token`, `scope`). If `refresh_token` is absent, keep the old one. **[Verified]** | S11 |
-| Rate limits | **2026-12-12 (S38):** based on "how many requests are sent within a short period of time"; "A sudden burst of requests can be rate limited even when your app's overall traffic is low." `429` without a `reason` field, with `Retry-After` (seconds); retries should be limited "to a small number, such as three to five attempts." The **rolling 30-second window is no longer stated.** As read on 2026-12-01 (S28): counted per app over a rolling 30-second window, lower in Development Mode (no numbers given). The Personal-tier quota is a separate mechanism (see 1.1). Suggested strategies: back off for `Retry-After`, store playlist `snapshot_id` to skip refetches, lazy loading. (The page still recommends batch endpoints such as Get Multiple Albums, which S2 lists as removed.) **[Verified]** | S28 |
-| Android registration | Dashboard needs the Android package name and app fingerprint (SHA). **[Verified]**, details on a page not yet read. | S6, S13 |
+| Token endpoint errors *(row added 2026-12-14)* | Body per RFC 6749: `{"error": "...", "error_description": "..."}` (S48). **`invalid_grant`**: authorization code expired or "already been exchanged" (S7); refresh token expired, revoked or "already been replaced by a new one" (S11). "Retrying the same request won't help": delete the stored tokens and reauthorize (S11). **`invalid_client`**: Client ID or Secret wrong; keep the tokens, don't reauthorize, check the Dashboard (S7, S11; S10 and S29 throw a `ClientConfigError`). **`unsupported_grant_type`**: `grant_type` missing or invalid (S7). **Network error, timeout, `429`, `5xx`**: the refresh token may still be valid; keep the tokens and retry later (S11, S47). Redirect errors: `access_denied`, `invalid_scope`, `server_error`; an invalid Client ID or unregistered redirect URI shows an error on Spotify's page and sends no callback (S7). **[Verified]** | S7, S10, S11, S29, S47, S48 |
+| 401 on an API call *(row added 2026-12-14)* | Missing, invalid and expired tokens all return 401; don't branch on the message. Renew the token and retry **once**; if the retry also returns 401, stop and, for user tokens, ask the user to authorize again (S47, S48). **[Verified]** | S47, S48 |
+| Refresh concurrency and sign-out *(row added 2026-12-14)* | No concept page discusses parallel refreshes. The browser guide allows "one refresh at a time" (a lock across tabs); a waiting call that sees a new access token uses it instead of resending the old refresh token, and a refresh result for a signed-out or replaced session is discarded (S10). The server guide refreshes one minute before expiry and says "A sign-out while this request was pending wins" (S29). **[Verified]** as sample code, not as a stated rule. | S10, S29 |
+| Client secret *(row added 2026-12-14)* | Stays on the server: never in client code, mobile app bundles, public repositories or URLs; if compromised, rotate it in the Dashboard ("Rotate client secret") (S6, S7, S41). **[Verified]** | S6, S7, S41 |
+| Revoking access *(row added 2026-12-14)* | Deleting our stored tokens doesn't revoke them at Spotify; users remove the app at https://www.spotify.com/account/apps/ (S40, S47). **No revoke endpoint was found on these pages** (S7, S11, S40, S47); that is not proof that none exists. | S40, S47 |
+| Rate limits | **2026-12-12 (S38):** based on "how many requests are sent within a short period of time"; "A sudden burst of requests can be rate limited even when your app's overall traffic is low." `429` without a `reason` field, with `Retry-After` (seconds); retries should be limited "to a small number, such as three to five attempts." The **rolling 30-second window is no longer stated.** As read on 2026-12-01 (S28): counted per app over a rolling 30-second window, lower in Development Mode (no numbers given). The Personal-tier quota is a separate mechanism (see 1.1). Suggested strategies: back off for `Retry-After`, store playlist `snapshot_id` to skip refetches, lazy loading. (The page still recommends batch endpoints such as Get Multiple Albums, which S2 lists as removed.) **[Verified]** **Re-checked 2026-12-14:** unchanged (S38); see 1.10 for the full retry rules. | S28, S38 |
+| Android registration | Dashboard needs the Android package name and app fingerprint (SHA). **[Verified]**, details on a page not yet read. *2026-12-14: S6 now mentions only "Android packages", not the fingerprint; S13 (read 2026-12-01) did.* | S6, S13 |
 
 **Decided (D2, final):** Authorization Code flow with the token exchange in a Supabase Edge Function (secret in function secrets, never in the app), redirecting to an HTTPS Edge Function URL. Also, the 6-month refresh limit means stored tokens expire on their own, which is good for privacy.
 
@@ -174,8 +199,12 @@ Checked 2026-12-01 against S22, S23, S24. None of these pages mention Developmen
 | Add collaborators | Not possible: S22 says adding/removing collaborators "is currently not possible through the WebAPI." **[Verified]** | S22 |
 | Collaborators editing via the API | **[Not stated]**: S22 says that on a collaborative playlist "anyone with the link can add to or remove a track from it", and the item endpoints do not say "owner only". The claim that collaborators get 403 is **not** in the docs. It does not change the host-transfer design, because we cannot add collaborators via the API anyway. | S22, S24 |
 | Playlist limit | "Each user is generally limited to a maximum of 11000 playlists." | S24 |
+| Concurrent edits and `snapshot_id` *(row added 2026-12-14)* | Every change creates a new version with a `snapshot_id`. Remove Playlist Items and Update Playlist Items (reorder) accept a `snapshot_id` and merge the change into the latest version if that snapshot is at most 20 changes old. Add Items always acts on the latest version, and positions are read from the latest version, so removing **by URI** is safer than by position. **[Verified]** | S22 |
+| Local files and unavailable items *(row added 2026-12-14)* | Get Playlist Items returns local files with `is_local: true`: no Spotify ID, link or cover. They can't be added with Add Items, and must be removed by `positions` ("Removing by URI doesn't work"). An item can be `null`, for example when its content is no longer available: skip it. **[Verified]** Our playlists only ever contain catalog tracks we add, so local files appear only if the host adds one by hand. | S22 |
+| Image URLs *(row added 2026-12-14)* | On Get Playlist, the image `url` "is temporary and will expire in less than a day". **[Verified]** for playlist images. **[Not stated]** for album cover art or profile images on the pages read (S34 says only "The source URL of the image"). | S33, S34 |
+| Other playlist facts re-checked 2026-12-14 | Collaborative playlists can't be public; only the owner changes name, description or image; Spotify-owned playlists return `404` for their items; managing invited collaborators isn't available in the Web API. **[Verified]** | S22 |
 
-**[Inference]:** Every scope the lifecycle needs must be requested at the first Spotify connection, or the user must reconnect later: `playlist-modify-private`, `playlist-modify-public`, `user-library-modify`, `user-follow-modify`, `user-library-read` (plus the read and playback scopes in 1.7).
+**[Inference]:** Every scope the lifecycle needs must be requested at the first Spotify connection, or the user must reconnect later: `playlist-modify-private`, `playlist-modify-public`, `user-library-modify`, `user-follow-modify`, `user-library-read` (plus the read and playback scopes in 1.7). *2026-12-14: per the Scopes page, the library calls on playlist URIs need only `playlist-modify-public` (1.8), so `user-library-modify` and `user-follow-modify` may not be needed; the proposed list is in the research note §3, pending a decision.*
 
 ### 1.7 Live playback: what each mechanism needs
 
@@ -185,12 +214,13 @@ The mechanism is a decision for the architecture ADR. Facts checked 2026-12-01.
 
 | Topic | Detail |
 |-------|--------|
-| Premium | Start/Resume, Add to Queue, Skip to Next, Seek and Transfer each say: "This API only works for users who have Spotify Premium." Get Playback State and Get Available Devices do not. **[Verified]** |
-| Error for non-Premium | **[Not stated]**: the pages list only 204/401/403/429 and do not name a reason like `PREMIUM_REQUIRED`. The decision to detect Premium "at the first playback command" must be tested to learn the actual response. |
+| Premium | Start/Resume, Add to Queue, Skip to Next, Seek and Transfer each say: "This API only works for users who have Spotify Premium." Get Playback State and Get Available Devices do not. **[Verified]** **2026-12-14:** S45 says player commands "work only for Premium accounts" and the owner needs Premium for every request. |
+| Error for non-Premium | **[Not stated]**: the pages list only 204/401/403/429 and do not name a reason like `PREMIUM_REQUIRED`. The decision to detect Premium "at the first playback command" must be tested to learn the actual response. **2026-12-14:** still not named. For player commands S45 lists four 403 causes: the account isn't Premium, the token lacks `user-modify-playback-state`, the device doesn't accept commands, or the user isn't on the allowlist. The OpenAPI spec lists only 204, 401, 403 and 429 for play and next (S55). |
 | Scopes | `user-modify-playback-state` (play, queue, skip, seek, transfer); `user-read-playback-state` (state, devices); `user-read-currently-playing`. **[Verified]** |
-| Device | Commands target the user's **currently active device** unless a `device_id` is given. Transfer needs exactly one `device_id`. Device IDs are "not guaranteed" to be persistent, so fetch them fresh. The host's Spotify app must be open on some device. **[Verified]** |
+| Device | Commands target the user's **currently active device** unless a `device_id` is given. Transfer needs exactly one `device_id`. Device IDs are "not guaranteed" to be persistent, so fetch them fresh. The host's Spotify app must be open on some device. **[Verified]** **2026-12-14:** a 404 on a command means no active device; S45's fix is to open Spotify, start playback and try again (matches our probe, 1.9 T5). |
 | Playing the playlist | `PUT /me/player/play` with `context_uri` = the playlist and `offset.position` (zero-based) to start at a given track. Add to Queue accepts only track/episode URIs. **[Verified]** |
-| Ordering | "The order of execution is not guaranteed when you use this API with other Player API endpoints." **[Verified]** |
+| Ordering | "The order of execution is not guaranteed when you use this API with other Player API endpoints." **[Verified]** **2026-12-14:** a read right after a command "can still show the previous track for a moment" (S45). |
+| `item` in playback state *(row added 2026-12-14)* | `item` is `null` "when the type is an ad or unknown", and for podcast episodes unless the request sends `additional_types=episode` (S45). `GET /me/player` returns `200` or `204` ("Playback not available or active") (S55). The `timestamp` in Get Playback State is Unix milliseconds (S48). **[Verified]** |
 | Stability | Not marked beta. Can run from an Edge Function, so it fits "tokens server-side". |
 | State after the playlist ends | The reference doesn't document it. **Observed 2026-12-14 (section 1.9 T5):** with Autoplay off, `GET /me/player` returns `204` (no state) and the phone becomes inactive; it does **not** jump back to the first track as user reports said. With Autoplay on, a foreign track plays while `context` still names our playlist. After a long pause, `204` and the device may be unknown until the Spotify app is opened. |
 
@@ -209,7 +239,7 @@ The mechanism is a decision for the architecture ADR. Facts checked 2026-12-01.
 
 ### 1.8 Scopes per endpoint we plan to use
 
-Consolidated from the reference pages and the Scopes page (S26), checked 2026-12-01. The proposed minimal list, with reasoning, is in `docs/research/spotify-client-review.md` section 3.
+Consolidated from the reference pages and the Scopes page (S26), checked 2026-12-01, **re-checked 2026-12-14** against S26, S33, S34 and the OpenAPI spec (S55). The proposed minimal list, with reasoning, is in `docs/research/spotify-client-review.md` section 3.
 
 | Endpoint | Scope(s) listed | Source |
 |----------|-----------------|--------|
@@ -217,14 +247,14 @@ Consolidated from the reference pages and the Scopes page (S26), checked 2026-12
 | `GET /me/player/recently-played` | `user-read-recently-played` **[Verified]** | S26, S32 |
 | `POST /me/playlists`, `POST`/`DELETE /playlists/{id}/items` | `playlist-modify-public`, `playlist-modify-private`; private creation needs `playlist-modify-private` **[Verified]** | S24 |
 | `PUT /playlists/{id}` (make public at end) | `playlist-modify-public`, `playlist-modify-private`. The page does not say which one a private → public change needs. **[Verified list; mapping Not stated]** | S24 |
-| `PUT /me/library`, `DELETE /me/library` | `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. Neither page says whether all are required or which applies to playlist URIs, and S26 does not map these unified endpoints to any scope. **[Verified list; mapping Not stated]** | S23, S26 |
-| `GET /me/library/contains` | `user-library-read`, `user-follow-read`, `playlist-read-private` **[Verified]** | S23 |
+| `PUT /me/library`, `DELETE /me/library` | **By item type (2026-12-14):** playlists need `playlist-modify-public`; `user-follow-modify` is for artists and users; `user-library-modify` is for tracks, albums, episodes, shows and audiobooks (S26). The OpenAPI spec says the same and adds that a request mixing item types needs every applicable scope (S55). So saving or removing a playlist needs only `playlist-modify-public`. **[Verified in the docs; not yet observed with a token that lacks the other two]** (On 2026-12-01 the pages listed the three scopes without a mapping.) | S23, S26, S55 |
+| `GET /me/library/contains` | `user-library-read`, `user-follow-read`, `playlist-read-private` **[Verified]** **2026-12-14:** per type, as above: playlists need `playlist-read-private` (S26, S55). | S23, S55 |
 | Player: play, queue, skip, seek, transfer | `user-modify-playback-state` **[Verified]** | S25, S26 |
 | `GET /me/player` (state: item, `progress_ms`, device), `GET /me/player/devices` | `user-read-playback-state` **[Verified]** | S25, S26 |
-| `GET /me/player/currently-playing`, `GET /me/player/queue` | `user-read-currently-playing` **[Verified]** | S26 |
+| `GET /me/player/currently-playing`, `GET /me/player/queue` | `user-read-playback-state` covers both; Get Currently Playing is also listed under `user-read-currently-playing` **[Verified 2026-12-14]** (the 2026-12-01 row listed only `user-read-currently-playing`). | S26 |
 | App Remote (Android SDK) | `app-remote-control`, "currently available to Spotify iOS and Android SDKs" **[Verified]** | S13, S26 |
-| `GET /playlists/{id}` | **[Not stated]**: the scopes section could not be confirmed. S26 lists `playlist-read-private` only for the *list* endpoints. Test on a private playlist the user owns. | S26, S33 |
-| `GET /me` | Reference lists `user-read-private` and `user-read-email`, which grant `product`/`country` and `email`, all removed from the response in February 2026 (S2). Whether `GET /me` works with neither is **[Not stated]**; test. | S2, S26, S34 |
+| `GET /playlists/{id}` | **2026-12-14:** no scope listed on the reference page (S33) or in the OpenAPI spec (S55, an empty scope list). S26 lists `playlist-read-private` for Get Playlist **Items** and the playlist list, not for Get Playlist. Whether reading our own private playlist works with no read scope is still **[Not stated]** as behaviour; test (5, item 8). | S26, S33, S55 |
+| `GET /me` | **2026-12-14:** needs no scope. S26 lists `user-read-private` and `user-read-email` with no endpoint and says Personal apps never receive that data; S34 and S55 list no scopes; the server guide requests no scopes and says `GET /me` "returns the user's name without one" (S29). **[Verified in the docs]** (On 2026-12-01 the reference listed both scopes, whose fields were removed in February 2026, S2.) | S2, S26, S29, S34, S55 |
 
 The Scopes page does not itself say "request only what you need"; that rule is Developer Policy §I.1.1 (S16, see 4.1). A few endpoint links on S26 point to the wrong reference page (e.g. Add to Queue links to Seek), so the reference pages win where they differ.
 
@@ -299,6 +329,58 @@ This fits T5a, where the phone showed E2 with 0:07 left and a Play button after 
 - **Matching on `context` is not enough** (Autoplay on): the current track must be matched against our playlist's tracks, as SR-PLAY-03 already says.
 - **Unfollowing at session end doesn't stop the music** (FR-END-02 holds with the save toggle off), and `DELETE /me/library` works in Development Mode, now the Personal tier (SR-LIFE-03).
 
+### 1.10 Errors, retries and HTTP conventions (2026-12-14)
+
+All **[Verified]** on the cited pages (S38, S42, S45, S47, S48, S55). This is what Spotify documents; how VibeTogether applies it is for the requirements and the stage 3 ADRs (section 6).
+
+**Status codes (S48)**
+
+| Code | Meaning | Spotify's advice |
+|------|---------|------------------|
+| 200, 201, 204 | Success; 204 has no body | |
+| 202 | Accepted, still processing | |
+| 304 | Not Modified: the cached copy is current (no body) | Reuse the cached copy (ETag below) |
+| 400 | Malformed request | Check the error details |
+| 401 | Token missing, expired or invalid | Renew and retry **once** (1.5) |
+| 403 | Token valid but lacks the scope, or "the action isn't allowed" | "Retrying won't help" |
+| 404 | Resource doesn't exist; for player commands, no active device (S45) | |
+| 429 | Rate limit or quota | See "Retries" below |
+| 500, 502, 503 | Server or infrastructure problem | Retry with backoff only if the request is safe to repeat |
+
+**Causes of 403 named on the Personal pages.** No page gives a structured field that tells them apart.
+
+| Cause | Scope of the error | Source |
+|-------|--------------------|--------|
+| User not on the allowlist (body text "the user may not be registered") | Every request for that user | S40, S42 |
+| App owner has no Premium | "every request returns 403", for every user | S42, S45 |
+| Missing scope | Requests to endpoints that need it; refreshing keeps the original consent, so only signing in again adds it | S42, S43, S45, S48 |
+| User not Premium | Player commands | S42, S45 |
+| Device doesn't accept commands | Player commands | S45 |
+| "the action isn't allowed" | Not specified | S48 |
+
+**Error bodies and branching (S47, S48).** Web API errors: `{"error": {"status": 400, "message": "invalid id"}}`, and some also carry a machine-readable `reason` such as `QUOTA_EXCEEDED`. Token endpoint errors: `{"error": "invalid_client", "error_description": "..."}`. Decide on the HTTP status, the `reason` field and the token endpoint's `error` value; `message` and `error_description` can change, so use them for logs only. The OpenAPI `ErrorObject` (S55) has only `status` and `message`: neither the spec nor the pages list `reason` values other than `QUOTA_EXCEEDED`.
+
+**Retries**
+
+| Failure | Rule | Source |
+|---------|------|--------|
+| 429 with `"reason": "QUOTA_EXCEEDED"` | Stop calling the affected endpoints; don't retry automatically; show a clear message; the wait can be much longer than for a rate limit | S38, S42 |
+| 429 without `reason` (rate limit) | Wait `Retry-After` seconds; at most "three to five attempts", then treat as failed (S42: "a few times at most") | S38, S42 |
+| 401 | Renew the token, retry once; a second 401 means stop (user tokens: reauthorize) | S47, S48 |
+| 5xx, network failure | Retry a few times with increasing delay, **only if running the request twice is harmless**; reads are safe | S48 |
+| Non-repeatable actions | Don't retry automatically: S48 names Skip to Next, Skip to Previous and **Add Items to Playlist**, because the first attempt may have reached Spotify | S48 |
+| Token endpoint 429, 5xx, network | Temporary: keep the tokens, try later | S11, S47 |
+
+S42 adds: "Handle every documented HTTP error and show a clear message to the user", and on a 403, tell the user the likely cause.
+
+**HTTP conventions (S48, S29)**
+
+- Check the status and `Content-Type` before parsing JSON: 204 and 304 have no body.
+- `ETag`: send it back as `If-None-Match`; an unchanged resource returns 304.
+- Pagination: `limit` and, where supported, `offset`; follow the `next` URL as returned (`null` on the last page).
+- Timestamps: date-time fields such as `played_at` are ISO 8601 in UTC; the `timestamp` in Get Playback State is Unix milliseconds; `release_date` has a `release_date_precision`.
+- Refresh the access token about one minute before it expires (S29, S10).
+
 ---
 
 ## 2. Android SDK
@@ -322,6 +404,7 @@ This fits T5a, where the phone showed E2 with 0:07 left and a Play button after 
 | Scope | App Remote requests `app-remote-control`. **[Verified]** | S13 |
 | Premium for the user | **[Not stated]** on the Android pages (S12, S13, S27). The Policy says streaming of music recordings is only for Premium subscribers (S16 §IV.1), the Web API Player endpoints require Premium (S25), and the community package README says free accounts cannot play single-track URIs (S19). Decided: only the host needs Premium. | S13, S16, S19, S25, S27 |
 | Min Android version | Overview says min SDK 14 (S12). Community packages require API 21+. **[Verified]** | S12, S18, S19 |
+| Third-party licences *(row added 2026-12-14)* | The Android SDK bundles **Jackson** ("Apache (Software) License, version 2.0") and **Google Gson** ("Apache License, Version 2.0"). The page sets no rule for Web API-only apps; an app that ships the SDK redistributes these components, so their licence notices apply. **[Verified]** list; **[Inference]** obligation. | S54 |
 | Personal tier (formerly Development Mode) | The host is a Spotify user of our app, so they count toward the 5-user limit unless they are the app owner, who doesn't count (confirmed 2026-12-14, see 1.1). **[Inference]** | S9, S40 |
 
 ### 2.3 Using it from Flutter
@@ -414,10 +497,13 @@ The Policy itself gives no retention periods or cache limits; those are in the T
 | §VI.2 Naming | App name must not start with "Spot" or be confusable with Spotify. "VibeTogether" is fine. |
 | §IV.2 Commercial | A streaming app may not be commercial (no selling, ads, in-app payments). Fine for a portfolio project. |
 | §II.4.4 Classifiers *(added 2026-12-12)* | "You must comply with relevant local laws and regulations on age and content classifiers": show required age and content classifications and don't alter them. |
-| §VI.4 Visually distinct *(added 2026-12-12)* | "Your SDA must be visually distinguishable from the Spotify Service." The same section says the SDA "must not adopt an overall look-and-feel, color scheme, typography, layout, or interface design" of Spotify (our fetch quoted this clause without its full sentence), and Spotify can require changes. |
+| §VI.4 Visually distinct *(added 2026-12-12)* | "Your SDA must be visually distinguishable from the Spotify Service." The same section says the SDA "must not adopt an overall look-and-feel, color scheme, typography, layout, or interface design" of Spotify (our fetch quoted this clause without its full sentence), and Spotify can require changes. *2026-12-14:* the section names the forbidden typefaces: **Spotify Mix** and **Spotify Circular**, or "any other proprietary Spotify typeface". |
 | §VI.3 Wrapped *(added 2026-12-12)* | "Wrapped" and confusingly similar names may not be used without written permission. |
+| §VII.1.2 Contact email *(added 2026-12-14)* | Register "with an actively monitored email address"; access "may be removed or restricted" if Spotify can't reach the developer. |
 
 **Policy re-check (2026-12-12, S16 effective 7 January 2027).** Section III is still the list of prohibited applications, 1 to 14: ringtones/alarms (1), games including trivia (2), agents or assistants including AI, and voice/eye/haptic/gesture control (3), non-interactive webcasting (4), integration with other services' streams or content such as lyrics (5), syncing recordings with visual media (6), segueing/mixing (7), children (8), transfer of data (9), business or public use (10), core experience (11), news media or commercial offers (12), analysis (13), crawling/scraping and ML/AI (14). II.2 now reads "Don't artificially increase, or claim to artificially increase, play counts, follow counts" and similar metrics (bots, paid arrangements, other manipulation). II.4.1–II.4.3 and II.5 match the rows above; II.4.4 is new. Section VII (Access, usage and quotas) says Spotify may apply quotas (VII.3.1) and that business entities may apply for extended access (VII.3.2). We compared against our 2026-12-01 notes, not the full old text, so a change in a section we never recorded would not show here.
+
+**Policy re-check (2026-12-14).** I.1.1, I.1.2 (delete within five days of disconnection), III.3, III.13, III.14, VI.4 and VII re-read: they match the 2026-12-12 notes above, apart from the two additions (VI.4 typefaces, VII.1.2 email). The Policy says nothing about error handling or accessibility.
 
 ### 4.3 Developer Terms (data, storage, licence)
 
@@ -482,7 +568,7 @@ Source: [Spotify Developer Terms](https://developer.spotify.com/terms) (S20), De
 
 ### 4.4 Branding Guidelines
 
-Source: [Design & Branding Guidelines](https://developer.spotify.com/personal/documentation/design) (S21), checked 2026-12-01, **re-checked 2026-12-12** (every row below confirmed). No date on the page. All rows **[Verified]**: rows are paraphrases with short exact quotes.
+Source: [Design & Branding Guidelines](https://developer.spotify.com/personal/documentation/design) (S21), checked 2026-12-01, **re-checked 2026-12-12** (every row below confirmed) and **2026-12-14** (every row confirmed again; the colour section still has no scope text, unlike sections that open with "When does this apply?"). No date on the page. All rows **[Verified]**: rows are paraphrases with short exact quotes.
 
 | Topic | Rule |
 |-------|------|
@@ -493,10 +579,30 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/personal/do
 | Metadata | Show names as Spotify provides them, legible and unaltered. Truncation allowed if users can see the full text. Design for 25 chars (playlist/album), 18 (artist), 23 (track). Show explicit badges using the `explicit` field (required in South Korea). |
 | App name and logo | Name must not include or sound like "Spotify"; "for Spotify" is acceptable without implying endorsement. Our logo must not use Spotify Green, the circle, or the waves. No co-branding. |
 | Fonts | Platform default sans-serif, then Helvetica Neue / Helvetica / Arial. |
-| Playing views *(row added 2026-12-12)* | Recommended: "Extract artwork color for background"; "If not possible, use Spotify color #191414." The section also covers Spotify Free restricted actions, upgrade information, podcast playback and a "Like" icon. |
+| Playing views *(row added 2026-12-12)* | Recommended: "Extract artwork color for background"; "If not possible, use Spotify color #191414." The section also covers Spotify Free restricted actions, upgrade information, podcast playback and a "Like" icon. *2026-12-14:* the same section says "It is recommended that no play controls other than play/pause are provided in your app", because Spotify Free restricts some actions. Any extra control must be disabled or hidden when restricted (using the `PlaybackRestrictions` values from the API), and a progress bar must read as information only, with no hint that users can seek. |
 | Colours outside the palette *(row added 2026-12-12)* | Under the heading **"Using our colors"**, a DON'T caption: "Don't introduce new colors outside our brand palette". Other captions there: "Do get creative with surprising color combinations", "Do choose colors with high contrast to ensure accessibility", "Don't use over-saturated colors for CMYK printing". The section's intro begins "While embracing a much more colorful language in our brand communications, Spotify Green is our resting color" and says Green is "used whenever Spotify's voice needs to be recognizable". **Scope as written:** the section has no "When does this apply?" text and names no asset or app; it talks about Spotify's own "brand communications". The page does not say whether the rule binds the developer's whole app UI or only Spotify brand elements. Elsewhere, colour rules are scoped to the Spotify logo ("Which color logo to use", "Logo misuse") and to playing-view backgrounds (above). Related: Policy §VI.4 requires the app to be visually distinguishable from Spotify, including its colour scheme (4.2). |
 
 **[Inference] for VibeTogether:** Every screen that shows artist names or art (shared artist list, voting, preview playlist) needs Spotify attribution and links back to Spotify. The final playlist screen gets an "OPEN SPOTIFY" button. Our app's colour palette should avoid Spotify Green as the primary colour.
+
+### 4.5 Accessibility guidelines (added 2026-12-14)
+
+Source: [Accessibility](https://developer.spotify.com/personal/documentation/accessibility) (S53). Guidance for developers, grouped as "Quick Wins" (recommended), "Medium-term Wins" and "Intensive Wins" (strongly recommended). None is stated as a requirement of the Terms or Policy. All rows **[Verified]**, paraphrased.
+
+| Topic | Guidance | Already in NFR-A11Y-01? |
+|-------|----------|-------------------------|
+| Colour contrast | 4.5:1 for text and background; **3:1 for essential UI icons** (WCAG) | Text yes; icons no |
+| Touch targets | At least 44×44 points on iOS and **48×48 on Android** (the page cites Apple's guidelines, not WCAG) | Yes (48 dp) |
+| Colour alone | Don't convey important information by colour alone (WCAG 1.4.1) | Yes |
+| Buttons | Icon-only buttons need labels; **a disabled button should say why it is disabled** | Labels yes; disabled reason no |
+| Animations | Honour the system reduce-motion setting; **at most three flashes per second** (WCAG 2.1); let users pause or hide animations | No |
+| Order of actions | Least destructive option first (the rule is recorded; the page's example is not relied on, as the project owner found it inconsistent) | No |
+| Headers | Mark headings as headings; don't skip levels | No |
+| Modality | Users control opening and closing dialogs; dialogs give screen readers the right information and manage focus | No |
+| Alt text | Images need alt text; decorative images an empty one (cover art not mentioned) | Partly (labels on controls) |
+| Navigation, grouping, semantics, states | Consistent labelled navigation; lists for groups; elements expose name, role, value and state; announce state changes | Partly |
+| Testing | Manual testing with a screen reader is essential; automated tools catch only a small share | Widget tests only |
+
+**[Inference]:** Our NFR-A11Y-01 already covers the numeric minimums. The rest is input for the requirements decision and the UI/UX stage (section 6.3).
 
 ---
 
@@ -509,6 +615,60 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/personal/do
 5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S31, section 1.4).
 6. ~~Test on the Personal tier (formerly Development Mode): `DELETE /me/library` and `PUT /me/library` with a playlist URI (1.6).~~ Observed 2026-12-14: both return `200` on the owner's playlist (1.9 T4). Still open: `PUT /me/library` by a participant on someone else's public playlist.
 7. ~~Test: how the Spotify client behaves when the playing playlist is edited (1.7).~~ Observed 2026-12-14 (1.9 T1–T3).
-8. Test: does `GET /me` work without `user-read-private`? Does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (1.8)
-9. Test: which of `user-library-modify`, `user-follow-modify`, `playlist-modify-public` does `PUT`/`DELETE /me/library` with a playlist URI actually need? Drop the ones it doesn't. (1.8)
+8. ~~Test: does `GET /me` work without `user-read-private`?~~ Answered in the docs 2026-12-14: it needs no scope (S26, S29, S34, S55; 1.8); confirm when we first call it. Still open: does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (1.8)
+9. ~~Test: which of `user-library-modify`, `user-follow-modify`, `playlist-modify-public` does `PUT`/`DELETE /me/library` with a playlist URI actually need?~~ Answered in the docs 2026-12-14: only `playlist-modify-public` (S26, S55; 1.8). Not yet observed with a token that lacks the other two.
 10. Was the artist-albums `limit` really lowered from 50 in February 2026? (1.4; no design impact.)
+11. Do the image URLs of album cover art (used while listening, FR-NOW-01) expire like playlist image URLs? Only playlist images are documented as expiring "in less than a day" (S33; 1.6). Treat every image URL as temporary until known.
+12. Which `reason` values exist besides `QUOTA_EXCEEDED`? The OpenAPI `ErrorObject` has no `reason` field (S55; 1.10), and no page lists one for 403 (allowlist, owner Premium, scope, user Premium, device).
+13. **Not verified on 2026-12-14:** the live llms.txt (only a stored copy of 2026-12-01 with two links could be read, S56) and the OpenAPI schemas cut off in our read (S55: the full `PrivateUserObject` and `ImageObject`). Both need a full read if a decision depends on them.
+14. **Dashboard checks for the project owner (2026-12-14):** for the VibeTogether app, the "Web API tier" shown on the overview (S6, S37), the refresh token lifetime (S7), and whether app scopes need configuring there. Also Policy §VII.1.2: the developer account email must be actively monitored (4.2). Tracked next to definition §14 item 18.
+
+---
+
+## 6. Inputs for later stages (recorded 2026-12-14)
+
+Facts from the 2026-12-14 re-check that later stages must use. They are **not decisions**. Requirement changes that follow from them are proposed to the project owner separately and go into `docs/requirements.md` (§11 for stage 3 ADR inputs) only once decided.
+
+### 6.1 Stage 3 ADRs
+
+| Topic | Input | Source |
+|-------|-------|--------|
+| Error handling | Handle every documented error per the OpenAPI responses; branch only on structured fields (HTTP status, `reason`, the token endpoint's `error`), never on `message` or `error_description`. | S42, S47, S48, S55 |
+| 403 causes | A 403 has at least six documented causes and no structured field separates them (1.10). The allowlist is checked on every call. Any rule that reads a 403 as "not on the allowlist" must allow for the owner's Premium lapsing (every user gets 403) and for a missing scope. | S40, S42, S45, S48 |
+| Retries | Quota 429: no automatic retry. Rate-limit 429: `Retry-After`, 3–5 attempts at most. 5xx and network: only requests that are harmless to repeat; Add Items to Playlist is named as one not to retry. | S38, S48 |
+| Refresh tokens | Rotation invalidates the old refresh token; `invalid_grant` also covers "already replaced", so two parallel refreshes for one user can produce a false `invalid_grant`. Spotify's browser guide serialises refreshes. `invalid_client` is a configuration error: keep tokens. Token endpoint 429/5xx/network: keep tokens. 401 on an API call: renew and retry once, then reauthorize. | S7, S10, S11, S47 |
+| Disconnect vs refresh | The server guide discards a refresh result that arrives after sign-out ("A sign-out while this request was pending wins"). | S29 |
+| OAuth callback | Store `state`, compare it, reject a mismatch before exchanging the code, and delete the stored value either way; PKCE doesn't replace this. `invalid_grant` also means the code was already exchanged, so a repeated callback must not disconnect anyone. The token response's `scope` field lists the granted scopes. `show_dialog=true` forces the consent screen (for example to switch accounts). Callback errors: `access_denied`, `invalid_scope`, `server_error`. | S7, S49 |
+| Client secret | If leaked, rotate it in the Dashboard; links to the 24-hour incident rule in Terms Appendix A, Annex II (4.3). | S6, S7, S20 |
+| Identity | Link a Spotify user to our account with `account_id` (immutable), not `id`. | S34, S52 |
+| Scopes | Saving or removing a playlist in the library needs only `playlist-modify-public`; `GET /me` needs none (1.8). Proposed effect on the scope list: `docs/research/spotify-client-review.md` §3. | S26, S55 |
+| Playlist concurrency (SR-CONC-01) | Remove and reorder accept `snapshot_id` and merge up to 20 changes old; Add Items always applies to the latest version; positions are read from the latest version, so remove by URI. | S22 |
+| Player | `item` can be `null` (ad, unknown type, episode without `additional_types=episode`). Command order isn't guaranteed, and a read right after a command can still show the previous track: relevant to the rule "before retrying a start, `GET /me/player` first" (requirements §11). | S45 |
+| Images | Playlist image URLs expire in less than a day: never store them, request fresh ones (album art: 5, item 11). | S33 |
+| Consent screen | Shows our app name and description (relevant to the Appendix A ¶5 account-linking notice, 4.3). | S6 |
+| Revocation | Deleting our tokens doesn't revoke them; users remove the app at https://www.spotify.com/account/apps/; no revoke endpoint found on these pages. | S40, S47 |
+| Android SDK licences | If the playback ADR picks App Remote, the app ships Jackson and Gson (Apache 2.0) and must show their licences. | S54 |
+
+### 6.2 Stage 5 (implementation)
+
+- Check the status and `Content-Type` before parsing JSON (204 and 304 have no body); support `ETag` / `If-None-Match` / 304 where useful; treat 202 as accepted but not done (S48).
+- Follow the `next` URL for pagination (S48).
+- Timestamps: `played_at` is ISO 8601 UTC; Get Playback State's `timestamp` is Unix milliseconds (S48).
+- Refresh the access token about one minute before expiry (S10, S29).
+- Playlist items: skip `null` items; local files have `is_local: true`, no ID, can't be added and are removed by position (S22).
+- Use S42's "Review what your agent builds" checklist (authorization flow, redirect URIs, scopes, token management, rate limits and quota, allowlist and Premium, endpoints only from the Personal spec, playback Premium notice, error handling, Terms compliance) as a PR review checklist for Spotify code.
+
+### 6.3 UI/UX stage
+
+- Design: Spotify recommends **no play controls other than play/pause** (4.4). FR-NOW-01 has none; keep it that way.
+- Accessibility guidance beyond NFR-A11Y-01 (4.5): reduce motion and at most three flashes per second; 3:1 contrast for essential icons; a disabled button says why and how to enable it (for example Extend and "Start without waiting"); least destructive option first; headings marked as headings; correct focus in dialogs.
+
+### 6.4 Operations
+
+- When adding a user in the Dashboard's User Management, the email must match their Spotify account exactly, or they get 403 (S40).
+- The developer account email must be actively monitored (Policy §VII.1.2, 4.2).
+
+### 6.5 AI-assisted development (definition §14 item 17)
+
+- S42 publishes an official agent prompt (use the confirmed tier, default Personal; the OpenAPI spec is the source of truth, "Don't guess"; only endpoints in the spec; secrets in a `.env`, never in chat or client code; 429 and 403 handling; never "train or feed" an AI/ML model with Spotify content; attribute Spotify content) and the review checklist in 6.2. It points agents to llms.txt (S56) and the OpenAPI spec (S55).
+- These are Documentation and Sample Materials, which Terms IV.4.1 allows in AI-assisted development tools (4.3). Other Spotify Content (API responses, listening data) is not.
