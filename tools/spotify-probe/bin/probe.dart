@@ -398,6 +398,11 @@ Commands (each Spotify call is counted):
         print('! ${e.message}');
       } on SocketException catch (e) {
         _log.write('Network error: ${e.message}');
+      } on HttpException catch (e) {
+        // Seen after an 11-minute idle period (2026-12-14 run): "Connection
+        // closed before full header was received". Logged, not retried, so
+        // every call in results.txt is one that was typed.
+        _log.write('HTTP error: ${e.message}');
       }
     }
   }
