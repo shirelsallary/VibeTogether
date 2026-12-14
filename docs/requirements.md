@@ -2,7 +2,7 @@
 
 **Stage:** 2 of 5 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
+**Date:** 2026-12-02 (last updated 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -480,7 +480,7 @@ Security and privacy rules are **mandatory** [O-8].
 | NFR-COST-01 | Free tiers only; any paid service needs explicit approval. | Definition §4 |
 | NFR-PORT-01 | Platform-specific code behind interfaces and web-compatible packages, so a Flutter web build of Demo Mode stays possible. | D7 |
 | NFR-TEST-01 | Every feature has tests; CI runs format, analyze and tests. | Definition §12 |
-| NFR-SCALE-01 | Sessions of up to 5 participants (Spotify's Personal tier, formerly Development Mode, limits allowlisted users). *User limit (2026-12-12): User Management and Access tiers say the owner plus up to 5 other users, and the Apps page's "up to five allowlisted users" agrees (the owner isn't on the allowlist); only the blog says "up to 5 users", less precisely. To confirm in the Dashboard (definition §14 item 15, notes §1.1).* | Definition §4 |
+| NFR-SCALE-01 | Sessions of up to **6** participants: the app owner plus up to 5 allowlisted users (Spotify's Personal tier, formerly Development Mode; the owner doesn't count toward the limit, confirmed in the Dashboard 2026-12-14, notes §1.1). A sixth participant is only possible when the owner takes part. If Spotify starts counting the owner, the extra user gets the existing "not on the allowlist" screen (D25). *(Revised 2026-12-14: was 5.)* | Definition §4 |
 | NFR-PERF-01 | **Deferred:** speed targets (e.g. real-time update latency) are set during implementation, after measuring what the Spotify and Supabase calls allow [O-8]. | O-8 |
 | NFR-A11Y-01 | Accessibility minimums from the start: system text scaling respected, text contrast at least 4.5:1, screen-reader labels on every control, tap targets at least 48 dp, and no state shown by colour alone. Checked with widget tests. | O-19 |
 
