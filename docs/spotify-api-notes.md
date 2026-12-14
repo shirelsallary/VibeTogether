@@ -1,7 +1,7 @@
 # Spotify API Notes
 
 **Status:** Reference document for every Spotify integration decision in VibeTogether.
-**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise).
+**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise). Section 1.9 adds observations from a probe run on 2026-12-14.
 **Rule:** If a decision depends on Spotify behaviour, check it against this file. If this file is silent or older than the decision, re-check the live docs first and update this file in the same PR.
 
 Legend used in this file:
@@ -9,6 +9,7 @@ Legend used in this file:
 - **[Verified]** stated on the cited page as of 2026-12-01. The whole page was read; the tables here are paraphrases with short exact quotes, not verbatim copies. Check the source for full wording.
 - **[Not stated]** we looked on the cited pages and the docs do not say. Do not design around an assumption here; verify first (usually by testing with our own app in the dashboard).
 - **[Inference]** our reading of what a verified rule means for VibeTogether. Open for discussion.
+- **[Observed]** seen in our own probe run (section 1.9): one run, one account, one Spotify app version, one Android version. Stronger than a user report, weaker than a documented rule: re-check if Spotify's app or API changes.
 
 ## Sources
 
@@ -48,6 +49,7 @@ Legend used in this file:
 | S32 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/documentation/web-api/reference/get-recently-played) | 2026-12-01 |
 | S33 | [Reference: Get Playlist](https://developer.spotify.com/documentation/web-api/reference/get-playlist) (scopes section not confirmed, see 1.8) | 2026-12-01 |
 | S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile) | 2026-12-01 |
+| S35 | Our playback probe, [`tools/spotify-probe`](../tools/spotify-probe/README.md): two runs on 2026-12-14 by the project owner (section 1.9) | 2026-12-14 |
 
 None of the Spotify pages show their own "last updated" date (only "© 2026 Spotify AB"), which is why the check date matters.
 
@@ -83,7 +85,7 @@ Spotify publishes an explicit "Endpoints still available" list (S2). Treat **any
 | Player | `GET /me/player`, `GET /me/player/currently-playing`, `GET /me/player/devices`, `GET /me/player/queue`, `POST /me/player/queue`, `PUT /me/player/play`, `PUT /me/player/pause`, `POST /me/player/next`, `POST /me/player/previous`, `PUT /me/player/seek`, `PUT /me/player/repeat`, `PUT /me/player/shuffle`, `PUT /me/player/volume`, `PUT /me/player` (transfer) **Core for MVP live playback** if the ADR picks the Web API mechanism (see 1.7). |
 | Library | `POST /me/playlists` (create), `PUT /playlists/{id}` (details), `GET /me/playlists`, `GET /me/tracks`, `GET /me/albums`, `GET /me/following`, `GET /me/episodes`, `GET /me/shows`, `GET /me/audiobooks`, `PUT /me/library`, `DELETE /me/library` **Core:** create the session playlist; save / remove playlists in a user's library (see 1.6). |
 | Playlist | `GET /playlists/{id}`, `GET /playlists/{id}/images`, `PUT /playlists/{id}/images` | Read back / customise the session playlist. |
-| Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. |
+| Playlist items (new paths, listed as added in S2) | `POST /playlists/{id}/items`, `GET /playlists/{id}/items`, `PUT /playlists/{id}/items`, `DELETE /playlists/{id}/items`, `GET /me/library/contains` | **Core:** add tracks to the session playlist. *(Re-checked 2026-12-07: S2 lists the `/items` paths under "added", not under "still available". `POST` and `DELETE /playlists/{id}/items` worked in Development Mode in the probe, **[Observed]** S35, section 1.9.)* |
 | Metadata | `GET /artists/{id}`, `GET /artists/{id}/albums`, `GET /albums/{id}`, `GET /albums/{id}/tracks`, `GET /tracks/{id}`, `GET /search`, plus single-item shows/episodes/audiobooks/chapters Not used for the shared list, which shows names only (requirements FR-ART-01). We do **not** use search or artist albums as track sources (see 1.3). |
 | User | `GET /me` | Identify the logged-in Spotify user. |
 
@@ -152,8 +154,8 @@ Checked 2026-12-01 against S22, S23, S24. None of these pages mention Developmen
 | Create the playlist **private** at playback start | `POST /me/playlists` with `public: false`. Default is **public**, so we must send `false`. Private needs scope `playlist-modify-private`. Fields: `name` (required), `public`, `collaborative`, `description`. **[Verified]** | S24 |
 | Rename, make public, set description at session end | `PUT /playlists/{id}` with `name`, `public`, `description`. "The user must, of course, own the playlist." Scopes `playlist-modify-public` / `playlist-modify-private`. **[Verified]** | S24 |
 | Replace only unplayed tracks (recalculation) | `DELETE /playlists/{id}/items` (up to 100 per call, body `items: [{uri}]`, optional `snapshot_id`) then `POST /playlists/{id}/items` (up to 100, optional zero-based `position`). `PUT .../items` with `uris` **overwrites the whole playlist** (max 100), so it is not the tool for a partial rebuild. **[Verified]** | S24 |
-| **Remove the playlist from the host's library** (toggle off) | **Supported.** `DELETE /me/library` accepts `spotify:playlist:{id}` URIs (max 40). Spotify has no true delete: "Even if you are the playlist's owner and you choose to manually remove it from your own list of playlists, you are simply unfollowing it." Scopes listed for the endpoint: `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. **[Verified]**, Development Mode behaviour **[Not stated]**. | S22, S23 |
-| **"Save to my Spotify"** (a participant saves the host's playlist) | **Supported.** `PUT /me/library` accepts `spotify:playlist:{id}` (max 40), with the same three scopes. The playlist must be public by then (it is, once saved at session end). **[Verified]**, Development Mode behaviour **[Not stated]**. | S23 |
+| **Remove the playlist from the host's library** (toggle off) | **Supported.** `DELETE /me/library` accepts `spotify:playlist:{id}` URIs (max 40). Spotify has no true delete: "Even if you are the playlist's owner and you choose to manually remove it from your own list of playlists, you are simply unfollowing it." Scopes listed for the endpoint: `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. **[Verified]** Works in Development Mode on the owner's private playlist (`200`), and playback continues **[Observed]**, section 1.9 T4. | S22, S23, S35 |
+| **"Save to my Spotify"** (a participant saves the host's playlist) | **Supported.** `PUT /me/library` accepts `spotify:playlist:{id}` (max 40), with the same three scopes. The playlist must be public by then (it is, once saved at session end). **[Verified]** In Development Mode, the owner re-saving their own private playlist returned `200` **[Observed]**, section 1.9 T4b. A participant saving another user's public playlist is still untested. | S23, S35 |
 | Check whether a user already saved it | `GET /me/library/contains` accepts playlist URIs (scopes `user-library-read`, `user-follow-read`, `playlist-read-private`). **[Verified]** | S23 |
 | Transfer playlist ownership | **No endpoint.** **[Verified by absence]** in S22–S24. | S22, S24 |
 | Add collaborators | Not possible: S22 says adding/removing collaborators "is currently not possible through the WebAPI." **[Verified]** | S22 |
@@ -177,7 +179,7 @@ The mechanism is a decision for the architecture ADR. Facts checked 2026-12-01.
 | Playing the playlist | `PUT /me/player/play` with `context_uri` = the playlist and `offset.position` (zero-based) to start at a given track. Add to Queue accepts only track/episode URIs. **[Verified]** |
 | Ordering | "The order of execution is not guaranteed when you use this API with other Player API endpoints." **[Verified]** |
 | Stability | Not marked beta. Can run from an Edge Function, so it fits "tokens server-side". |
-| State after the playlist ends | **[Unverified, user reports only]** Without Autoplay, Spotify jumps back to the playlist's first track and stops; with Autoplay it plays tracks outside the playlist. The reference doesn't document `GET /me/player` in these cases, or after a long pause. Requirements SR-PLAY-03 and FR-EXT-01 rely on this; to test (definition §14 item 14). |
+| State after the playlist ends | The reference doesn't document it. **Observed 2026-12-14 (section 1.9 T5):** with Autoplay off, `GET /me/player` returns `204` (no state) and the phone becomes inactive; it does **not** jump back to the first track as user reports said. With Autoplay on, a foreign track plays while `context` still names our playlist. After a long pause, `204` and the device may be unknown until the Spotify app is opened. |
 
 **Option B: Android SDK App Remote on the host's phone** (S12, S13, S27)
 
@@ -190,7 +192,7 @@ The mechanism is a decision for the architecture ADR. Facts checked 2026-12-01.
 | Flutter | Needs a community package or our own platform channel (section 2.3), which is a new dependency. |
 | Tokens | Its own authorization on the phone, separate from our server-side Web API tokens (D2 unchanged). |
 
-**Untested behaviour that matters for either option:** what the Spotify client does when the playlist it is playing is edited mid-playback (our recalculation does that). No page describes it. Test it early.
+**Behaviour that matters for either option:** what the Spotify client does when the playlist it is playing is edited mid-playback (our recalculation does that). No page describes it. **Observed 2026-12-14:** edits are picked up within about 1 s, locked or not, without interrupting the playing track (section 1.9 T1–T3).
 
 ### 1.8 Scopes per endpoint we plan to use
 
@@ -212,6 +214,77 @@ Consolidated from the reference pages and the Scopes page (S26), checked 2026-12
 | `GET /me` | Reference lists `user-read-private` and `user-read-email`, which grant `product`/`country` and `email`, all removed from the response in February 2026 (S2). Whether `GET /me` works with neither is **[Not stated]**; test. | S2, S26, S34 |
 
 The Scopes page does not itself say "request only what you need"; that rule is Developer Policy §I.1.1 (S16, see 4.1). A few endpoint links on S26 point to the wrong reference page (e.g. Add to Queue links to Seek), so the reference pages win where they differ.
+
+### 1.9 Observed playback behaviour (probe run, 2026-12-14)
+
+**Run:** 2026-12-14, by the project owner, with [`tools/spotify-probe`](../tools/spotify-probe/README.md) (S35). One Premium account, Spotify app 9.2.8.2987, Android 16, one phone. There were two runs: the first stopped in T5c on a probe client error (see "Probe issues" below). The second run used a fresh test playlist for T5c, T4a and T4b. Each result is **[Observed]**: one run, not a guarantee. Call numbers (`#n`) refer to the run's `results.txt`, which isn't committed. Numbering restarts in the second run, which covers T5c, T4 and "Start of the second run". Observations the owner made on the phone are marked *(phone)*.
+
+**Run conditions (phone, Settings > Playback), for every test:** Crossfade **on at 8 s**, Automix **on**, shuffle and repeat off. Autoplay was off except in T5b.
+
+**Edits to the playing playlist (definition §14 items 5, 11, 12)**
+
+| Test | Phone | What we did | Observed |
+|---|---|---|---|
+| T1a: replace upcoming tracks | Unlocked | While A1 played (more than 1 min left), `DELETE` A2, A3 then `POST` R1, R2 at position 1 (#5, #6). | The queue showed R1 as next after about 1 s *(phone)*. After A1 ended, R1 played (#10). |
+| T1b: replace upcoming, late | Locked, not touched *(phone)* | Seeked R1 to 40 s before its end (run sheet said 20 s), then `DELETE` R2, A4 + `POST` R3, R4 about 19 s before its nominal end, so about 11 s before the actual change (see "Track changes come early") (#12–#14). | After R1 ended, R3 played (#15). T1c was skipped because T1b passed. |
+| T2a: replace the playing track | Unlocked | While R3 played, `DELETE` R3 + `POST` R5 at R3's position (#17, #18). | R3 kept playing to its end (#19, #20, both `item=R3`, `context` our playlist). Then R5, the track inserted in R3's place, played (#22). |
+| T2b: replace the playing track | Locked | The same with R5 → R6 (#24, #25). | R5 kept playing (#26, #27). Then R6 played (#29). |
+| T3a: append at the end | Unlocked | Played A6 (last), seeked to 30 s before its end, appended E1 (#30–#32). | E1 showed as next and played after A6 (#33, #34). `is_playing=false` at 0:03 in #33 was probably the owner tapping pause *(phone)*. |
+| T3b: append at the end | Locked, not touched *(phone)* | Seeked E1 to 20 s before its end, appended E2 about 15 s before its nominal end, about 7 s before the actual change (#36, #37). | E2 started by itself after E1 (#38). |
+
+**State after the end and after a long pause (item 14)**
+
+| Test | What we did | Observed |
+|---|---|---|
+| T5a: end, Autoplay **off** *(phone)* | Played E2 (last) from 30 s before its end (#40, #41). | `GET /me/player` → `204` at about 30 s, 1:40 and 3:00 after the end (#42–#44). The phone stopped on E2 with 0:07 shown and a Play button; it did **not** jump back to the first track *(phone)*. The phone became inactive. `play` without `device_id` → `404` `NO_ACTIVE_DEVICE` (#45). `GET /me/player/devices` listed it as inactive (#46). `play` with its `device_id` → `204` and worked (#47). |
+| T5b: end, Autoplay **on** *(phone)* | The same from #47–#48. | About 80 s after the end: `200`, `item` a track **not in the playlist**, `is_playing=true`, while `context` still named **our playlist** (#49). |
+| T5c: pause over 10 min (second run) | Played A5 with `device_id` (#8), paused on the phone, locked it, waited 11 min. | The first call failed in the probe (see below). `GET /me/player` → `204` (#9, #11). `play` with the phone's `device_id` → `404` "Device not found" (#10), a different error from `NO_ACTIVE_DEVICE`. After the owner only opened the Spotify app (no Play tap), `play` with `device_id` → `204`, and A6 played (#12, #13). |
+| Start of the second run | `play` without `device_id` (#4, #6). | `404` `NO_ACTIVE_DEVICE` twice. The phone was missing from `/me/player/devices` at first (#5, only a TV) and appeared 17 s later (#7). `play` with its `device_id` then worked (#8). |
+
+**Removing the playlist from the library while it plays (items 13, 2, part of 3)**
+
+| Test | Phone | What we did | Observed |
+|---|---|---|---|
+| T4a | Unlocked | Played A5, then `DELETE /me/library` with the playlist URI (#14, #15). | `200`. A5 kept playing, and A6 followed (#16, #18). |
+| T4b | Locked | `PUT /me/library` (re-save) → `200` (#19). Played from A1, not R1, because the second run's playlist was fresh (#20). Then `DELETE /me/library` (#21). | `200`. A1 kept playing, and A2 followed (#22, #24). |
+
+**Track changes come early.** At every track change whose timing the log allows us to work out, the next track started 7–9 s before the previous track's nominal end (`duration_ms`). Each estimate is accurate to 1–2 s, because the calls are a second or two apart.
+
+| Change | Seek (position / duration, time) | Nominal end | Next track at (status) | Next track started | Early by |
+|---|---|---|---|---|---|
+| A1 → R1 (T1a) | 3:09 / 3:29 at 18:10:18 | 18:10:38 | 0:11 at 18:10:40 | 18:10:29 | ~9 s |
+| R1 → R3 (T1b) | 2:29 / 3:09 at 18:13:05 | 18:13:45 | 0:28 at 18:14:05 | 18:13:37 | ~8 s |
+| R3 → R5 (T2a) | 2:40 / 3:00 at 18:15:46 | 18:16:06 | 0:39 at 18:16:37 | 18:15:58 | ~8 s |
+| R5 → R6 (T2b) | 5:29 / 5:49 at 18:22:17 | 18:22:37 | 0:13 at 18:22:42 | 18:22:29 | ~8 s |
+| E1 → E2 (T3b) | 2:25 / 2:45 at 18:29:17 | 18:29:37 | 0:50 at 18:30:19 | 18:29:29 | ~8 s |
+| E2 → foreign (T5b) | 3:51 / 4:21 at 18:36:19 | 18:36:49 | 1:29 at 18:38:10 | 18:36:41 | ~8 s |
+| A5 → A6 (T4a, run 2) | 3:44 / 4:04 at 19:12:31 | 19:12:51 | 0:08 at 19:12:51 | 19:12:43 | ~8 s |
+| A1 → A2 (T4b, run 2) | 3:09 / 3:29 at 19:15:35 | 19:15:55 | 0:08 at 19:15:56 | 19:15:48 | ~7 s |
+
+This fits T5a, where the phone showed E2 with 0:07 left and a Play button after the playlist ended *(phone)*: the audio most likely ended about 7 s before `duration_ms`, so the phone wasn't frozen.
+
+**Likely cause: Crossfade.** The phone had Crossfade on at 8 s, which matches the 7–9 s gap. With Crossfade on, the next track starts about the crossfade length before the previous track's nominal end. Automix was also on, so the run can't tell which of the two caused the early starts. With Crossfade off, we expect no drift (not tested).
+
+**[Inference] effect on the clock estimate (SR-PLAY-02):** the clock counts full track durations, so with Crossfade on it falls behind the music by about the crossfade length per track change. At 8 s and a 60-minute playlist (about 17 changes), that is roughly 2 minutes. Accepted as a trade-off on 2026-12-14 (requirements SR-PLAY-02). Its effects:
+
+- The End / Extend screen and the `finished_playback` state come about 2 minutes after the music actually ends. Meanwhile there is silence (Autoplay off) or tracks outside the playlist (Autoplay on).
+- Joining and voting close about 2 minutes late.
+- An Extend after the music ended could have been append-only, leaving silence through the whole extension, if it had decided a `204` by the clock. So on `204`, FR-EXT-02 now always appends and starts playback (decided 2026-12-14); only a failed call still decides by the clock.
+- When `GET /me/player` fails, the clock fallback for recalculation, and the SR-HOST-09 estimate after a token failure, may treat the playing track as upcoming. The music doesn't stop (T2): the track inserted in its place plays next, and the heard track is missing from the saved playlist.
+
+**Other responses seen:** `POST /me/playlists` with `public: false` → `201`. `POST /playlists/{id}/items` → `201`. `DELETE /playlists/{id}/items` → `200`. `PUT /me/player/play` → `204`. `PUT /me/player/seek` → `200`, where the reference lists `204`. `GET /me/top/tracks?limit=50` → `200`.
+
+**Probe issues (not Spotify behaviour):** in both runs, the first call after the 11-minute idle failed in the probe's Dart `HttpClient` with `HttpException: Connection closed before full header was received`. Typing the command again worked. The first run crashed on it; the second logged it. The fix is in PR #10. The cause isn't determined: it could be connection reuse in the client or a drop on the network path.
+
+**[Inference] what this means for VibeTogether:**
+
+- **Recalculation** (`DELETE` + `POST` on the upcoming part, SR-PLAY-06) works without any playback command, locked or not. An edit about 11 s before the actual track change (19 s before the nominal end) was still picked up. Edits in the last few seconds were not tested.
+- **Replacing the playing track** doesn't interrupt the music. The client continues by position: the track inserted in its place plays next. SR-RECALC-03 still matters, because otherwise the playlist wouldn't contain a track that was heard. But a mistake costs a repeated slot, not silence.
+- **Extend's append-only branch** (FR-EXT-02) works while our track is playing, locked too.
+- **"Looks finished"** wasn't seen: after the end, the state is empty (`204`), which the "empty" branch already covers. The rule was removed from the requirements on 2026-12-14.
+- **Starting playback after the end, or after a long pause, needs a device step.** Without `device_id`, the call gets `NO_ACTIVE_DEVICE`. After a long pause, even the `device_id` can be unknown until the host opens Spotify. Requirement SR-PLAY-07, added 2026-12-14, covers this.
+- **Matching on `context` is not enough** (Autoplay on): the current track must be matched against our playlist's tracks, as SR-PLAY-03 already says.
+- **Unfollowing at session end doesn't stop the music** (FR-END-02 holds with the save toggle off), and `DELETE /me/library` works in Development Mode (SR-LIFE-03).
 
 ---
 
@@ -392,8 +465,8 @@ Source: [Design & Branding Guidelines](https://developer.spotify.com/documentati
 3. Web API Player endpoints require Premium (S25, verified). Still open: does App Remote require Premium, and what exact error does each mechanism return for a free host? (Test.)
 4. Exact Development Mode quota numbers (not published, S9).
 5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S31, section 1.4).
-6. Test in Development Mode: `DELETE /me/library` and `PUT /me/library` with a playlist URI (1.6).
-7. Test: how the Spotify client behaves when the playing playlist is edited (1.7).
+6. ~~Test in Development Mode: `DELETE /me/library` and `PUT /me/library` with a playlist URI (1.6).~~ Observed 2026-12-14: both return `200` on the owner's playlist (1.9 T4). Still open: `PUT /me/library` by a participant on someone else's public playlist.
+7. ~~Test: how the Spotify client behaves when the playing playlist is edited (1.7).~~ Observed 2026-12-14 (1.9 T1–T3).
 8. Test: does `GET /me` work without `user-read-private`? Does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (1.8)
 9. Test: which of `user-library-modify`, `user-follow-modify`, `playlist-modify-public` does `PUT`/`DELETE /me/library` with a playlist URI actually need? Drop the ones it doesn't. (1.8)
 10. Was the artist-albums `limit` really lowered from 50 in February 2026? (1.4; no design impact.)

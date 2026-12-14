@@ -2,7 +2,7 @@
 
 **Stage:** 2 of 5 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-07)
+**Date:** 2026-12-02 (last updated 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -211,8 +211,14 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 - **FR-PLAY-04 (Start playing)** When the host taps "Start playing", the playlist is created in the host's Spotify account with `public: false` and starts playing on the host's side [D1, D23]. The mechanism is decided in the stage 3 ADR.
   - If "Start playing" fails and is retried, the retry must not create a second playlist: if one was already created, it is reused. *(Derived, approved with this rule.)*
+- **SR-PLAY-07 (starting playback on an inactive phone)** Applies to every playback start the server issues: Start playing (FR-PLAY-04), host transfer (FR-HOST-05), an Extend that starts playback (FR-EXT-02) and their retries. Reason: after the playlist ends, or after a long pause, the host's phone becomes inactive (observed, notes §1.9 T5).
+  - The start is sent without a device. On `404` `NO_ACTIVE_DEVICE`, the server makes **one** `GET /me/player/devices` call. If it lists **exactly one** smartphone, the start is retried once with that device's ID.
+  - Otherwise the host sees: "Open the Spotify app on your phone, then tap Retry here in VibeTogether." That covers an empty list, no smartphone, more than one smartphone, or `404` "Device not found" (seen after a long pause, when the phone can be missing from the device list until the Spotify app is opened). "Retry" repeats the same start, including this step.
+  - The clock doesn't start until Spotify accepts a start (SR-PLAY-02). The session stays in its state until then, so joining and voting don't reopen.
+  - **Accepted trade-off:** if the host presses Play in Spotify instead of Retry in VibeTogether, the music plays but the server doesn't know. The clock stays stopped, joining and voting stay closed, and no End / Extend screen comes when that music ends. The message says to tap Retry in VibeTogether for this reason.
 - **FR-PLAY-05 (Premium)** Premium is detected at the first playback command. On a Premium-required error, a screen offers to transfer the host role. If no Premium host is available, the session continues (voting, playlist) in `playback_blocked` with "Playback needs a host with Spotify Premium" [D21].
-- **SR-PLAY-06 (editing the playing playlist)** During playback, changes only replace tracks that haven't played yet; an extension appends [D23]. (Client behaviour on such edits is to test, definition §14 items 5, 11–13.)
+- **SR-PLAY-06 (editing the playing playlist)** During playback, changes only replace tracks that haven't played yet; an extension appends [D23]. No playback command is needed: the Spotify client picks up such edits within about 1 s, locked or not, without interrupting the playing track (observed, notes §1.9 T1–T3, definition §14 items 5, 11).
+  - **Accepted trade-off: no safety margin before a track change.** A recalculation may edit the playlist at any time, including the last seconds of a track. Only an edit about 11 s before the actual change was tested; the last few seconds are untested. Worst case: the old next track plays, then gets removed, so a track that played isn't in the saved playlist.
 
 - **SR-PLAY-01 (no repeats)** A track never appears twice in the session playlist. A track already played, or already in the playlist outside the part being rebuilt, is never added again by an extension or a recalculation. A recalculation may re-pick tracks from the upcoming part it is replacing (approved 2026-12-07).
 - **SR-PLAY-02 (elapsed playback = clock time)** The server measures elapsed playback in clock time from the last playback start it issued itself (Start playing, host transfer, or an Extend that starts playback, FR-EXT-02). It receives no position reports from the host's app. This is the meaning of "last confirmed playback position" in SR-HOST-09, which is now the general rule [O-16].
@@ -222,11 +228,12 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - When an Extend starts playback from the first new track, the clock **jumps** to the start of the extension: all earlier tracks count as played, even if unheard [O-18]. Reason: the server issued that start, so it knows the position; keeping the old position would leave the clock behind the music (silence with no End / Extend screen), and it is consistent with skips counting as played.
   - Reason: the most common case is a locked host phone, where nothing can report (not even App Remote).
   - **Accepted trade-off:** pauses, skips and time in `playback_blocked` aren't seen and count as played, so the group may get less music than the duration. Extend (FR-EXT-01) compensates.
+  - **Accepted trade-off (Crossfade drift, 2026-12-14):** with Crossfade on in the host's Spotify app, the next track starts about the crossfade length before the previous track's nominal end. The clock counts full durations, so it falls behind the music by that much per track change, about 2 minutes over 60 minutes at 8 s. The End / Extend screen and the close of joining and voting then come late. Until they come, there is silence (Autoplay off) or tracks outside the playlist (Autoplay on). With Crossfade off we expect no drift (not tested). Observed with Crossfade at 8 s and Automix on, notes §1.9.
 - **SR-PLAY-03 (current track at recalculation)** On every recalculation (all SR-RECALC-01 triggers, including host transfers), the server makes **one** `GET /me/player` call, used only to find the track actually playing so it is never replaced (SR-RECALC-03). Elapsed time stays clock time. No polling.
   - If the call fails (429, quota, network), the recalculation is not blocked; it falls back to the clock estimate.
   - A transfer after a token failure makes no call (no token); the SR-HOST-09 estimate applies.
   - If the response has a track from our playlist, that is the current track, **even when paused** (`is_playing` false).
-  - **"Looks finished" exception:** if (a) playback is stopped, (b) it is at the start of the playlist's first track, and (c) by the clock the first track has already passed, the clock estimate is used instead. Reason: user reports say that when a playlist ends without Autoplay, Spotify jumps back to the first track and stops; without this exception the server would treat track 1 as current and rebuild tracks already played. (Unverified; notes §1.7, definition §14 item 14.)
+  - The current track is matched on the **track**, never on the context alone: with Autoplay on, `context` still names our playlist while a foreign track plays (observed, notes §1.9 T5b).
   - If the response is empty, or shows a track that isn't in the session playlist, the clock estimate is used.
   - Depends on the playback ADR (Web API mechanism); see §11.
 - **FR-NOW-01 ("Now playing", host only)** The host's screen shows the current track's cover art (resized only, Terms IV.2.1.ii), track name, artist, a link back to Spotify and Spotify attribution. Reason: Policy §II.5 says no playback of Spotify Content without showing relevant cover art and metadata in the app (our reading, not legal advice; the Policy doesn't address playback happening in the Spotify app). The data source (App Remote locally, or the clock estimate) is decided in the ADR (§11). "Now playing" for all participants is a future idea (§10).
@@ -285,8 +292,11 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - The appended part follows the build rules (§4) for its length, including the duration rule (§4.6) and no repeats (SR-PLAY-01).
 - **FR-EXT-02 (playback check on Extend)** In `playback_blocked`, an Extend **only appends**: no `GET /me/player` call and no playback start, since playback can't work without a Premium host. In `playing` and `finished_playback`, on confirming an Extend the server makes **one** `GET /me/player` call (opening the picker still makes none):
   - A track from our playlist, playing or paused → only append.
-  - "Looks finished" (SR-PLAY-03), or a track that isn't in our playlist (e.g. Autoplay) → append **and start playback from the first new track**.
-  - Empty response or a failed call → decide by the clock estimate: if it has reached the end of the playlist, append and start from the first new track; otherwise only append.
+  - A track that isn't in our playlist (e.g. Autoplay; matched on the track, SR-PLAY-03) → append **and start playback from the first new track**.
+  - Empty response (`204`, nothing playing) → append **and start playback from the first new track**. In the probe, `204` appeared only when nothing was playing: after the playlist ended, and after a long pause (notes §1.9 T5). *(Decided 2026-12-14.)* Reason: with Crossfade drift (SR-PLAY-02), the clock can say the playlist hasn't ended while the music already has, and an append-only Extend would then leave silence through the whole extension.
+  - A failed call (no information) → decide by the clock estimate: if it has reached the end of the playlist, append and start from the first new track; otherwise only append.
+  - **Accepted trade-off:** after a long pause in the middle of the playlist, a `204` also starts the extension, so the unheard tracks are skipped and count as played (consistent with O-18).
+  - If the start fails because the phone is inactive, SR-PLAY-07 applies. The extension stays appended, and the clock stays stopped until a retry is accepted.
   - **Accepted trade-off:** after a long pause, or if the host switched to their own music, the guess can be wrong.
   - Depends on the playback ADR (Web API mechanism); see §11.
   - **Clock effect:** if playback is started, the clock jumps to the start of the extension and all earlier tracks count as played (SR-PLAY-02, O-18). If the clock had stopped at the end of the playlist (`finished_playback`) but the Extend only appends (a track from our playlist is still shown, e.g. the host paused earlier), the clock resumes from the end of the old playlist at the moment the Extend is confirmed. No extra calls. **Accepted trade-off:** the clock may then run a few minutes ahead of the music.
@@ -443,7 +453,7 @@ Items marked *derived* follow from existing rules and were approved on 2026-12-0
 | Development Mode quota exceeded (numbers unpublished, notes §5 item 4) | Treated as transient: retried with backoff; users see that Spotify is busy. | *derived* |
 | `GET /me/player` fails | Recalculation and Extend continue on the clock estimate. | SR-PLAY-03, FR-EXT-02 |
 | Premium-required error at first playback | Offer host transfer; otherwise `playback_blocked`. Clock doesn't start. | D21, SR-PLAY-02 |
-| No available device at first playback | Clock doesn't start; the host can retry "Start playing". | SR-PLAY-02; retry *derived* |
+| Phone inactive or not found at a playback start (first start, host transfer, Extend after the end, after a long pause) | One device lookup and retry; otherwise "Open the Spotify app on your phone, then tap Retry here in VibeTogether". Clock doesn't start until a start is accepted. | SR-PLAY-07, SR-PLAY-02 |
 | Playlist creation fails at "Start playing" | The session stays in `review`; the host can retry; a retry reuses a playlist already created (FR-PLAY-04). | approved 2026-12-07 |
 | A playlist edit fails part-way (e.g. remove succeeded, add failed) | Retried until the playlist matches the build, with a **limited** number of retries so a failing edit doesn't burn the quota (limit and what happens after it: stage 3, §11). Extensions and recalculations never overwrite each other. | SR-CONC-01 |
 | Network loss on a participant's phone | Their writes fail with a visible error and can be retried; the server state is authoritative and the app resyncs on reconnect. Nobody is removed. | *derived* |
@@ -451,8 +461,7 @@ Items marked *derived* follow from existing rules and were approved on 2026-12-0
 | Host not answering | "Take over as host" request flow. | FR-HOST-03 |
 | Non-allowlisted user | Allowlist screen, disconnect, Demo Mode offer. | D25 |
 | Thin pool | Shortfall order. | §4.7 |
-| Playing playlist edited / track replaced / playlist removed from library while playing | Behaviour to test before relying on it. | Definition §14 items 5, 12, 13 |
-| Spotify's state after the playlist ends, or after a long pause | "Looks finished" rule; unverified. | SR-PLAY-03, §14 item 14 |
+| Playing playlist edited / track replaced / playlist removed from library while playing | Observed: edits apply within about 1 s; a replaced playing track keeps playing and its replacement plays next; removing from the library doesn't affect playback. No safety margin before a track change (accepted trade-off). | SR-PLAY-06, SR-RECALC-03, SR-LIFE-03; notes §1.9 |
 | Join attempt after the time has run out | Refused until the host extends. | FR-SES-04 |
 
 ## 6. Non-functional requirements
@@ -525,7 +534,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 | D23 | FR-SES-02, FR-SES-03, FR-SES-08, FR-END-03, SR-PLAY-01, SR-PLAY-06, SR-LIFE-01…04 |
 | D22 (rev.) | FR-HOST-01…08, SR-HOST-09, FR-ACC-03, FR-ACC-04 |
 | D25 | FR-ACC-05, FR-DEMO-01 |
-| D1 | FR-PLAY-04 |
+| D1 | FR-PLAY-04, SR-PLAY-07 |
 | D2 | FR-ACC-02, NFR-SEC-02 |
 | D3 | §10 (veto later) |
 | D5 | SR-FETCH-01 |
@@ -546,6 +555,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - Trim unplayed tracks before saving on a mid-session end (FR-END-03; not retroactive).
 - "Now playing" for all participants (FR-NOW-01).
 - Artist images in the voting list (FR-ART-01).
+- A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage: the server can't read the setting, so the hint would be shown to every host.
 - Manual language correction at artist and track level: any language including varieties, no duplicates, track > artist > auto-detection, stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused (D10, SR-LANG-02).
 
 ## 11. Inputs for stage 3 ADRs
@@ -554,4 +564,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - **Playback mechanism ADR:** FR-EXT-02's `GET /me/player` call on confirming an Extend also needs the Web API mechanism.
 - **Languages:** a track's language is determined in one place (SR-LANG-02), so corrections can be added later without changing the algorithm.
 - **Retries:** the retry limit for failing playlist edits and what happens after it (§5).
+  - Connection-level failures (e.g. a connection closed before the response) are retried **once** for repeatable calls only: `GET`, a `PUT` with the same body, and `DELETE` of playlist items by URI. Appends (`POST /playlists/{id}/items`) are **never** retried blindly: a retry after a lost response could add a track twice. A repeated `DELETE` must run before the recalculation's `POST`, because a recalculation may re-pick a track it removed.
+  - A retried playback start could restart a track that already started. So before retrying a start, the server makes one `GET /me/player`: if the intended track is already playing, the start counts as accepted.
+  - This is general resilience, not a probe finding. The error was seen in the probe's Dart client (notes §1.9), while the server runs on Supabase Edge Functions.
 - **Concurrency (data model / Edge Functions ADR):** how extensions and recalculations are serialised so neither overwrites the other and nothing is computed twice (SR-CONC-01).
