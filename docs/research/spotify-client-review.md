@@ -2,7 +2,7 @@
 
 **Status:** Research note. Input for the future ADR on how our Supabase Edge Functions call Spotify (HTTP client, token handling, OAuth). It is not itself a decision.
 **Reviewed:** [francoborrelli/spotify-react-web-client](https://github.com/francoborrelli/spotify-react-web-client), MIT, React/TypeScript, commit `c48ed78` (2026-07-21). Files read: `src/axios.ts`, `src/utils/spotify/login.ts`, `src/utils/localstorage.ts`, `src/services/artist.ts`.
-**Spotify facts checked:** 2026-12-01, against developer.spotify.com. They live in `docs/spotify-api-notes.md` (source IDs such as S11 or S28 refer to that file; scopes per endpoint are in its section 1.8).
+**Spotify facts checked:** 2026-12-01, against developer.spotify.com. Terminology and the rate-limit facts updated 2026-12-12 (Development Mode is now the Personal tier; S28 and the Dev Mode quota page were replaced by S38). They live in `docs/spotify-api-notes.md` (source IDs such as S11 or S28 refer to that file; scopes per endpoint are in its section 1.8).
 
 We take **ideas only**. No code or UI is copied: the stack is different (browser React vs Deno Edge Functions + Flutter), and the client imitates Spotify's own UI, which Developer Policy §III.11 forbids for us (notes, section 4.1).
 
@@ -12,10 +12,10 @@ We take **ideas only**. No code or UI is copied: the stack is different (browser
 
 | Pattern | What the client does | What we should do in Edge Functions |
 |---------|----------------------|-------------------------------------|
-| Concurrency limit | A global semaphore: at most 3 requests in flight, the rest wait in a FIFO queue (lines 24–44). The slot is released before any retry, so retries don't deadlock the queue. | Same idea, but note the difference: an in-memory limit only holds **inside one function invocation**. Spotify counts the rate limit per app (rolling 30 s, S28) and the Dev Mode quota per developer account (notes 1.1), across all our users and invocations. So: a small per-invocation limit (e.g. 3–5) for fan-out, **and** avoid bursts by design (fetch each participant's data once when they join, not on every screen). |
-| 429 + `Retry-After` | Reads `Retry-After` (seconds, S28), waits, retries **once** only; comment: retrying many times during a cooldown "prolongs the penalty window" (lines 120–132). | Keep: one retry, honour `Retry-After`. Two changes: (1) the client caps the wait at 10 s and floors it at 0.5 s. A server function should not sleep long (function time limits), so if `Retry-After` is longer than a few seconds, **fail fast** with a typed "rate limited, retry after N s" error and let the app or a job retry. (2) Check the body for `"reason": "QUOTA_EXCEEDED"` (notes 1.1): that is the Dev Mode quota, not the short rate limit, and retrying soon won't help. |
+| Concurrency limit | A global semaphore: at most 3 requests in flight, the rest wait in a FIFO queue (lines 24–44). The slot is released before any retry, so retries don't deadlock the queue. | Same idea, but note the difference: an in-memory limit only holds **inside one function invocation**. Spotify counts the rate limit per app ("within a short period of time", S38; the rolling 30 s window of S28 is no longer stated) and the Personal-tier quota per developer account (notes 1.1), across all our users and invocations. So: a small per-invocation limit (e.g. 3–5) for fan-out, **and** avoid bursts by design (fetch each participant's data once when they join, not on every screen). |
+| 429 + `Retry-After` | Reads `Retry-After` (seconds, S28), waits, retries **once** only; comment: retrying many times during a cooldown "prolongs the penalty window" (lines 120–132). | Keep: one retry, honour `Retry-After`. Two changes: (1) the client caps the wait at 10 s and floors it at 0.5 s. A server function should not sleep long (function time limits), so if `Retry-After` is longer than a few seconds, **fail fast** with a typed "rate limited, retry after N s" error and let the app or a job retry. (2) Check the body for `"reason": "QUOTA_EXCEEDED"` (notes 1.1): that is the Personal-tier quota, not the short rate limit, and retrying soon won't help. |
 | 401 → refresh → retry | On 401, gets a new access token with the refresh token, updates the header, replays the request (lines 106–118). | Keep the idea, but **refresh proactively**: store `expires_at = now + expires_in` seconds and refresh when less than ~60 s remain. Treat 401 as a fallback that triggers one refresh and **one** retry. |
-| Response cache | Caches catalog GETs (`/artists`, `/albums`, `/tracks`) for 24 h in IndexedDB; never caches `/me/*` or writes. | Only if we need it. Developer Terms T IV.3.2 allow caching metadata and cover art only as "strictly necessary" for performance, and T IV.3.1.i forbids building databases of Spotify Content (notes 4.3). A per-session cache that is deleted with the session fits; a shared long-lived catalog cache does not. |
+| Response cache | Caches catalog GETs (`/artists`, `/albums`, `/tracks`) for 24 h in IndexedDB; never caches `/me/*` or writes. | Only if we need it. Developer Terms T IV.3.2 allow caching metadata and cover art only as "strictly necessary" for performance, and T IV.3.1 forbids building databases of Spotify Content (notes 4.3). A per-session cache that is deleted with the session fits; a shared long-lived catalog cache does not. |
 
 ### Bugs in that same file that our version must not repeat
 
@@ -68,7 +68,7 @@ What we call, per the decisions updated on 2026-12-01 (`docs/project-definition.
 - **Plus, if the ADR picks Web API playback (2):** `user-modify-playback-state user-read-playback-state`
 - **Or, if the ADR picks App Remote:** `app-remote-control` in the phone-side SDK authorization only.
 
-That is 6–8 scopes against the reviewed client's 17. Tests in our Development Mode app may shrink it further (open questions 8 and 9).
+That is 6–8 scopes against the reviewed client's 17. Tests in our Personal-tier app may shrink it further (open questions 8 and 9).
 
 Still a choice for the ADR: whether the host's playback scopes are requested from everyone up front (simplest, matches host transfer) or only when someone first hosts (fewer scopes for non-hosts, but a second consent screen at the moment a host transfer happens mid-session). The up-front option fits D22 better.
 
