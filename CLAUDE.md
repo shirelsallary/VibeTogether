@@ -1,0 +1,37 @@
+# CLAUDE.md: rules for AI-assisted work on VibeTogether
+
+VibeTogether is an Android app (Flutter + Supabase + Spotify Web API) that builds shared music for a group of friends. Planning documents live in `docs/`; Spotify facts live in `docs/spotify-api-notes.md`.
+
+This file holds the rules every AI tool follows in this repository. It was decided by the project owner on 2026-12-15 (definition §14 item 17) and is also our record, under Spotify Developer Terms IV.4.3, of which AI tools we use and for what (see the end of this file).
+
+## Spotify's guidance for agents
+
+Spotify publishes an agent prompt and a review checklist on its "Build with agents" page: <https://developer.spotify.com/personal/documentation/web-api/tutorials/building-with-ai> (notes source S42). We link to it and don't copy it. What we rely on from it, in our own words (**checked 2026-12-14**; re-check this summary whenever `docs/spotify-api-notes.md` is re-checked):
+
+- Work from the docs and the OpenAPI spec for the app's tier (ours is Personal), and never guess an endpoint or a field.
+- Use Authorization Code or PKCE for user data and Client Credentials only for public catalog data; HTTPS redirect URIs (loopback addresses excepted); only the scopes the app needs.
+- Keep the Client Secret out of chats and client code.
+- On a 429, check for a quota error before retrying; on a 403, tell the user the likely cause.
+- Follow the Developer Terms, including never using Spotify content to train or feed an AI or ML model, and attribute Spotify content.
+- Review generated code against the checklist (authorization, redirect URIs, scopes, tokens, limits, allowlist and Premium, endpoints, playback, errors, Terms). We use it as a PR review checklist for Spotify code (notes §6.2).
+
+## Rules
+
+These rules apply **from 2026-12-15**, not only from 2027-01-07, when the new Developer Terms take effect for existing developers.
+
+1. **No Spotify Content goes into AI tools.** No API responses, no track or artist names taken from Spotify, no Spotify IDs, no cover art, no listening data. Probe output is label-only, and `results.txt` stays on the owner's computer. Documentation, sample materials and API shapes are fine. (Terms IV.4.1)
+2. **Nothing fetched from Spotify goes into the repo.** Test fixtures are invented. Demo data follows requirements SR-DEMO-06 (typed by hand, never fetched or copied from Spotify).
+3. **Secrets never go into a chat, the code or the repo.** That includes the Spotify Client Secret and the Supabase service key; they live in `.env` files and function secrets only.
+4. **Spotify behaviour:** check `docs/spotify-api-notes.md` first. The Personal OpenAPI spec (<https://developer.spotify.com/reference/web-api/open-api-schema-personal.yaml>) is the source of truth for paths, parameters and schemas. Don't guess, and use only endpoints that are in that spec.
+5. **Errors and retries** follow `docs/requirements.md` §11 (Retries) and the error rules it points to. Branch only on structured fields (HTTP status, `reason`, the token endpoint's `error`), never on message text.
+6. **These rules apply from now** (2026-12-15).
+7. **Model training is turned off** in the AI accounts used for this project. (Terms IV.4.2; the project owner checks her own account settings.)
+8. **The app never feeds Spotify Content to an AI or ML model.** (Developer Policy §III.14, Terms IV.2.1.1)
+
+## AI tools used (record for Terms IV.4.3)
+
+| Tool | Used for |
+|------|----------|
+| Claude (claude.ai projects and Claude Code) | Planning documents, research notes, ADRs, code and code review in this repository |
+
+Update this table when a tool is added or its use changes.

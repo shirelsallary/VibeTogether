@@ -2,7 +2,7 @@
 
 **Stage:** 2 of 5 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
+**Date:** 2026-12-02 (last updated 2026-12-15: decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -128,15 +128,34 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 - **FR-ACC-01** Sign up / sign in with an app account; the privacy policy is shown **before** signup (T V.12). It states what data is collected, how it is used and shared, retention periods (definition §9; Appendix A.3), contact, and that session members see which artists a participant voted for and which tracks come from their music (D11). Sign-in method decided in stage 3.
 - **FR-ACC-02** Connect Spotify via Authorization Code flow, server-side; all required scopes requested at first connection (definition §14 item 6).
+  - *(2026-12-15)* The Spotify account is identified by `account_id` from `GET /me` (immutable; notes 1.4). The Spotify user `id` is not stored: no endpoint we call needs it. A playlist's owner carries only `id` (notes 1.4), so a future rule that compares playlist owners with users would need `id` too. The scopes granted, from the token response's `scope` field, are stored with the tokens (used by SR-SPOT-03).
 - **FR-ACC-03** Disconnect Spotify: tokens and Spotify Personal Data deleted immediately and synchronously.
   - *Given* a participant in an active session, *when* they disconnect Spotify, *then* they leave the session, their pool is deleted, they are removed from the "Has this track in their music" group and shown in "Voted for this artist" with "(left)" [D11, D19].
   - *Given* they reconnect later, *when* they rejoin the same session, *then* their data is fetched again.
   - *Given* the disconnecting user is the host, *then* they choose a successor first (FR-HOST-02).
 - **FR-ACC-04** Delete account [D17]; a host must choose a successor first (FR-HOST-02), or ends the session if alone (FR-HOST-07). Deletes the app account, tokens and all the user's data per §3.14; Track sources shows them as "a former participant" (FR-SRC-06).
-- **FR-ACC-06** After Disconnect or Delete account, the app explains how to remove VibeTogether from the user's Spotify connected apps, with a link to Spotify's account page if one is available (definition §9; §14 item 7). Deleting our tokens does not revoke the app on Spotify's side.
+- **FR-ACC-06** After Disconnect or Delete account, the app explains how to remove VibeTogether from the user's Spotify connected apps, with a link to Spotify's connected-apps page, https://www.spotify.com/account/apps/ (definition §9; §14 item 7; notes 1.5; confirmed by the project owner on 2026-12-15 to open the list of connected apps). Deleting our tokens does not revoke the app on Spotify's side, and no revoke endpoint was found on the pages read.
 - **SR-TOKEN-02 (token storage)** Tokens are encrypted at rest, unreadable by clients, and used only by Edge Functions [D15]. They are kept until Disconnect, Spotify's 6-month expiry, or 30 days without participating in a session (creating or joining) [D15, D16].
-- **SR-TOKEN-01 (refresh failures)** Only a **definitive** refresh failure (Spotify rejects the refresh token, e.g. `invalid_grant` after the user revoked access) counts as a disconnect: the participant leaves the session as in D19 (pool deleted, shown as "(left)", out of the denominator) and can rejoin after reconnecting. **Transient** failures (network loss, 5xx, 429) never remove anyone; they are retried. See §5, "expired or revoked token". A host's definitive failure follows FR-HOST-06.
-- **FR-ACC-05** Not on the allowlist: a 403 on the first data fetch shows the allowlist screen, disconnects Spotify (tokens deleted at once) and offers Demo Mode [D25].
+- **SR-TOKEN-01 (refresh failures)** *(revised 2026-12-15, notes 1.5, 1.10)* Only a **definitive** failure counts as a disconnect: the participant leaves the session as in D19 (pool deleted, shown as "(left)", out of the denominator) and can rejoin after reconnecting. A host's definitive failure follows FR-HOST-06. Definitive means one of:
+  - `invalid_grant` for the refresh token **still stored** for that user. After an `invalid_grant`, the server re-reads the stored token: if it changed, another refresh won the race (Spotify rotates refresh tokens, and `invalid_grant` also means "already replaced"), so the new token is used and nothing is definitive.
+  - A second `401` on an API call right after a successful renew (Spotify: renew and retry once, then reauthorize).
+  - **Never definitive:** `invalid_client` (our credentials are wrong: tokens kept, app-wide flag with its own reason, SR-SPOT-02); network loss, timeouts, `5xx` and `429` from the token endpoint or the API (tokens kept, retried per §11). See §5.
+- **SR-TOKEN-03 (one refresh at a time; Disconnect wins)** *(2026-12-15)* At most one token refresh runs per user at a time; a request that waits for it uses its result instead of sending the old refresh token again. A refresh result is written only if the token record it started from still exists unchanged; otherwise it is discarded. So Disconnect, Delete account and the cleanup job (SR-DATA-02, SR-DATA-03) stay immediate, and a refresh already in flight can't write tokens back. The mechanism (lock or compare-and-swap) is a stage 3 ADR (§11).
+- **FR-ACC-05** Not on the allowlist: a 403 that SR-SPOT-01 classifies as "not on the allowlist" (on the first data fetch or later in use) shows the allowlist screen, disconnects Spotify (tokens deleted at once) and offers Demo Mode [D25]. The screen tells the user to connect again once the app owner has added them. *(Revised 2026-12-15: a 403 alone no longer means "not on the allowlist".)*
+- **SR-SPOT-01 (classifying a 403)** *(2026-12-15)* A 403 has several documented causes (allowlist, the owner's Premium, a missing scope, the user's Premium or the device for player commands) and no structured field tells them apart (notes 1.10). For a 403 on a non-player call:
+  1. **App-wide check:** the server requests a fresh Client Credentials token (no caching) and makes one catalog call that costs one quota unit. If that call gets a 403, the problem is app-wide (most likely the owner's Premium has lapsed): SR-SPOT-02, and nobody is disconnected.
+  2. **Safety net:** if the check passes but two or more different users got a 403 on a non-player call within a few minutes (window set in the ADR), users see a generic "Spotify isn't available for VibeTogether right now" message instead of the allowlist screen, and nobody is disconnected.
+  3. Otherwise the 403 means "not on the allowlist" (FR-ACC-05).
+  - Probe test: a Client Credentials token gets `200` on a catalog call in our Personal-tier app (definition §14 item 20). **Accepted, untested risk:** the owner-Premium-lapsed case itself can't be tested.
+- **SR-SPOT-02 (app-wide flag)** *(2026-12-15)* An app-wide problem sets a flag in the database for **5 minutes** (initial value, to be verified), logged with its reason. While it is on, the server returns a typed "app unavailable" error and every user sees a message. The next 403 after it expires runs SR-SPOT-01 again. Two reasons:
+  - **Owner Premium / app-wide 403** (SR-SPOT-01 step 1): no requests are sent to Spotify.
+  - **`invalid_client`** from any token request ("invalid_client: check the client secret"): only token requests are blocked (refresh, login, Client Credentials); calls with still-valid access tokens continue.
+- **SR-SPOT-03 (403 on a player command)** *(2026-12-15)* The server first calls `GET /me/player` with the host's token. If that also gets a 403, SR-SPOT-01 applies. If it succeeds: when the stored scopes (FR-ACC-02) lack `user-modify-playback-state`, the host is asked to reconnect; otherwise the host sees "Playing needs Spotify Premium on the host's account, or the device doesn't accept commands" (the two can't be told apart) and FR-PLAY-05 applies.
+- **FR-ACC-07 (Spotify connection not completed)** *(2026-12-15)* No tokens are stored in any of these cases:
+  1. **`access_denied`** (the user declined): explain that VibeTogether needs Spotify access, with Try again and Demo Mode.
+  2. **Any other failure** (`invalid_scope`, `server_error`, `state` missing or mismatched, the user closed the page, no callback): a generic "Couldn't connect to Spotify" message with Try again; the reason is logged. A user who comes back without a result sees "Connect Spotify" again.
+  3. **A repeated callback** (the code was already exchanged) for a user who is already connected: ignored; it never disconnects anyone.
+  - Technical details (state storage, expiry) are in the stage 3 ADR (§11).
 
 ### 3.2 Sessions and joining [D12, D20, D23]
 
@@ -158,7 +177,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 ### 3.3 Participant data fetch [D5]
 
 - **SR-FETCH-01** On joining (and on rejoining after a reconnect), the backend fetches for this session only: top tracks for the three time ranges (short, medium, long term; up to 50 each) and recently played (up to 50) (notes §1.4). Top artists are **not** fetched (no artist images, FR-ART-01). Results are de-duplicated into the participant's pool.
-- **SR-FETCH-02** A 403 on this first fetch means the user is not on the allowlist (FR-ACC-05). Transient failures are retried (SR-TOKEN-01, §5); the participant's pool counts once fetched (SR-POOL-01).
+- **SR-FETCH-02** *(revised 2026-12-15)* A 403 on this first fetch is classified by SR-SPOT-01: "not on the allowlist" (FR-ACC-05) only after the Client Credentials check and the safety net; otherwise it is the app-wide flag (SR-SPOT-02) and nobody is disconnected. Transient failures are retried per §11 (SR-TOKEN-01, §5); the participant's pool counts once fetched (SR-POOL-01).
 - **SR-FETCH-03** The shared artist list contains exactly the artists with at least one track in the session pool [D20]; it updates live for everyone as pools arrive (Supabase Realtime).
 
 - **SR-POOL-01 (pool counts from joining)** A participant's pool counts fully in every build from the moment it has been fetched, before they tap "Done voting": for overlap, as tracks of voted artists, and as fallback [O-6]. Votes and language selections still count only after "Done voting".
@@ -210,13 +229,14 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 ### 3.8 Playback and Premium [D1, D21, D23]
 
 - **FR-PLAY-04 (Start playing)** When the host taps "Start playing", the playlist is created in the host's Spotify account with `public: false` and starts playing on the host's side [D1, D23]. The mechanism is decided in the stage 3 ADR.
-  - If "Start playing" fails and is retried, the retry must not create a second playlist: if one was already created, it is reused. *(Derived, approved with this rule.)*
+  - If "Start playing" fails and is retried, the retry must not create a second playlist: if one was already created **and the server knows its ID**, it is reused. *(Derived, approved with this rule.)*
+  - *(2026-12-15)* If the response to the create call is lost, the server does **not** search for the playlist. The host sees that an extra playlist may have been created in their library and can be deleted, and taps Retry. Reason: finding it needs `playlist-read-private`, read access to every user's private playlists, which costs too much for a rare case in the MVP. Can be revisited after the MVP.
 - **SR-PLAY-07 (starting playback on an inactive phone)** Applies to every playback start the server issues: Start playing (FR-PLAY-04), host transfer (FR-HOST-05), an Extend that starts playback (FR-EXT-02) and their retries. Reason: after the playlist ends, or after a long pause, the host's phone becomes inactive (observed, notes §1.9 T5).
   - The start is sent without a device. On `404` `NO_ACTIVE_DEVICE`, the server makes **one** `GET /me/player/devices` call. If it lists **exactly one** smartphone, the start is retried once with that device's ID.
   - Otherwise the host sees: "Open the Spotify app on your phone, then tap Retry here in VibeTogether." That covers an empty list, no smartphone, more than one smartphone, or `404` "Device not found" (seen after a long pause, when the phone can be missing from the device list until the Spotify app is opened). "Retry" repeats the same start, including this step.
   - The clock doesn't start until Spotify accepts a start (SR-PLAY-02). The session stays in its state until then, so joining and voting don't reopen.
   - **Accepted trade-off:** if the host presses Play in Spotify instead of Retry in VibeTogether, the music plays but the server doesn't know. The clock stays stopped, joining and voting stay closed, and no End / Extend screen comes when that music ends. The message says to tap Retry in VibeTogether for this reason.
-- **FR-PLAY-05 (Premium)** Premium is detected at the first playback command. On a Premium-required error, a screen offers to transfer the host role. If no Premium host is available, the session continues (voting, playlist) in `playback_blocked` with "Playback needs a host with Spotify Premium" [D21].
+- **FR-PLAY-05 (Premium)** Premium is detected at the first playback command. On a Premium-required error, a screen offers to transfer the host role. *(2026-12-15: Spotify gives no separate Premium error; "Premium-required" means a 403 that SR-SPOT-03 attributes to Premium or the device.)* If no Premium host is available, the session continues (voting, playlist) in `playback_blocked` with "Playback needs a host with Spotify Premium" [D21].
 - **SR-PLAY-06 (editing the playing playlist)** During playback, changes only replace tracks that haven't played yet; an extension appends [D23]. No playback command is needed: the Spotify client picks up such edits within about 1 s, locked or not, without interrupting the playing track (observed, notes §1.9 T1–T3, definition §14 items 5, 11).
   - **Accepted trade-off: no safety margin before a track change.** A recalculation may edit the playlist at any time, including the last seconds of a track. Only an edit about 11 s before the actual change was tested; the last few seconds are untested. Worst case: the old next track plays, then gets removed, so a track that played isn't in the saved playlist.
 
@@ -237,6 +257,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - If the response is empty, or shows a track that isn't in the session playlist, the clock estimate is used.
   - Depends on the playback ADR (Web API mechanism); see §11.
 - **FR-NOW-01 ("Now playing", host only)** The host's screen shows the current track's cover art (resized only, Terms IV.2.1.2: "You may adjust the size of metadata or cover art as necessary"), track name, artist, a link back to Spotify and Spotify attribution. Reason: Policy §II.5 says no playback of Spotify Content without showing relevant cover art and metadata in the app (our reading, not legal advice; the Policy doesn't address playback happening in the Spotify app). The data source (App Remote locally, or the clock estimate) is decided in the ADR (§11). "Now playing" for all participants is a future idea (§10).
+  - *(2026-12-15)* Album cover URLs are stored only for the session and deleted with it; if an image fails to load, a placeholder is shown. Playlist image URLs are never stored (they expire in less than a day, notes 1.6). A later test session checks whether covers still load after a few hours; if they expire quickly, a re-fetch on load failure is added.
 
 ### 3.9 Recalculation [D20, S2]
 
@@ -446,20 +467,25 @@ Items marked *derived* follow from existing rules and were approved on 2026-12-0
 
 | Case | Required behaviour | Source |
 |---|---|---|
-| Access token expired | Refreshed server-side; invisible to users. | D15 |
-| Refresh token rejected (e.g. `invalid_grant`) | Definitive: the participant leaves as on disconnect; a host follows FR-HOST-06. | SR-TOKEN-01 |
-| Transient Spotify failure (network, 5xx) | Retried; never removes anyone. | SR-TOKEN-01 |
-| 429 rate limiting | Transient: retried, honouring `Retry-After` when present. | SR-TOKEN-01; `Retry-After` *derived* |
-| Personal-tier quota exceeded (formerly Development Mode quota; numbers unpublished, notes §5 item 4) | Treated as transient: retried with backoff; users see that Spotify is busy. | *derived* |
+| Access token expired | Refreshed server-side about a minute before expiry; invisible to users. A `401` triggers one renew and one retry; a second `401` is definitive (SR-TOKEN-01). | D15, SR-TOKEN-01 |
+| Refresh token rejected (`invalid_grant`) | Definitive only for the refresh token still stored; a lost refresh race uses the new token. Definitive: the participant leaves as on disconnect; a host follows FR-HOST-06. | SR-TOKEN-01, SR-TOKEN-03 |
+| `invalid_client` from any token request | Never disconnects anyone: tokens kept; app-wide flag that blocks token requests only. | SR-TOKEN-01, SR-SPOT-02 |
+| Transient Spotify failure (network, 5xx) | Retried only for repeatable calls (§11); appends and playlist creation are never retried blindly. Never removes anyone. | SR-TOKEN-01, §11 |
+| 429 rate limiting (no `reason`) | Up to 3 retries, each only if `Retry-After` is at most 5 s, with at most 10 s of waiting per logical operation; otherwise a typed "rate limited, retry after N s" error and the user can tap Retry. The app adds no automatic retries. Never removes anyone. | §11 (decided 2026-12-15) |
+| Personal-tier quota exceeded (429 with `reason` `QUOTA_EXCEEDED`; numbers unpublished, notes §5 item 4) | **Never retried automatically** (Spotify's rule, notes 1.10); users see that Spotify is busy and can retry later. Never removes anyone. | §11 (revised 2026-12-15) |
 | `GET /me/player` fails | Recalculation and Extend continue on the clock estimate. | SR-PLAY-03, FR-EXT-02 |
 | Premium-required error at first playback | Offer host transfer; otherwise `playback_blocked`. Clock doesn't start. | D21, SR-PLAY-02 |
 | Phone inactive or not found at a playback start (first start, host transfer, Extend after the end, after a long pause) | One device lookup and retry; otherwise "Open the Spotify app on your phone, then tap Retry here in VibeTogether". Clock doesn't start until a start is accepted. | SR-PLAY-07, SR-PLAY-02 |
-| Playlist creation fails at "Start playing" | The session stays in `review`; the host can retry; a retry reuses a playlist already created (FR-PLAY-04). | approved 2026-12-07 |
+| Playlist creation fails at "Start playing" | The session stays in `review`; the host can retry; a retry reuses a playlist already created if its ID is known; if the response was lost, the host is told an extra playlist may exist (FR-PLAY-04). | approved 2026-12-07, revised 2026-12-15 |
 | A playlist edit fails part-way (e.g. remove succeeded, add failed) | Retried until the playlist matches the build, with a **limited** number of retries so a failing edit doesn't burn the quota (limit and what happens after it: stage 3, §11). Extensions and recalculations never overwrite each other. | SR-CONC-01 |
 | Network loss on a participant's phone | Their writes fail with a visible error and can be retried; the server state is authoritative and the app resyncs on reconnect. Nobody is removed. | *derived* |
 | Network loss on the host's phone | Playback continues in Spotify; the server clock keeps running; others can use "Take over as host" (case 2). | SR-PLAY-02, FR-HOST-03 |
 | Host not answering | "Take over as host" request flow. | FR-HOST-03 |
-| Non-allowlisted user | Allowlist screen, disconnect, Demo Mode offer. | D25 |
+| Non-allowlisted user | Allowlist screen, disconnect, Demo Mode offer, once SR-SPOT-01 classifies the 403 as allowlist. | D25, SR-SPOT-01 |
+| App-wide 403 (e.g. the owner's Premium lapsed) | App-wide flag for 5 minutes: no Spotify calls, every user sees a message, nobody disconnected. | SR-SPOT-01, SR-SPOT-02 |
+| 403 on a player command | `GET /me/player` check, then reconnect (missing scope) or the Premium / device message. | SR-SPOT-03, FR-PLAY-05 |
+| Spotify consent declined or connection not completed | No tokens stored; Try again (and Demo Mode for a decline); a repeated callback never disconnects. | FR-ACC-07 |
+| Cover image fails to load | Placeholder. | FR-NOW-01 |
 | Thin pool | Shortfall order. | §4.7 |
 | Playing playlist edited / track replaced / playlist removed from library while playing | Observed: edits apply within about 1 s; a replaced playing track keeps playing and its replacement plays next; removing from the library doesn't affect playback. No safety margin before a track change (accepted trade-off). | SR-PLAY-06, SR-RECALC-03, SR-LIFE-03; notes §1.9 |
 | Join attempt after the time has run out | Refused until the host extends. | FR-SES-04 |
@@ -482,7 +508,7 @@ Security and privacy rules are **mandatory** [O-8].
 | NFR-TEST-01 | Every feature has tests; CI runs format, analyze and tests. | Definition §12 |
 | NFR-SCALE-01 | Sessions of up to **6** participants: the app owner plus up to 5 allowlisted users (Spotify's Personal tier, formerly Development Mode; the owner doesn't count toward the limit, confirmed in the Dashboard 2026-12-14, notes §1.1). A sixth participant is only possible when the owner takes part. If Spotify starts counting the owner, the extra user gets the existing "not on the allowlist" screen (D25). *(Revised 2026-12-14: was 5.)* | Definition §4 |
 | NFR-PERF-01 | **Deferred:** speed targets (e.g. real-time update latency) are set during implementation, after measuring what the Spotify and Supabase calls allow [O-8]. | O-8 |
-| NFR-A11Y-01 | Accessibility minimums from the start: system text scaling respected, text contrast at least 4.5:1, screen-reader labels on every control, tap targets at least 48 dp, and no state shown by colour alone. Checked with widget tests. | O-19 |
+| NFR-A11Y-01 | Accessibility minimums from the start: system text scaling respected, text contrast at least 4.5:1, screen-reader labels on every control, tap targets at least 48 dp, and no state shown by colour alone. *(Added 2026-12-15, notes 4.5:)* essential icons at least 3:1 contrast; the system reduce-motion setting is honoured, with at most three flashes per second; a disabled button says why it is disabled. Checked with widget tests. | O-19 |
 
 ## 7. Testing strategy (requirements level)
 
@@ -533,9 +559,9 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 | D21 | §2.1 `playback_blocked`, FR-PLAY-05, FR-SES-03 |
 | D23 | FR-SES-02, FR-SES-03, FR-SES-08, FR-END-03, SR-PLAY-01, SR-PLAY-06, SR-LIFE-01…04 |
 | D22 (rev.) | FR-HOST-01…08, SR-HOST-09, FR-ACC-03, FR-ACC-04 |
-| D25 | FR-ACC-05, FR-DEMO-01 |
+| D25 | FR-ACC-05, SR-SPOT-01, SR-SPOT-02, FR-DEMO-01 |
 | D1 | FR-PLAY-04, SR-PLAY-07 |
-| D2 | FR-ACC-02, NFR-SEC-02 |
+| D2 | FR-ACC-02, FR-ACC-07, SR-TOKEN-01, SR-TOKEN-03, SR-SPOT-03, NFR-SEC-02 |
 | D3 | §10 (veto later) |
 | D5 | SR-FETCH-01 |
 | D6, D8, D18 | FR-DEMO-01…08, SR-DEMO-06 |
@@ -556,6 +582,8 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - "Now playing" for all participants (FR-NOW-01).
 - Artist images in the voting list (FR-ART-01).
 - A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage: the server can't read the setting, so the hint would be shown to every host.
+- Remind each user a few days before their Spotify connection reaches 180 days (notes 1.5). UI/UX stage. *(2026-12-15)*
+- When someone becomes host and their connection would expire during the session, ask them to reconnect first. UI/UX stage. *(2026-12-15)*
 - Manual language correction at artist and track level: any language including varieties, no duplicates, track > artist > auto-detection, stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused (D10, SR-LANG-02).
 
 ## 11. Inputs for stage 3 ADRs
@@ -563,8 +591,18 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - **Playback mechanism ADR:** SR-PLAY-03 needs a server-side `GET /me/player` call at recalculation, which exists only with the Web API mechanism; with App Remote the server has no such call. FR-NOW-01's data source (App Remote locally, or the clock estimate) is decided there too. SR-PLAY-02 (clock time) holds either way.
 - **Playback mechanism ADR:** FR-EXT-02's `GET /me/player` call on confirming an Extend also needs the Web API mechanism.
 - **Languages:** a track's language is determined in one place (SR-LANG-02), so corrections can be added later without changing the algorithm.
+- **Spotify facts for every ADR:** notes §6.1 (recorded 2026-12-15): error handling on structured fields only, OAuth callback rules, refresh-token rotation, playlist `snapshot_id` merging, `null` player items, image URL expiry, the consent screen's app name and description, the Android SDK licences.
+- **Retries (decided 2026-12-15; this is the single statement of the rule, the research note points here):**
+  - **Rate-limit `429`** (no `reason`): up to **3** retries, each only if `Retry-After` is at most **5 s**, with at most **10 s** of total waiting per logical operation. Otherwise the Edge Function returns a typed "rate limited, retry after N s" error. 5 s and 10 s are initial values: the ADR checks them against the window before a track change (track changes came 7 to 9 s early with Crossfade, notes §1.9), and implementation tests confirm them.
+  - **Quota `429`** (`QUOTA_EXCEEDED`): never retried automatically.
+  - **`5xx` and network failures:** retried only for repeatable calls, as below.
+  - **The app adds no automatic retries of its own;** only the user's Retry tries again.
+  - **Before an append:** the server reads the playlist to see what is already there. If the probe shows that `GET /playlists/{id}` returns the items of the owner's private playlist without `playlist-read-private` (definition §14 item 20), that call is used and the scope list stays at 4 always-on scopes (plus 2 for Web API playback); otherwise `playlist-read-private` is added, with its reason recorded in the PR that adds it.
 - **Retries:** the retry limit for failing playlist edits and what happens after it (§5).
   - Connection-level failures (e.g. a connection closed before the response) are retried **once** for repeatable calls only: `GET`, a `PUT` with the same body, and `DELETE` of playlist items by URI. Appends (`POST /playlists/{id}/items`) are **never** retried blindly: a retry after a lost response could add a track twice. A repeated `DELETE` must run before the recalculation's `POST`, because a recalculation may re-pick a track it removed.
   - A retried playback start could restart a track that already started. So before retrying a start, the server makes one `GET /me/player`: if the intended track is already playing, the start counts as accepted.
   - This is general resilience, not a probe finding. The error was seen in the probe's Dart client (notes §1.9), while the server runs on Supabase Edge Functions.
-- **Concurrency (data model / Edge Functions ADR):** how extensions and recalculations are serialised so neither overwrites the other and nothing is computed twice (SR-CONC-01).
+- **Concurrency (data model / Edge Functions ADR):** how extensions and recalculations are serialised so neither overwrites the other and nothing is computed twice (SR-CONC-01). Input: Remove Items and reorder merge by `snapshot_id` (up to 20 changes old), Add Items always applies to the latest version, so remove by URI (notes §1.6).
+- **Tokens (data model / Edge Functions ADR):** one refresh per user and "Disconnect wins" (SR-TOKEN-03): lock or compare-and-swap on the token record; the re-read after `invalid_grant` (SR-TOKEN-01). Stored per connection: `account_id`, tokens, expiry, granted scopes (FR-ACC-02).
+- **403 handling (Edge Functions ADR):** the Client Credentials check (SR-SPOT-01): which catalog call, chosen so that no Spotify ID or other Spotify Content has to be stored in the repo (CLAUDE.md rule 2); the safety-net window; the app-wide flag's storage and its 5-minute initial value (SR-SPOT-02).
+- **OAuth callback (Edge Functions ADR):** `state` stored, compared and rejected before the code exchange, and deleted either way; a repeated callback never disconnects (FR-ACC-07).
