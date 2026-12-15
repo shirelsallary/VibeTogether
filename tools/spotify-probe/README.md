@@ -63,6 +63,8 @@ When you're done, type `quit`. `results.txt` stays on your computer: report only
 | `me` | 1 | Test (c): `GET /me`; logs only whether `account_id` and `id` are present |
 | `public-test` | 5 | Test (d): a new playlist with `public: false` (plus A1), `GET`, `PUT /playlists/{id}` with `public: false`, `GET`; logs the status codes and the `public` value each time |
 | `public-unfollow` | 4 | Test (e): a new playlist with `public: false` (plus A1), `DELETE /me/library` with its URI, `GET`; logs the status codes and the `public` value |
+| `collab-test` | 3 | Test (f), part 1: a new playlist with `collaborative: true` and `public: false` (plus A1), `GET`; logs the status codes and the `public` and `collaborative` values |
+| `collab-unset` | 2 (6 on `403`) | Test (f), part 2: one `PUT /playlists/{id}` on the test (f) playlist with `collaborative: false` and `public: true`, `GET`. If that `PUT` returns `403`: `PUT` with `collaborative: false`, `GET`, then `PUT` with `public: true`, `GET`. Same logging |
 | `order`, `tracks`, `note`, `calls` | 0 | Local only |
 
 ## Run sheet
@@ -113,3 +115,12 @@ On 2026-12-15 a playlist created with `public: false` came out public (notes §1
 3. Re-run test (a) on a truly private playlist. Keep the probe running (it still knows the playlist from step 1's `setup`). In the Spotify app, make "VibeTogether probe test" private by hand. Then `read-playlist`. Report the "playlist-read-private granted" line (must be `no`), the status of `GET /playlists/{id}`, the `public=` value (must be `false`, or the change didn't take and the result doesn't answer (a)), whether `items` came back, and the paging line.
 
 `results.txt` gets labels, status codes and the `public` field only.
+
+## Test (f), 2026-12-15: does a collaborative playlist stay off the profile?
+
+Tests (d) and (e) showed that `public: false` is ignored (notes §1.9). Spotify's playlist concepts page says a collaborative playlist can't be public (notes §1.6, S22). Test (f) checks whether `collaborative: true` keeps a playlist private, and whether it can be made public again at session end. It needs `setup` first, for A1.
+
+1. `collab-test`. Report the `POST /me/playlists` status and the `public` and `collaborative` lines (create response and `GET`). Then look at "VibeTogether probe (test f)" in the Spotify app: public or private? Does it appear on your public profile?
+2. `collab-unset`. It sends one `PUT /playlists/{id}` with `collaborative: false` and `public: true`. The same page says changing a playlist between collaborative and public returns `403`, so if that `PUT` returns `403`, the probe at once tries two separate `PUT`s, first `collaborative: false`, then `public: true`, with a `GET` after each. Report every `PUT` status and every `public` and `collaborative` line. Then check the app and your profile again. One run answers whether session end needs one call or two.
+
+`results.txt` gets labels, status codes and the `public` and `collaborative` fields only.
