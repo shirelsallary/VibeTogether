@@ -110,5 +110,6 @@ On 2026-12-15 a playlist created with `public: false` came out public (notes §1
 
 1. `setup`, then `public-test`. Report the `public` lines (after create, after `PUT`) and the status codes. Then look at the playlist "VibeTogether probe (test d)" in the Spotify app: public or private?
 2. `public-unfollow`. Report the `public` lines and the `DELETE /me/library` status. Then check whether "VibeTogether probe (test e)" appears on your public Spotify profile.
+3. Re-run test (a) on a truly private playlist. Keep the probe running (it still knows the playlist from step 1's `setup`). In the Spotify app, make "VibeTogether probe test" private by hand. Then `read-playlist`. Report the "playlist-read-private granted" line (must be `no`), the status of `GET /playlists/{id}`, the `public=` value (must be `false`, or the change didn't take and the result doesn't answer (a)), whether `items` came back, and the paging line.
 
 `results.txt` gets labels, status codes and the `public` field only.

@@ -881,8 +881,6 @@ Commands (each Spotify call is counted):
     }
   }
 
-  /// Test (c), definition §14 item 20: does `GET /me` carry `account_id`?
-  /// Logs which fields exist, never their values.
   /// Test (d), definition §14: is `public: false` applied on create, and
   /// after `PUT /playlists/{id}` with `public: false`? Logs status codes and
   /// the `public` field only. Check the playlist in the Spotify app after.
@@ -961,6 +959,8 @@ Commands (each Spotify call is counted):
     if (result.ok) _log.write('  public $when = ${result.json?['public']}');
   }
 
+  /// Test (c), definition §14 item 20: does `GET /me` carry `account_id`?
+  /// Logs which fields exist, never their values.
   Future<void> _me() async {
     final result = await api.call('GET', '/me', template: 'GET /me');
     if (!result.ok) return;
