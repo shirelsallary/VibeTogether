@@ -1,6 +1,6 @@
 # ADR 0001: Playback mechanism (Web API Player endpoints vs App Remote)
 
-**Status:** Proposed. The project owner decides (CLAUDE.md rule 9). Nothing below is decided until she picks an option in the PR review; the "Decision" section then records her choice.
+**Status:** Accepted (decided by the project owner on 2026-12-15, CLAUDE.md rule 9). §8 records the decision. §2–§5 are kept as they were proposed, so the reasoning stays visible.
 **Date:** 2026-12-15
 **Stage:** 3 (Architecture & data model), first ADR
 **Inputs:** [`requirements.md`](../requirements.md) §11, SR-PLAY-02, SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-PLAY-04, FR-PLAY-05, FR-EXT-02, FR-NOW-01, SR-SPOT-01…03, FR-HOST-05; [`spotify-api-notes.md`](../spotify-api-notes.md) §1.7, §1.9, §1.10, §2, §3, §6.1; [`research/spotify-client-review.md`](../research/spotify-client-review.md) §3 (scopes); [`project-definition.md`](../project-definition.md) D1, D2, D7, D22; [`architecture-principles.md`](../architecture-principles.md) §3, §5, §7 item 4, §8.
@@ -195,7 +195,7 @@ Working names; `docs/design.md` brings them together and settles conflicts (prin
 ### 6.2 App (Flutter, Dart)
 
 - The app does not know the mechanism. It calls our backend through the playback part of the backend interface (working name `PlaybackGateway`, principles §3.3), which returns the same typed outcomes (`Started`, `NeedsSpotifyOpen`, `NeedsReconnect`, `NeedsPremiumHost`, `AppUnavailable`, `RateLimited(retryAfter)`…). The Supabase implementation calls the Edge Function; the Demo Mode implementation simulates playback with the accelerated clock (definition §10). No Spotify package in the app.
-- "Now playing" (if §5 question 4 goes as recommended) uses a pure core function `currentTrackAt(now, lastStart, playlist)` with the injected `Clock`.
+- "Now playing" (§8 item 4) uses a pure core function `currentTrackAt(now, lastStart, playlist)` with the injected `Clock`.
 
 ### 6.3 With option B or C
 
@@ -311,11 +311,19 @@ sequenceDiagram
 
 ## 8. Decision
 
-*To be filled in when the project owner decides (§5 questions 1–4).*
+Decided by the project owner on 2026-12-15.
+
+1. **Mechanism: option A**, Web API Player endpoints called from Edge Functions with the host's token. Reason (§3): the recalculation that most needs the current track (SR-PLAY-03) is triggered by another participant while the host's phone is usually locked, and only a server-side call can see the player then. A is also the only option the probe tested (notes §1.9). Option C (App Remote for "Now playing" only) can be added later behind the interface (§6) if the clock-based "Now playing" turns out to be a problem.
+2. **Playback scopes: requested up front from everyone.** Every user grants 6 scopes at the first connection: the 4 always-on scopes plus `user-modify-playback-state` and `user-read-playback-state`. Any participant can then become host at any time (D22), and a takeover never shows a consent screen. `app-remote-control` is not requested.
+3. **"No active device" is recognised by HTTP status only.** A `404` on a start sent **without** `device_id` leads to the one `GET /me/player/devices` lookup. A `404` on the retry **with** `device_id` leads to "Open the Spotify app on your phone, then tap Retry here in VibeTogether." Reason: `NO_ACTIVE_DEVICE` isn't documented anywhere. No error schema in the Personal spec has a `reason` field, and the spec doesn't list `404` for `PUT /me/player/play` (notes §1.10, S55). If Spotify changed or dropped that value, a rule that depends on it would make SR-PLAY-07 stop working without any error. A misleading message in the rare case of an unrelated `404` is the smaller risk. This also follows CLAUDE.md rule 5 (branch only on structured fields). SR-PLAY-07 now says "On `404`" instead of "On `404` `NO_ACTIVE_DEVICE`".
+4. **"Now playing" is computed on the host's phone.** It uses the same pure clock function as the server's estimate (working name `currentTrackAt`, with the injected `Clock`), fed with the last accepted start and the playlist. It makes no Spotify calls. The cover is the URL stored for that track. It is replaced by the fresh image when a recalculation's `GET /me/player` returned our track. Where the shared function physically lives (Dart, TypeScript or both) is decided in the later core-placement ADR (principles §7 item 1).
+5. **All seven derived points in §5 are approved as written.**
+
+**Applied in this PR (§4.1):** requirements FR-PLAY-04, SR-PLAY-03, SR-PLAY-07, FR-NOW-01, FR-EXT-02 and §11. Research note §3 (scopes). Architecture principles §3.1, §3.3, §5 (Adapter row) and §7 item 4. Definition D1, D2, §13 and §14 item 6.
 
 ## 9. Consequences
 
-*Written for the recommended option A; rewritten if another option is chosen.*
+*For option A, as decided.*
 
 - **Positive:** every requirement holds as written and was tested by the probe; the app stays free of Spotify code (web Demo build stays possible, D7); one place (`PlaybackStarter`) owns the inactive-phone logic; no new dependency.
 - **Negative:** the host sometimes has to open Spotify and tap Retry (SR-PLAY-07); "Now playing" follows the clock and drifts with Crossfade (SR-PLAY-02); two extra scopes; a pressed Play in Spotify is invisible to the server (accepted in SR-PLAY-07).
@@ -332,5 +340,5 @@ sequenceDiagram
 ## 11. Deliberate trade-offs
 
 - **YAGNI over a live player:** no App Remote and no polling for "Now playing"; the clock estimate is accepted (SR-PLAY-02). Revisit if testing shows the drift bothers hosts.
-- **One status, not an undocumented `reason`** for the device step (if §5 question 3 goes as recommended): an occasional extra devices lookup in exchange for not depending on an undocumented value.
+- **One status, not an undocumented `reason`** for the device step (§8 item 3): an occasional extra devices lookup in exchange for not depending on an undocumented value.
 - **No app-side playback abstraction for App Remote** beyond `PlaybackGateway`: there is no second app-side implementation today (principles §2).
