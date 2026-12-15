@@ -348,11 +348,13 @@ By the project owner, same probe app (definition §14 items 4 and 20). `results.
 
 | Test | Result |
 |------|--------|
-| (d) New playlist with `public: false` (plus A1), then `PUT /playlists/{id}` with `public: false` | After the `PUT`, the Spotify app still showed "VibeTogether probe (test d)" as **public**. (The exact `public` lines were not reported.) |
+| (d) New playlist with `public: false` (plus A1), then `PUT /playlists/{id}` with `public: false` | Create → `201`, create response `public=false`. `GET` after create → `200`, `public=true`. `PUT /playlists/{id}` with `public: false` → `200`. `GET` after the `PUT` → `200`, `public=true`. The Spotify app still showed "VibeTogether probe (test d)" as **public**. So the `PUT` returns `200` and silently changes nothing. |
 | (e) New playlist with `public: false` (plus A1), then `DELETE /me/library` with its URI | Create response: `public=false`. `GET` right after: `public=true`. `DELETE /me/library` → `200`. `GET` after: `public=true`. The playlist **still appears on the owner's public profile**. |
 | (a) rerun: the setup playlist made private **by hand** in the Spotify app, then `GET /playlists/{id}` with a token **without** `playlist-read-private` (granted scopes confirmed) | `200`; `public=false`; items returned, 6 of 6 (`limit=100`, `next=null`). So `GET` reports `public` correctly, and a truly private playlist is readable without `playlist-read-private`. The caveat on (a) above is resolved. |
 
 **What this shows:** Spotify ignores `public: false` when the app writes it, on create and via `PUT /playlists/{id}`; the create response misreports it (`false` while the playlist is public); and removing the playlist from the library does not take it off the public profile. A private setting made by hand in the app does stick, and `GET` reports it. The docs (S22, S24) describe the opposite of the first two points.
+
+**Rule for our code (from tests (d) and (e)):** never trust a `2xx` status or the create response for `public`. A `200` from `PUT /playlists/{id}` does not mean the change took effect, and the create response can say `false` for a public playlist. Only a `GET /playlists/{id}` afterwards shows the real value.
 
 ### 1.10 Errors, retries and HTTP conventions (2026-12-14)
 
