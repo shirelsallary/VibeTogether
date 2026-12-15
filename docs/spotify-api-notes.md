@@ -335,7 +335,7 @@ By the project owner, on the Personal-tier probe app (definition §14 item 20). 
 
 | Test | Result |
 |------|--------|
-| (a) `GET /playlists/{id}` on the owner's own playlist, token **without** `playlist-read-private` (granted scopes confirmed) | `200`. `items` present (`tracks` absent); `items` is a paging object: `limit=100`, `offset=0`, `total=6`, `next=null`, 6 entries returned. So the read works without the scope, for up to 100 items. |
+| (a) `GET /playlists/{id}` on the owner's own playlist, token **without** `playlist-read-private` (granted scopes confirmed) | `200`. `items` present (`tracks` absent); `items` is a paging object: `limit=100`, `offset=0`, `total=6`, `next=null`, 6 entries returned. So the read works without the scope, for up to 100 items. **Caveat:** this playlist was public at the time (last row), so reading a truly private playlist without the scope is not yet shown. |
 | (b) Client Credentials: `POST /api/token`, then `GET /search` with a made-up query and `limit=1` | `200`, `200`. The app-wide check (requirements SR-SPOT-01) works on a Personal-tier app. |
 | (c) `GET /me` | `200`; `account_id` present: yes; `id` present: yes. |
 | **New finding:** the test playlist was created with `"public": false` (checked in the probe code) | `GET /playlists/{id}` returned `public=true`, and the Spotify app on the phone showed it as public (its menu offered "make private"). The docs say `false` means private (S22, S24). Spotify Community threads report the same bug for years, on create and sometimes on change; they are user reports, not a Spotify source. Probe tests (d) and (e) follow; D23 is at risk until then. |
