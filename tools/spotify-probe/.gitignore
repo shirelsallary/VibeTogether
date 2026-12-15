@@ -2,3 +2,5 @@
 results.txt
 *.log
 .dart_tool/
+# Client secret for the client-credentials mode. Never commit it.
+client_secret.txt

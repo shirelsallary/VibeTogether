@@ -5,6 +5,14 @@
 // gets labels (A1, R1, E1...), status codes and player fields only: no
 // track names, IDs, device names or tokens.
 //
+// Two extra modes (definition §14 item 20):
+// - `dart run bin/probe.dart client-credentials`: test (b), no user login.
+//   Asks for the client secret with hidden input (or reads
+//   SPOTIFY_CLIENT_SECRET or a local, gitignored client_secret.txt); logs
+//   HTTP status codes only.
+// - SPOTIFY_PROBE_SCOPES overrides the requested scopes (test (a) checks
+//   that playlist-read-private is NOT among the granted ones).
+//
 // See README.md for how to run it and docs/spotify-api-notes.md for results.
 
 import 'dart:async';
@@ -20,7 +28,9 @@ const _accountsHost = 'accounts.spotify.com';
 const _apiBase = 'https://api.spotify.com/v1';
 const _resultsFile = 'results.txt';
 
-const _scopes = [
+/// Requested by default. playlist-read-private is deliberately absent, so
+/// `read-playlist` (test (a)) runs on the default set.
+const _defaultScopes = [
   'user-top-read',
   'playlist-modify-private',
   'playlist-modify-public',
@@ -29,6 +39,21 @@ const _scopes = [
   'user-library-modify',
   'user-follow-modify',
 ];
+
+/// Local file the client-credentials mode may read the secret from. It is
+/// gitignored and never printed.
+const _clientSecretFile = 'client_secret.txt';
+
+/// A made-up search query for test (b). Only the HTTP status matters.
+const _madeUpQuery = 'vibetogether probe zqxjv';
+
+/// The scopes to request: SPOTIFY_PROBE_SCOPES (space-separated) if set,
+/// otherwise [_defaultScopes].
+List<String> _requestedScopes() {
+  final override = Platform.environment['SPOTIFY_PROBE_SCOPES']?.trim();
+  if (override == null || override.isEmpty) return _defaultScopes;
+  return override.split(RegExp(r'\s+'));
+}
 
 /// Labels in the order they are taken from the top tracks.
 const _originalLabels = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'];
@@ -39,7 +64,7 @@ const _extensionLabels = ['E1', 'E2'];
 /// to act.
 const _minTrackMs = 90 * 1000;
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final clientId = Platform.environment['SPOTIFY_CLIENT_ID'];
   if (clientId == null || clientId.isEmpty) {
     stderr.writeln(
@@ -50,7 +75,11 @@ Future<void> main() async {
   }
 
   final log = ResultLog(File(_resultsFile));
-  final auth = Auth(clientId);
+  if (args.isNotEmpty && args.first == 'client-credentials') {
+    await clientCredentialsCheck(clientId, log);
+    return;
+  }
+  final auth = Auth(clientId, log);
   try {
     await auth.login();
   } on ProbeException catch (e) {
@@ -63,7 +92,9 @@ Future<void> main() async {
   final androidVersion = _ask('Android version: ');
   log.header(spotifyAppVersion, androidVersion);
 
-  final probe = Probe(SpotifyApi(auth, log), log);
+  log.write('Requested scopes: ${_requestedScopes().join(' ')}');
+  log.write('Granted scopes: ${auth.grantedScopes.join(' ')}');
+  final probe = Probe(SpotifyApi(auth, log), log, auth);
   print('Logged in. Type "help" for commands.');
   await probe.loop();
   log.write('Run ended. Spotify calls: ${probe.api.callCount}');
@@ -86,12 +117,20 @@ class ResultLog {
   final File _file;
 
   void header(String spotifyVersion, String androidVersion) {
-    final now = DateTime.now();
-    _append('');
-    _append('=== Spotify playback probe run, ${now.toIso8601String()} ===');
+    _start('Spotify playback probe run');
     _append('Spotify app version: ${_sanitize(spotifyVersion)}');
     _append('Android version: ${_sanitize(androidVersion)}');
   }
+
+  void _start(String title) {
+    final now = DateTime.now();
+    _append('');
+    _append('=== $title, ${now.toIso8601String()} ===');
+  }
+
+  /// Header for a run without the playback questions (client-credentials
+  /// mode).
+  void headerOnly(String title) => _start(title);
 
   void write(String line) {
     final stamped = '[${_time()}] ${_sanitize(line)}';
@@ -119,9 +158,14 @@ class ResultLog {
 
 /// Authorization Code with PKCE on a loopback redirect. No client secret.
 class Auth {
-  Auth(this._clientId);
+  Auth(this._clientId, this._log);
   final String _clientId;
+  final ResultLog _log;
   final _http = HttpClient();
+
+  /// The scopes Spotify granted, from the token response's `scope` field.
+  /// Scope names are not sensitive, so they are logged.
+  List<String> grantedScopes = const [];
 
   String? _accessToken;
   String? _refreshToken;
@@ -145,7 +189,7 @@ class Auth {
       'code_challenge_method': 'S256',
       'code_challenge': challenge,
       'state': state,
-      'scope': _scopes.join(' '),
+      'scope': _requestedScopes().join(' '),
     });
     print('Opening the Spotify consent page in your browser...');
     print('If it does not open, copy this URL into the browser:');
@@ -239,6 +283,12 @@ class Auth {
     _refreshToken = (json['refresh_token'] as String?) ?? _refreshToken;
     final expiresIn = json['expires_in'] as int;
     _expiresAt = DateTime.now().add(Duration(seconds: expiresIn));
+    final scope = json['scope'] as String?;
+    if (scope != null) {
+      grantedScopes = scope.split(' ').where((x) => x.isNotEmpty).toList();
+    } else if (grantedScopes.isEmpty) {
+      _log.write('Token response has no scope field.');
+    }
   }
 
   static Future<void> _openBrowser(Uri url) async {
@@ -266,6 +316,90 @@ class Auth {
       length,
       (_) => chars[random.nextInt(chars.length)],
     ).join();
+  }
+}
+
+/// Test (b), definition §14 item 20: a Client Credentials token and one
+/// `GET /search` with a made-up query and limit 1. Logs HTTP status codes
+/// (and the token endpoint's error code) only: no response body is decoded
+/// for the search, printed or stored. The client secret is never printed.
+Future<void> clientCredentialsCheck(String clientId, ResultLog log) async {
+  final secret = _readClientSecret();
+  if (secret == null) {
+    stderr.writeln('No client secret given.');
+    exitCode = 64;
+    return;
+  }
+  log.headerOnly('Client Credentials check (definition §14 item 20 (b))');
+  final http = HttpClient();
+  try {
+    final tokenRequest = await http.postUrl(
+      Uri.https(_accountsHost, '/api/token'),
+    );
+    final basic = base64.encode(utf8.encode('$clientId:$secret'));
+    tokenRequest.headers
+      ..set(HttpHeaders.authorizationHeader, 'Basic $basic')
+      ..contentType = ContentType('application', 'x-www-form-urlencoded');
+    tokenRequest.write('grant_type=client_credentials');
+    final tokenResponse = await tokenRequest.close();
+    final tokenBody = await tokenResponse.transform(utf8.decoder).join();
+    if (tokenResponse.statusCode != 200) {
+      final error = _tryDecode(tokenBody)?['error'];
+      log.write(
+        'POST /api/token (client_credentials) -> '
+        '${tokenResponse.statusCode}${error is String ? ' ($error)' : ''}',
+      );
+      return;
+    }
+    log.write('POST /api/token (client_credentials) -> 200');
+    final token =
+        (jsonDecode(tokenBody) as Map<String, dynamic>)['access_token']
+            as String;
+
+    final searchUri = Uri.parse('$_apiBase/search').replace(
+      queryParameters: {'q': _madeUpQuery, 'type': 'track', 'limit': '1'},
+    );
+    final search = await http.getUrl(searchUri);
+    search.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    final searchResponse = await search.close();
+    // Drain without decoding: only the status is recorded.
+    await searchResponse.drain<void>();
+    final retryAfter = searchResponse.headers.value('retry-after');
+    log.write(
+      'GET /search (made-up query, type=track, limit=1) -> '
+      '${searchResponse.statusCode}'
+      '${retryAfter != null ? ' Retry-After: $retryAfter s' : ''}',
+    );
+  } on IOException catch (e) {
+    log.write('Network error: ${e.runtimeType}');
+  } finally {
+    http.close(force: true);
+  }
+  print('Results are in $_resultsFile. Report the status codes only.');
+}
+
+/// The client secret, never from code or the repo: SPOTIFY_CLIENT_SECRET if
+/// set, else the local, gitignored [_clientSecretFile], else a hidden
+/// prompt (echo off). The prompt is the recommended way: a secret typed into
+/// a PowerShell command line is saved in the PSReadLine history file.
+String? _readClientSecret() {
+  final fromEnv = Platform.environment['SPOTIFY_CLIENT_SECRET']?.trim();
+  if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
+  final file = File(_clientSecretFile);
+  if (file.existsSync()) {
+    final fromFile = file.readAsStringSync().trim();
+    if (fromFile.isNotEmpty) return fromFile;
+  }
+  if (!stdin.hasTerminal) return null;
+  stdout.write('Client secret (input hidden): ');
+  final echo = stdin.echoMode;
+  stdin.echoMode = false;
+  try {
+    final typed = (stdin.readLineSync() ?? '').trim();
+    return typed.isEmpty ? null : typed;
+  } finally {
+    stdin.echoMode = echo;
+    stdout.writeln();
   }
 }
 
@@ -351,9 +485,10 @@ class PlayerState {
 /// The test session: the labelled tracks, the playlist and its order as the
 /// probe changed it.
 class Probe {
-  Probe(this.api, this._log);
+  Probe(this.api, this._log, this._auth);
   final SpotifyApi api;
   final ResultLog _log;
+  final Auth _auth;
 
   final _tracks = <String, Track>{};
   final _order = <Track>[];
@@ -377,6 +512,9 @@ Commands (each Spotify call is counted):
   unfollow              remove the playlist from your library (1 call)
   refollow              add the playlist back to your library (1 call)
   new-playlist          fresh private playlist with the current order (2 calls)
+  read-playlist         test (a): GET /playlists/{id}, logs only whether items
+                        came back and how they are paged (1 call)
+  me                    test (c): GET /me, logs only which ID fields exist (1 call)
   order                 show the playlist order (no call)
   tracks                show label -> track name, on screen only (no call)
   note <text>           write an observation to results.txt (no call)
@@ -451,6 +589,10 @@ Commands (each Spotify call is counted):
         await _library('PUT');
       case 'new-playlist':
         await _createPlaylist(List.of(_order));
+      case 'read-playlist':
+        await _readPlaylist();
+      case 'me':
+        await _me();
       case 'order':
         print(_order.map((t) => t.label).join(' '));
       case 'tracks':
@@ -689,6 +831,58 @@ Commands (each Spotify call is counted):
       '/me/library',
       template: '$method /me/library (test playlist URI)',
       query: {'uris': _playlistUri!},
+    );
+  }
+
+  /// Test (a), definition §14 item 20: can `GET /playlists/{id}` read the
+  /// owner's own private playlist without playlist-read-private, and are
+  /// the items paged? Logs presence, counts and paging fields only.
+  Future<void> _readPlaylist() async {
+    _requirePlaylist();
+    final hasReadScope = _auth.grantedScopes.contains('playlist-read-private');
+    _log.write(
+      'Test (a): playlist-read-private granted: ${hasReadScope ? 'yes' : 'no'}'
+      '${hasReadScope ? ' (result does not answer test (a))' : ''}',
+    );
+    final result = await api.call(
+      'GET',
+      '/playlists/$_playlistId',
+      template: 'GET /playlists/{id} (test playlist)',
+    );
+    if (!result.ok) return;
+    final json = result.json ?? const <String, dynamic>{};
+    final items = json['items'];
+    _log.write(
+      '  public=${json['public']} items key: '
+      '${json.containsKey('items') ? 'yes' : 'no'}, '
+      'tracks key: ${json.containsKey('tracks') ? 'yes' : 'no'}',
+    );
+    if (items is Map<String, dynamic>) {
+      final page = items['items'];
+      _log.write(
+        '  items is a paging object: limit=${items['limit']} '
+        'offset=${items['offset']} total=${items['total']} '
+        'next=${items['next'] == null ? 'null' : 'present'} '
+        'entries returned=${page is List ? page.length : 'none'} '
+        '(playlist holds ${_order.length})',
+      );
+    } else if (items is List) {
+      _log.write('  items is a plain list: ${items.length} entries');
+    } else {
+      _log.write('  items: ${items == null ? 'absent or null' : 'other type'}');
+    }
+  }
+
+  /// Test (c), definition §14 item 20: does `GET /me` carry `account_id`?
+  /// Logs which fields exist, never their values.
+  Future<void> _me() async {
+    final result = await api.call('GET', '/me', template: 'GET /me');
+    if (!result.ok) return;
+    final json = result.json ?? const <String, dynamic>{};
+    String has(String key) =>
+        json[key] is String && (json[key] as String).isNotEmpty ? 'yes' : 'no';
+    _log.write(
+      '  account_id present: ${has('account_id')}, id present: ${has('id')}',
     );
   }
 
