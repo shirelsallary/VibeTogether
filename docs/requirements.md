@@ -2,7 +2,7 @@
 
 **Stage:** 2 of 5 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-15: §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
+**Date:** 2026-12-02 (last updated 2026-12-15: D23 revised (public playlist during the session): FR-PLAY-04, FR-HOST-06, SR-LIFE-01…03; §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -228,9 +228,9 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 ### 3.8 Playback and Premium [D1, D21, D23]
 
-- **FR-PLAY-04 (Start playing)** When the host taps "Start playing", the playlist is created in the host's Spotify account with `public: false` and starts playing on the host's side [D1, D23]. The mechanism is decided in the stage 3 ADR.
+- **FR-PLAY-04 (Start playing)** When the host taps "Start playing", the playlist is created in the host's Spotify account, with the host's chosen name and `public: false`, and starts playing on the host's side [D1, D23]. *(2026-12-15, D23 revised:* Spotify ignores `public: false`, so the playlist is public and on the host's profile during the session; this is accepted. `public: false` is still sent, so the playlist is private if Spotify fixes that. Notes §1.9.) The mechanism is decided in the stage 3 ADR.
   - If "Start playing" fails and is retried, the retry must not create a second playlist: if one was already created **and the server knows its ID**, it is reused. *(Derived, approved with this rule.)*
-  - *(2026-12-15)* If the response to the create call is lost, the server does **not** search for the playlist. The host sees that an extra playlist may have been created in their library and can be deleted, and taps Retry. Reason: finding it needs `playlist-read-private`, read access to every user's private playlists, which costs too much for a rare case in the MVP. Can be revisited after the MVP.
+  - *(2026-12-15)* If the response to the create call is lost, the server does **not** search for the playlist. The host sees that an extra playlist may have been created in their library (and, since D23's 2026-12-15 revision, on their profile) and can be deleted, and taps Retry. Reason: finding it needs `playlist-read-private`, read access to every user's private playlists, which costs too much for a rare case in the MVP. Can be revisited after the MVP.
 - **SR-PLAY-07 (starting playback on an inactive phone)** Applies to every playback start the server issues: Start playing (FR-PLAY-04), host transfer (FR-HOST-05), an Extend that starts playback (FR-EXT-02) and their retries. Reason: after the playlist ends, or after a long pause, the host's phone becomes inactive (observed, notes §1.9 T5).
   - The start is sent without a device. On `404` `NO_ACTIVE_DEVICE`, the server makes **one** `GET /me/player/devices` call. If it lists **exactly one** smartphone, the start is retried once with that device's ID.
   - Otherwise the host sees: "Open the Spotify app on your phone, then tap Retry here in VibeTogether." That covers an empty list, no smartphone, more than one smartphone, or `404` "Device not found" (seen after a long pause, when the phone can be missing from the device list until the Spotify app is opened). "Retry" repeats the same start, including this step.
@@ -294,7 +294,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - If the estimate passes the end of the playlist, the session goes to `finished_playback` and the new host sees End / Extend.
   - Elapsed playback is clock time, as everywhere (SR-PLAY-02), so a pause on the old host's side counts as played time.
   - **Accepted trade-off:** if the old host had paused, some tracks nobody heard are treated as played. A skipped unheard track is preferred over a track playing twice.
-  - **Known limitation:** with the token gone, the old host's save/remove toggle can't be applied, so their playlist stays in their account as it is (private, without the final name).
+  - **Known limitation:** with the token gone, the old host's save/remove toggle can't be applied, so their playlist stays in their account as it is (public and on their profile since D23's 2026-12-15 revision, without the description).
 - **FR-HOST-07 (lone host)** If the host is alone (SR-START-02 denominator: "(left)" participants don't count), leaving, disconnecting Spotify or deleting the account **ends the session** through the normal end flow [D12]: the save/remove toggle is applied first, then tokens are deleted if they are disconnecting [O-12].
   - The app first confirms: "You're the only one here. Leaving ends the session."
   - A lone host's definitive token failure also ends the session, with the FR-HOST-06 limitation.
@@ -329,9 +329,9 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 ### 3.12 Playlist lifecycle and "My playlists" [D23, D24]
 
-- **SR-LIFE-01 (during the session)** The playlist is private (`public: false`) from creation to session end [D23].
-- **SR-LIFE-02 (save toggle on)** At session end the playlist gets its name, is made public, gets the description "Created with VibeTogether · <date> · <N> participants" (N = everyone who took part up to that point), and only its link is stored [D23, D24].
-- **SR-LIFE-03 (save toggle off)** At session end the playlist is removed from the host's library (`DELETE /me/library` with the playlist URI; to test, definition §14 item 2) [D23].
+- **SR-LIFE-01 (during the session)** ~~The playlist is private (`public: false`) from creation to session end.~~ *(Revised 2026-12-15:)* The playlist is created with `public: false` and the host's chosen name. Spotify ignores `public: false` (on create, via `PUT` and with `collaborative: true`; notes §1.9), so the playlist is public and appears on the host's profile during the session; this is accepted. The app never relies on the create response or a `2xx` status for `public`: only a `GET /playlists/{id}` shows the real value [D23].
+- **SR-LIFE-02 (save toggle on)** At session end the playlist gets its name, is made public (`PUT /playlists/{id}` with `public: true`, then a `GET` to confirm; *2026-12-15*), gets the description "Created with VibeTogether · <date> · <N> participants" (N = everyone who took part up to that point), and only its link is stored [D23, D24].
+- **SR-LIFE-03 (save toggle off)** At session end the playlist is removed from the host's library (`DELETE /me/library` with the playlist URI) [D23]. *(2026-12-15:)* the playlist leaves the host's public profile a few minutes later, not at once (notes §1.9, test (e)).
 - **SR-LIFE-04** Every session end applies the toggle: End session (FR-END-02), lone host leaving (FR-HOST-07) and 12-hour inactivity (SR-END-04), as long as the host's token works. *(Derived for inactivity.)* Without a working token the playlist stays as it is (FR-HOST-06 limitation).
 - **FR-MYPL-01 ("My playlists")** Each user sees links to all saved playlists from sessions they participated in (as host or not), showing only playlist name, date and participant count, never who participated [D24].
   - Stored: the playlist link + app account IDs of participants *(wording clarified 2026-12-15)*, used only to decide who sees the entry. Exactly one link per session: after a host transfer, the session's latest saved playlist; if the last host chose not to save, the previous host's saved playlist [D24].
@@ -557,7 +557,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 | D19 | FR-ACC-03, FR-SES-07, FR-SRC-04…06 |
 | D20 | FR-VOTE-*, SR-VOTE-03, SR-START-*, FR-START-*, SR-RECALC-*, SR-BUILD-11, -20, -21 |
 | D21 | §2.1 `playback_blocked`, FR-PLAY-05, FR-SES-03 |
-| D23 | FR-SES-02, FR-SES-03, FR-SES-08, FR-END-03, SR-PLAY-01, SR-PLAY-06, SR-LIFE-01…04 |
+| D23 | FR-SES-02, FR-SES-03, FR-SES-08, FR-PLAY-04, FR-HOST-06, FR-END-03, SR-PLAY-01, SR-PLAY-06, SR-LIFE-01…04 |
 | D22 (rev.) | FR-HOST-01…08, SR-HOST-09, FR-ACC-03, FR-ACC-04 |
 | D25 | FR-ACC-05, SR-SPOT-01, SR-SPOT-02, FR-DEMO-01 |
 | D1 | FR-PLAY-04, SR-PLAY-07 |
