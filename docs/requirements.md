@@ -1,8 +1,8 @@
 # VibeTogether: Requirements
 
-**Stage:** 2 of 5 (Requirements)
+**Stage:** 2 of 6 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-15: D23 revised (public playlist during the session): FR-PLAY-04, FR-HOST-06, SR-LIFE-01…03; §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
+**Date:** 2026-12-02 (last updated 2026-12-15: stage order: every "UI/UX stage" reference now means stage 4 (definition §13): FR-SES-02, FR-EXT-01, the Track sources wording note, §10; D23 follow-ups (definition §14 item 21): FR-ACC-01, FR-SES-03, FR-SES-06, FR-SES-08, SR-LIFE-02; D23 revised (public playlist during the session): FR-PLAY-04, FR-HOST-06, SR-LIFE-01…03; §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -126,7 +126,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 ### 3.1 Accounts and Spotify connection [D2, D15, D17, D25]
 
-- **FR-ACC-01** Sign up / sign in with an app account; the privacy policy is shown **before** signup (T V.12). It states what data is collected, how it is used and shared, retention periods (definition §9; Appendix A.3), contact, and that session members see which artists a participant voted for and which tracks come from their music (D11). Sign-in method decided in stage 3.
+- **FR-ACC-01** Sign up / sign in with an app account; the privacy policy is shown **before** signup (T V.12). It states what data is collected, how it is used and shared, retention periods (definition §9; Appendix A.3), contact, and that session members see which artists a participant voted for and which tracks come from their music (D11). *(2026-12-15, D23:)* It also states that the session playlist, built from participants' listening data, is public on the host's Spotify profile during the session. Sign-in method decided in stage 3.
 - **FR-ACC-02** Connect Spotify via Authorization Code flow, server-side; all required scopes requested at first connection (definition §14 item 6).
   - *(2026-12-15)* The Spotify account is identified by `account_id` from `GET /me` (immutable; notes 1.4; present in the probe run of 2026-12-15, notes §1.9). The Spotify user `id` is not stored: no endpoint we call needs it. A playlist's owner carries only `id` (notes 1.4), so a future rule that compares playlist owners with users would need `id` too. The scopes granted, from the token response's `scope` field, are stored with the tokens (used by SR-SPOT-03).
 - **FR-ACC-03** Disconnect Spotify: tokens and Spotify Personal Data deleted immediately and synchronously.
@@ -161,16 +161,16 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 - **FR-SES-01** Joining a session requires a connected Spotify account [O-10, resolved]. A "listener without Spotify" role is out of scope for the MVP (§10).
 
-- **FR-SES-02 (duration)** The host sets the session duration at creation: `MIN_SESSION_MINUTES = 15` to `MAX_SESSION_MINUTES = 180`, in `DURATION_STEP_MINUTES = 5` steps, default `DEFAULT_SESSION_MINUTES = 60`. Same picker style as Extend (decided in UI/UX). Extend-only afterwards [D23].
+- **FR-SES-02 (duration)** The host sets the session duration at creation: `MIN_SESSION_MINUTES = 15` to `MAX_SESSION_MINUTES = 180`, in `DURATION_STEP_MINUTES = 5` steps, default `DEFAULT_SESSION_MINUTES = 60`. Same picker style as Extend (decided in the UI/UX stage, stage 4). Extend-only afterwards [D23].
 
-- **FR-SES-03 (create)** An allowlisted user with Spotify connected and not in another active session can create a session. The button carries the note "Hosting requires Spotify Premium" [D21]. The host sets the duration (FR-SES-02) and the "Save the playlist to my library" toggle, with a playlist name if it is on [D23].
+- **FR-SES-03 (create)** An allowlisted user with Spotify connected and not in another active session can create a session. The button carries the note "Hosting requires Spotify Premium" [D21]. The host sets the duration (FR-SES-02), a playlist name and the "Save the playlist to my library" toggle [D23]. *(2026-12-15:)* the name is always required, whether the toggle is on or off, because the playlist carries it on the host's profile from playback start (SR-LIFE-01).
 - **FR-SES-04 (join window)** Participants join with a typed code or a QR code. Joining, language selection, voting and "Done voting" are open before playback starts and as long as the session has playback time left by the clock (SR-PLAY-02). Once the time runs out they are closed until the host extends; after an Extend they open again [O-7].
   - *Given* the clock has passed the end of the playlist, *when* someone opens the join code, *then* joining is refused with a message that the session is waiting for the host to extend.
   - Once the time has run out, the disabled Extend message is only "No more tracks to add." (nobody can join at that point); before that it stays as in FR-EXT-01.
   - **Accepted trade-offs:** if the time has run out and the pool can't fill 5 more minutes, the host can only end the session. If the clock is ahead of the music (e.g. after a pause), joining and voting close slightly before the music really ends.
-- **FR-SES-08 (save setting)** The host can change the save toggle and the playlist name at any time until session end; nothing reaches Spotify until the end [O-21]. After a host transfer the new host has the same right (D22).
+- **FR-SES-08 (save setting)** The host can change the save toggle and the playlist name at any time until session end [O-21]. *(2026-12-15, D23:)* the playlist is created at playback start with the name set at that moment. A later name change reaches Spotify only at session end (in the one `PUT` of SR-LIFE-02, if the toggle is on), not at once. **Accepted trade-off:** the host's profile may show the earlier name until then. After a host transfer the new host has the same right (D22).
 - **FR-SES-05 (one active session)** A user can be in only one active session [D20].
-- **FR-SES-06 (consent notice)** On joining, a notice states: "Session members will see which artists you voted for and which tracks come from your music." [D11]
+- **FR-SES-06 (consent notice)** On joining, a notice states: "Session members will see which artists you voted for and which tracks come from your music." [D11] *(2026-12-15, D23:)* The join screen also has one line saying that the session playlist is visible on the host's Spotify profile during the session, e.g. "The session playlist is visible on the host's Spotify profile during the session." Final wording is for the UI/UX stage.
 - **FR-SES-07 (leave)** Any participant can leave at any time. Leaving changes nothing in the playlist; their votes, language selections and pool keep counting until session end [D19]. A host leaves via FR-HOST-02 or FR-HOST-07.
 - The join code is valid until session end and deleted with the session data (definition §9).
 
@@ -305,7 +305,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 - **FR-EXT-01 (Extend)** Host only. Available in every state where the host's token works: `playing`, `playback_blocked`, `finished_playback`. Not while updates are paused (§2.4) [O-3].
   - Applies immediately: new tracks are **appended at the end**; the upcoming part is not touched. Whether playback is also started is decided by FR-EXT-02.
   - An extension **increases the session duration** by the minutes the host chose, or by the minutes actually added if the pool couldn't fill them, so the next recalculation (duration minus elapsed) can't delete it.
-  - Lengths: `DURATION_STEP_MINUTES = 5` steps, from 5 to `MAX_EXTENSION_MINUTES = 60` per extension. Repeatable. No undo (extend-only, D23). Picker style (e.g. a wheel) and placement are for the UI/UX stage.
+  - Lengths: `DURATION_STEP_MINUTES = 5` steps, from 5 to `MAX_EXTENSION_MINUTES = 60` per extension. Repeatable. No undo (extend-only, D23). Picker style (e.g. a wheel) and placement are for the UI/UX stage (stage 4).
   - The picker offers only lengths the **remaining eligible pool** can fill (pool tracks in the selected languages not already in the playlist), computed when the host opens it. No Spotify calls (durations are already known).
   - *Given* the pool changed meanwhile, *when* the host confirms, *then* as much as possible is added (SR-BUILD-62) and the confirmation states the minutes actually added.
   - *Given* less than 5 minutes are available, *then* the button is disabled with "No more tracks to add. New participants who join will add tracks."
@@ -330,7 +330,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 ### 3.12 Playlist lifecycle and "My playlists" [D23, D24]
 
 - **SR-LIFE-01 (during the session)** ~~The playlist is private (`public: false`) from creation to session end.~~ *(Revised 2026-12-15:)* The playlist is created with `public: false` and the host's chosen name. Spotify ignores `public: false` (on create, via `PUT` and with `collaborative: true`; notes §1.9), so the playlist is public and appears on the host's profile during the session; this is accepted. The app never relies on the create response or a `2xx` status for `public`: only a `GET /playlists/{id}` shows the real value [D23].
-- **SR-LIFE-02 (save toggle on)** At session end the playlist gets its name, is made public (`PUT /playlists/{id}` with `public: true`, then a `GET` to confirm; *2026-12-15*), gets the description "Created with VibeTogether · <date> · <N> participants" (N = everyone who took part up to that point), and only its link is stored [D23, D24].
+- **SR-LIFE-02 (save toggle on)** At session end the playlist gets its name, is made public (`PUT /playlists/{id}` with `public: true`, then a `GET` to confirm; *2026-12-15*; if the `GET` still shows `public=false`, the `PUT` is retried **once** and checked with another `GET`; if it is still not public, the host sees "We couldn't make the playlist public. You can do it in the Spotify app.", because D24 links only work for participants on a public playlist; the outcome is logged either way), gets the description "Created with VibeTogether · <date> · <N> participants" (N = everyone who took part up to that point), and only its link is stored [D23, D24].
 - **SR-LIFE-03 (save toggle off)** At session end the playlist is removed from the host's library (`DELETE /me/library` with the playlist URI) [D23]. *(2026-12-15:)* the playlist leaves the host's public profile a few minutes later, not at once (notes §1.9, test (e)).
 - **SR-LIFE-04** Every session end applies the toggle: End session (FR-END-02), lone host leaving (FR-HOST-07) and 12-hour inactivity (SR-END-04), as long as the host's token works. *(Derived for inactivity.)* Without a working token the playlist stays as it is (FR-HOST-06 limitation).
 - **FR-MYPL-01 ("My playlists")** Each user sees links to all saved playlists from sessions they participated in (as host or not), showing only playlist name, date and participant count, never who participated [D24].
@@ -347,7 +347,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 - **FR-SRC-05** A participant who disconnected Spotify is removed from the second group and listed with "(left)" in the first.
 - **FR-SRC-06** A participant who deleted their account is shown as "a former participant" in the first group and removed from the second.
 - **FR-SRC-07** Demo Mode shows the same button with persona names.
-- UI wording ("in their music" vs. other) is decided in UI design; it must not call the pool the user's "library".
+- UI wording ("in their music" vs. other) is decided in the UI/UX stage (stage 4); it must not call the pool the user's "library".
 
 ### 3.14 Data lifecycle and deletion [definition §9, D15, D16, D17]
 
@@ -557,7 +557,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 | D19 | FR-ACC-03, FR-SES-07, FR-SRC-04…06 |
 | D20 | FR-VOTE-*, SR-VOTE-03, SR-START-*, FR-START-*, SR-RECALC-*, SR-BUILD-11, -20, -21 |
 | D21 | §2.1 `playback_blocked`, FR-PLAY-05, FR-SES-03 |
-| D23 | FR-SES-02, FR-SES-03, FR-SES-08, FR-PLAY-04, FR-HOST-06, FR-END-03, SR-PLAY-01, SR-PLAY-06, SR-LIFE-01…04 |
+| D23 | FR-ACC-01, FR-SES-02, FR-SES-03, FR-SES-06, FR-SES-08, FR-PLAY-04, FR-HOST-06, FR-END-03, SR-PLAY-01, SR-PLAY-06, SR-LIFE-01…04 |
 | D22 (rev.) | FR-HOST-01…08, SR-HOST-09, FR-ACC-03, FR-ACC-04 |
 | D25 | FR-ACC-05, SR-SPOT-01, SR-SPOT-02, FR-DEMO-01 |
 | D1 | FR-PLAY-04, SR-PLAY-07 |
@@ -581,9 +581,9 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - Trim unplayed tracks before saving on a mid-session end (FR-END-03; not retroactive).
 - "Now playing" for all participants (FR-NOW-01).
 - Artist images in the voting list (FR-ART-01).
-- A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage: the server can't read the setting, so the hint would be shown to every host.
-- Remind each user a few days before their Spotify connection reaches 180 days (notes 1.5). UI/UX stage. *(2026-12-15)*
-- When someone becomes host and their connection would expire during the session, ask them to reconnect first. UI/UX stage. *(2026-12-15)*
+- A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage (stage 4): the server can't read the setting, so the hint would be shown to every host.
+- Remind each user a few days before their Spotify connection reaches 180 days (notes 1.5). UI/UX stage (stage 4). *(2026-12-15)*
+- When someone becomes host and their connection would expire during the session, ask them to reconnect first. UI/UX stage (stage 4). *(2026-12-15)*
 - Manual language correction at artist and track level: any language including varieties, no duplicates, track > artist > auto-detection, stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused (D10, SR-LANG-02).
 
 ## 11. Inputs for stage 3 ADRs
