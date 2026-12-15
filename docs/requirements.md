@@ -584,6 +584,7 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage: the server can't read the setting, so the hint would be shown to every host.
 - Remind each user a few days before their Spotify connection reaches 180 days (notes 1.5). UI/UX stage. *(2026-12-15)*
 - When someone becomes host and their connection would expire during the session, ask them to reconnect first. UI/UX stage. *(2026-12-15)*
+- **End user agreement (Terms V.11), required before any wider release** *(decided 2026-12-15, definition §14 item 16)*. Not in the MVP, a conscious gap while the app is used only by the owner and up to 5 invited, allowlisted users on the Personal tier. Must be added before any user beyond the invited allowlist, or a move to the Business tier: an agreement with at least the five V.11 terms (V.11.1–V.11.5, notes §4.3), accepted actively at sign-up next to the privacy policy (FR-ACC-01), with the accepted version and date stored. This is a release condition, not an optional idea.
 - Manual language correction at artist and track level: any language including varieties, no duplicates, track > artist > auto-detection, stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused (D10, SR-LANG-02).
 
 ## 11. Inputs for stage 3 ADRs
