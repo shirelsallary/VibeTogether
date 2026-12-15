@@ -1,6 +1,6 @@
 # VibeTogether: Architecture Principles
 
-**Stage:** 3 of 5 (Architecture & data model), first document
+**Stage:** 3 of 6 (Architecture & data model), first document
 **Status:** Draft for approval
 **Date:** 2026-12-07
 **Source:** Robert C. Martin, *Design Principles and Design Patterns* (2000). The paper is kept in the project's private files, not in this repo. Everything below is our own summary and adaptation; no text is copied from it.
@@ -166,4 +166,4 @@ Every ADR in `docs/adr/` has the sections *Context, Options, Decision, Consequen
 
 When an ADR's decision changes something in this document (for example, resolving an item in §7), the ADR updates this document in the same PR.
 
-*(2026-12-15)* After the ADRs, `docs/design.md` (the last step of stage 3, definition §13) records the system's structure: modules, interfaces, abstract classes, the pattern catalogue (§5), the coding conventions (naming, folder structure, error handling, test style), and the diagrams in Mermaid: the system diagram (app, Supabase, Edge Functions, Spotify Web API, the Spotify app on the host's phone), the session state diagram, and UML class diagrams for the boundaries (interfaces and their implementations) and the core. It is a living document: a structural change during implementation updates it in the same PR.
+*(2026-12-15)* After the ADRs, `docs/design.md` (the last step of stage 3, definition §13) records the system's structure: modules, interfaces, abstract classes, the pattern catalogue (§5), the coding conventions (naming, folder structure, error handling, test style), and the diagrams in Mermaid: the system diagram (app, Supabase, Edge Functions, Spotify Web API, the Spotify app on the host's phone), the session state diagram, and UML class diagrams for the boundaries (interfaces and their implementations) and the core. For the app's UI it covers only the structure of the presentation layer (for example MVVM); screens and visual design are stage 4, UI/UX (definition §13). It is a living document: a structural change during implementation updates it in the same PR.

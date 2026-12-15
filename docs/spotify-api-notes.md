@@ -640,7 +640,7 @@ Source: [Accessibility](https://developer.spotify.com/personal/documentation/acc
 | Navigation, grouping, semantics, states | Consistent labelled navigation; lists for groups; elements expose name, role, value and state; announce state changes | Partly |
 | Testing | Manual testing with a screen reader is essential; automated tools catch only a small share | Widget tests only |
 
-**[Inference]:** Our NFR-A11Y-01 already covers the numeric minimums. The rest is input for the requirements decision and the UI/UX stage (section 6.3).
+**[Inference]:** Our NFR-A11Y-01 already covers the numeric minimums. The rest is input for the requirements decision and the UI/UX stage (stage 4, section 6.3).
 
 ---
 
@@ -689,7 +689,7 @@ Facts from the 2026-12-14 re-check that later stages must use. They are **not de
 | Revocation | Deleting our tokens doesn't revoke them; users remove the app at https://www.spotify.com/account/apps/; no revoke endpoint found on these pages. | S40, S47 |
 | Android SDK licences | If the playback ADR picks App Remote, the app ships Jackson and Gson (Apache 2.0) and must show their licences. | S54 |
 
-### 6.2 Stage 5 (implementation)
+### 6.2 Stage 6 (implementation)
 
 - Check the status and `Content-Type` before parsing JSON (204 and 304 have no body); support `ETag` / `If-None-Match` / 304 where useful; treat 202 as accepted but not done (S48).
 - Follow the `next` URL for pagination (S48).
@@ -698,7 +698,7 @@ Facts from the 2026-12-14 re-check that later stages must use. They are **not de
 - Playlist items: skip `null` items; local files have `is_local: true`, no ID, can't be added and are removed by position (S22).
 - Use S42's "Review what your agent builds" checklist (authorization flow, redirect URIs, scopes, token management, rate limits and quota, allowlist and Premium, endpoints only from the Personal spec, playback Premium notice, error handling, Terms compliance) as a PR review checklist for Spotify code.
 
-### 6.3 UI/UX stage
+### 6.3 Stage 4 (UI/UX)
 
 - Design: Spotify recommends **no play controls other than play/pause** (4.4). FR-NOW-01 has none; keep it that way.
 - Accessibility guidance beyond NFR-A11Y-01 (4.5): reduce motion and at most three flashes per second; 3:1 contrast for essential icons; a disabled button says why and how to enable it (for example Extend and "Start without waiting"); least destructive option first; headings marked as headings; correct focus in dialogs.
