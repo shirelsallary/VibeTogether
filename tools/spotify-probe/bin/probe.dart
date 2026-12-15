@@ -98,7 +98,11 @@ Future<void> main(List<String> args) async {
   print('Logged in. Type "help" for commands.');
   await probe.loop();
   log.write('Run ended. Spotify calls: ${probe.api.callCount}');
-  print('Results are in $_resultsFile. Paste that file, nothing else.');
+  print(
+    'Results are in $_resultsFile. It stays on this computer: report only '
+    'the lines a test asks for. Track names shown on screen are not for '
+    'copying anywhere.',
+  );
 }
 
 String _ask(String prompt) {

@@ -42,7 +42,7 @@ dart run bin/probe.dart
 
 The browser opens Spotify's consent page. After you approve it, the script asks for the Spotify app version and the Android version, then shows a `>` prompt. Type `help` for the commands. Write anything you see on the phone with `note <text>`.
 
-When you're done, type `quit` and paste the contents of `results.txt`. Never paste anything else from the terminal.
+When you're done, type `quit`. `results.txt` stays on your computer: report only the specific lines a test asks for (status codes, yes/no answers), never the whole file (definition §14 item 20, `CLAUDE.md` rule 1). The track names that `setup` and `tracks` show on screen are for you only; don't copy them anywhere.
 
 ## Commands
 

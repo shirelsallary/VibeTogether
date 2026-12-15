@@ -1,0 +1,6 @@
+# Local secrets and environment files (CLAUDE.md rule 3). Never commit them.
+.env
+.env.*
+!.env.example
+*.env
+client_secret.txt
