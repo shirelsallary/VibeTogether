@@ -501,6 +501,7 @@ class Probe {
   String? _playlistId;
   String? _playlistUri;
   String? _deviceId;
+  String? _collabPlaylistId;
 
   static const _help = '''
 Commands (each Spotify call is counted):
@@ -523,6 +524,11 @@ Commands (each Spotify call is counted):
                         public: false, GET; logs status and "public" (5 calls)
   public-unfollow       test (e): new playlist with public: false, DELETE
                         /me/library, GET; logs status and "public" (4 calls)
+  collab-test           test (f), part 1: new playlist with collaborative: true
+                        and public: false, GET; logs status, "public" and
+                        "collaborative" (3 calls)
+  collab-unset          test (f), part 2: PUT collaborative: false and public:
+                        true on that playlist, GET; same logging (2 calls)
   order                 show the playlist order (no call)
   tracks                show label -> track name, on screen only (no call)
   note <text>           write an observation to results.txt (no call)
@@ -605,6 +611,10 @@ Commands (each Spotify call is counted):
         await _publicTest();
       case 'public-unfollow':
         await _publicUnfollow();
+      case 'collab-test':
+        await _collabTest();
+      case 'collab-unset':
+        await _collabUnset();
       case 'order':
         print(_order.map((t) => t.label).join(' '));
       case 'tracks':
@@ -921,20 +931,64 @@ Commands (each Spotify call is counted):
     print('Now check whether "(test e)" appears on your public profile.');
   }
 
-  /// Creates a playlist with `public: false` and adds A1, so it isn't empty
-  /// (an empty playlist may not show on a profile). Logs the `public` value
+  /// Test (f), part 1, definition §14: a playlist created with
+  /// `collaborative: true` and `public: false`. The docs say a collaborative
+  /// playlist can't be public (notes §1.6, S22). Logs status codes and the
+  /// `public` and `collaborative` fields only. Check the app and the public
+  /// profile after.
+  Future<void> _collabTest() async {
+    if (_collabPlaylistId != null) {
+      throw ProbeException('collab-test already ran; next is collab-unset.');
+    }
+    final id = await _publicTestPlaylist('f', collaborative: true);
+    if (id == null) return;
+    _collabPlaylistId = id;
+    await _logPublic(id, 'after create', collaborative: true);
+    print(
+      'Now check playlist "(test f)" in the Spotify app: public or private, '
+      'and is it on your public profile? Then type collab-unset.',
+    );
+  }
+
+  /// Test (f), part 2: one `PUT /playlists/{id}` with `collaborative: false`
+  /// and `public: true` on the test (f) playlist, then a GET. Same logging.
+  Future<void> _collabUnset() async {
+    final id = _collabPlaylistId;
+    if (id == null) throw ProbeException('Run collab-test first.');
+    final put = await api.call(
+      'PUT',
+      '/playlists/$id',
+      template:
+          'PUT /playlists/{id} (collaborative: false, public: true) (test f)',
+      body: {'collaborative': false, 'public': true},
+    );
+    if (!put.ok) return;
+    await _logPublic(id, 'after PUT', collaborative: true);
+    print('Now check playlist "(test f)" in the Spotify app again.');
+  }
+
+  /// Creates a playlist with `public: false` (and `collaborative: true` if
+  /// asked) and adds A1, so it isn't empty (an empty playlist may not show
+  /// on a profile). Logs the `public` value, and `collaborative` if asked,
   /// from the create response. Needs `setup` first, for A1.
-  Future<String?> _publicTestPlaylist(String test) async {
+  Future<String?> _publicTestPlaylist(
+    String test, {
+    bool collaborative = false,
+  }) async {
     final a1 = _tracks['A1'];
     if (a1 == null)
       throw ProbeException('Run setup first (test $test adds A1).');
     final created = await api.call(
       'POST',
       '/me/playlists',
-      template: 'POST /me/playlists (public: false) (test $test)',
+      template: collaborative
+          ? 'POST /me/playlists (collaborative: true, public: false) '
+                '(test $test)'
+          : 'POST /me/playlists (public: false) (test $test)',
       body: {
         'name': 'VibeTogether probe (test $test)',
         'public': false,
+        if (collaborative) 'collaborative': true,
         'description': 'Behaviour probe. Safe to remove.',
       },
     );
@@ -943,6 +997,12 @@ Commands (each Spotify call is counted):
     _log.write(
       '  test $test: public in create response = ${created.json!['public']}',
     );
+    if (collaborative) {
+      _log.write(
+        '  test $test: collaborative in create response = '
+        '${created.json!['collaborative']}',
+      );
+    }
     await api.call(
       'POST',
       '/playlists/$id/items',
@@ -954,13 +1014,23 @@ Commands (each Spotify call is counted):
     return id;
   }
 
-  Future<void> _logPublic(String id, String when) async {
+  /// GETs the playlist and logs `public` (and `collaborative` if asked),
+  /// nothing else from the response.
+  Future<void> _logPublic(
+    String id,
+    String when, {
+    bool collaborative = false,
+  }) async {
     final result = await api.call(
       'GET',
       '/playlists/$id',
       template: 'GET /playlists/{id} ($when)',
     );
-    if (result.ok) _log.write('  public $when = ${result.json?['public']}');
+    if (!result.ok) return;
+    _log.write('  public $when = ${result.json?['public']}');
+    if (collaborative) {
+      _log.write('  collaborative $when = ${result.json?['collaborative']}');
+    }
   }
 
   /// Test (c), definition §14 item 20: does `GET /me` carry `account_id`?
