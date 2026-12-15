@@ -1,6 +1,6 @@
 # VibeTogether: Project Definition
 
-**Stage:** 1 of 5 (Project Definition)
+**Stage:** 1 of 6 (Project Definition)
 **Status:** Approved (merged 2026-12-07)
 **Date:** 2026-12-01
 **Revised:** 2026-12-02 (stage 2): "why this track" and "Hide my sources" replaced by **Track sources** (D11, D13, D19); disconnecting Spotify mid-session leaves the session (D19); "Start without waiting" rule finalised (D20, §7 step 7); 2026-12-07: pools count from joining, shares in track count (D20); join/vote window closes when playback time runs out (§7 step 4, §11); script-bucket detection, manual correction moved to Later (D10, D13, D16, §9, §11); no artist images (§7 step 5, §11); save toggle changeable until session end (D23); no automatic host transfer, "Take over as host" instead (D22, §11); 2026-12-06/07: Extend during playback (extends the duration), End leaves the music playing, clock-time elapsed playback (D12, D13, D22, §7, §11, §14); lone host leaving ends the session (D12); Premium note on "Take over as host" (D21); the upcoming part is rebuilt on transfer, total duration never shrinks, immediate takeover after a known token failure (D22); 2026-12-12: Spotify terminology (Personal and Business tiers, formerly Development Mode and Extended Quota) and Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07 / Developer Policy (effective 2027-01-07) section references and wording updated (§3, §4, D24, D25, §14); no decision changed.
@@ -8,6 +8,7 @@
 **Revised 2026-12-15:** decisions after the Spotify Personal docs re-check (notes 1.10, 6.1; requirements SR-SPOT-01…03, SR-TOKEN-01, SR-TOKEN-03, FR-ACC-05…07): D25 note (a 403 alone no longer means "not on the allowlist"); §14 item 6 (scope list), item 7 resolved, item 17 closed (CLAUDE.md), new item 19 (Dashboard checks; item 20, the probe tests, came with PR 15); D24 wording clarified (app account IDs of participants); §13: `docs/design.md` as the last step of stage 3 (with diagrams in Mermaid).
 **Revised 2026-12-15 (second probe run):** §14 item 4 (`public: false` ignored on create and via `PUT`, playlist stays on the profile after `DELETE /me/library`; test (f) next) and item 20 (test (a) rerun on a private playlist: caveat resolved, 4 always-on scopes final).
 **Revised 2026-12-15 (D23):** probe test (f) recorded (§14 items 4 and 20); D23 revised: the session playlist is public and on the host's profile during the session, named from the start; `public: false` still sent; save on → `PUT` + `GET` to confirm; §7 step 9 and the §11 lifecycle line updated. Open follow-ups in §14 item 21.
+**Revised 2026-12-15 (stage order):** UI/UX is its own stage, between architecture and the roadmap. Stages are now 1 Project definition, 2 Requirements, 3 Architecture (ADRs, then `docs/design.md`), 4 UI/UX, 5 Roadmap, 6 Implementation (§13).
 **Spotify reference:** [`docs/spotify-api-notes.md`](spotify-api-notes.md). Every Spotify-related statement here must agree with that file.
 
 ---
@@ -189,6 +190,8 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 
 ## 13. Deferred to later stages
 
+*(2026-12-15)* Stage order: **1** Project definition, **2** Requirements, **3** Architecture (ADRs, then `docs/design.md` as the last step), **4** UI/UX, **5** Roadmap, **6** Implementation. No app code before stages 1–5 are approved.
+
 | Topic | Stage |
 |---|---|
 | ~~Artist weighting formula; how votes and overlap combine; how close a rebuild must get to the remaining time; thin-pool warning~~ (resolved in stage 2, `requirements.md` §4) | 2. Requirements |
@@ -199,9 +202,9 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 | Sign-in method (email, Google, ...) | 3. Architecture (ADR) |
 | Spotify OAuth technical details: `state` handling, linking the Spotify account to the app user, the deep link back to the app, token encryption. (The choice of Authorization Code over PKCE is final, D2.) | 3. Architecture (ADR) |
 | Data model, RLS policies, Realtime channels | 3. Architecture |
-| **Design document** `docs/design.md` *(added 2026-12-15)*: modules, interfaces, abstract classes, which design patterns are used and where (a catalogue proposed "in our words / where / why", each pattern decided by the project owner), coding conventions (naming, folder structure, error handling, test style), and diagrams in Mermaid (system diagram, session state diagram, UML class diagrams for the boundaries and the core). Written **after** the stage 3 ADRs, bringing together the interfaces and patterns each ADR assumes and settling conflicts. A living document: a structural change during implementation updates it in the same PR. See `architecture-principles.md` §5 and §8. | 3. Architecture (last step) |
-| Screens and exact UI (incl. "Track sources" button placement and wording) | UI design (within stage 2–3) |
-| Work breakdown | 4. Roadmap |
+| **Design document** `docs/design.md` *(added 2026-12-15)*: modules, interfaces, abstract classes, which design patterns are used and where (a catalogue proposed "in our words / where / why", each pattern decided by the project owner), coding conventions (naming, folder structure, error handling, test style), and diagrams in Mermaid (system diagram, session state diagram, UML class diagrams for the boundaries and the core). Written **after** the stage 3 ADRs, bringing together the interfaces and patterns each ADR assumes and settling conflicts. It covers the **structure** of the presentation layer (for example MVVM), not the visual design (stage 4). A living document: a structural change during implementation updates it in the same PR. See `architecture-principles.md` §5 and §8. | 3. Architecture (last step) |
+| **UI/UX** *(own stage from 2026-12-15)*: screens and user flows (incl. "Track sources" button placement and wording), visual design, UI wording, and the remaining accessibility details beyond NFR-A11Y-01 (notes §6.3). Also the items `requirements.md` marks for the UI/UX stage (picker style for duration and Extend, §10 hints and reminders). | 4. UI/UX |
+| Work breakdown | 5. Roadmap |
 
 ## 14. Open items to verify
 

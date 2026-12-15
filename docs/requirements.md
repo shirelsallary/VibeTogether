@@ -1,8 +1,8 @@
 # VibeTogether: Requirements
 
-**Stage:** 2 of 5 (Requirements)
+**Stage:** 2 of 6 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-15: D23 revised (public playlist during the session): FR-PLAY-04, FR-HOST-06, SR-LIFE-01…03; §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
+**Date:** 2026-12-02 (last updated 2026-12-15: stage order: every "UI/UX stage" reference now means stage 4 (definition §13): FR-SES-02, FR-EXT-01, the Track sources wording note, §10; D23 revised (public playlist during the session): FR-PLAY-04, FR-HOST-06, SR-LIFE-01…03; §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -161,7 +161,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 
 - **FR-SES-01** Joining a session requires a connected Spotify account [O-10, resolved]. A "listener without Spotify" role is out of scope for the MVP (§10).
 
-- **FR-SES-02 (duration)** The host sets the session duration at creation: `MIN_SESSION_MINUTES = 15` to `MAX_SESSION_MINUTES = 180`, in `DURATION_STEP_MINUTES = 5` steps, default `DEFAULT_SESSION_MINUTES = 60`. Same picker style as Extend (decided in UI/UX). Extend-only afterwards [D23].
+- **FR-SES-02 (duration)** The host sets the session duration at creation: `MIN_SESSION_MINUTES = 15` to `MAX_SESSION_MINUTES = 180`, in `DURATION_STEP_MINUTES = 5` steps, default `DEFAULT_SESSION_MINUTES = 60`. Same picker style as Extend (decided in the UI/UX stage, stage 4). Extend-only afterwards [D23].
 
 - **FR-SES-03 (create)** An allowlisted user with Spotify connected and not in another active session can create a session. The button carries the note "Hosting requires Spotify Premium" [D21]. The host sets the duration (FR-SES-02) and the "Save the playlist to my library" toggle, with a playlist name if it is on [D23].
 - **FR-SES-04 (join window)** Participants join with a typed code or a QR code. Joining, language selection, voting and "Done voting" are open before playback starts and as long as the session has playback time left by the clock (SR-PLAY-02). Once the time runs out they are closed until the host extends; after an Extend they open again [O-7].
@@ -305,7 +305,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 - **FR-EXT-01 (Extend)** Host only. Available in every state where the host's token works: `playing`, `playback_blocked`, `finished_playback`. Not while updates are paused (§2.4) [O-3].
   - Applies immediately: new tracks are **appended at the end**; the upcoming part is not touched. Whether playback is also started is decided by FR-EXT-02.
   - An extension **increases the session duration** by the minutes the host chose, or by the minutes actually added if the pool couldn't fill them, so the next recalculation (duration minus elapsed) can't delete it.
-  - Lengths: `DURATION_STEP_MINUTES = 5` steps, from 5 to `MAX_EXTENSION_MINUTES = 60` per extension. Repeatable. No undo (extend-only, D23). Picker style (e.g. a wheel) and placement are for the UI/UX stage.
+  - Lengths: `DURATION_STEP_MINUTES = 5` steps, from 5 to `MAX_EXTENSION_MINUTES = 60` per extension. Repeatable. No undo (extend-only, D23). Picker style (e.g. a wheel) and placement are for the UI/UX stage (stage 4).
   - The picker offers only lengths the **remaining eligible pool** can fill (pool tracks in the selected languages not already in the playlist), computed when the host opens it. No Spotify calls (durations are already known).
   - *Given* the pool changed meanwhile, *when* the host confirms, *then* as much as possible is added (SR-BUILD-62) and the confirmation states the minutes actually added.
   - *Given* less than 5 minutes are available, *then* the button is disabled with "No more tracks to add. New participants who join will add tracks."
@@ -347,7 +347,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 - **FR-SRC-05** A participant who disconnected Spotify is removed from the second group and listed with "(left)" in the first.
 - **FR-SRC-06** A participant who deleted their account is shown as "a former participant" in the first group and removed from the second.
 - **FR-SRC-07** Demo Mode shows the same button with persona names.
-- UI wording ("in their music" vs. other) is decided in UI design; it must not call the pool the user's "library".
+- UI wording ("in their music" vs. other) is decided in the UI/UX stage (stage 4); it must not call the pool the user's "library".
 
 ### 3.14 Data lifecycle and deletion [definition §9, D15, D16, D17]
 
@@ -581,9 +581,9 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - Trim unplayed tracks before saving on a mid-session end (FR-END-03; not retroactive).
 - "Now playing" for all participants (FR-NOW-01).
 - Artist images in the voting list (FR-ART-01).
-- A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage: the server can't read the setting, so the hint would be shown to every host.
-- Remind each user a few days before their Spotify connection reaches 180 days (notes 1.5). UI/UX stage. *(2026-12-15)*
-- When someone becomes host and their connection would expire during the session, ask them to reconnect first. UI/UX stage. *(2026-12-15)*
+- A hint for the host to turn Crossfade off in Spotify, so the clock doesn't drift (SR-PLAY-02). Deferred to the UI/UX stage (stage 4): the server can't read the setting, so the hint would be shown to every host.
+- Remind each user a few days before their Spotify connection reaches 180 days (notes 1.5). UI/UX stage (stage 4). *(2026-12-15)*
+- When someone becomes host and their connection would expire during the session, ask them to reconnect first. UI/UX stage (stage 4). *(2026-12-15)*
 - Manual language correction at artist and track level: any language including varieties, no duplicates, track > artist > auto-detection, stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused (D10, SR-LANG-02).
 
 ## 11. Inputs for stage 3 ADRs
