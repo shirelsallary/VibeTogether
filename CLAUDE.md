@@ -17,7 +17,9 @@ Spotify publishes an agent prompt and a review checklist on its "Build with agen
 
 ## Rules
 
-These rules apply **from 2026-12-15**, not only from 2027-01-07, when the new Developer Terms take effect for existing developers.
+These rules apply **from 2026-12-15**, not only from 2027-01-07, when the new Developer Terms take effect for existing developers. Rule 9 is listed first because it governs all the others.
+
+- **Rule 9. The project owner decides everything,** from the smallest detail to the largest. The agent implements. Anything not covered by a recorded decision is a question: present the options with pros and cons and a recommendation, then wait. Never choose on your own.
 
 1. **No Spotify Content goes into AI tools.** No API responses, no track or artist names taken from Spotify, no Spotify IDs, no cover art, no listening data. Probe output is label-only, and `results.txt` stays on the owner's computer. Documentation, sample materials and API shapes are fine. (Terms IV.4.1)
 2. **Nothing fetched from Spotify goes into the repo.** Test fixtures are invented. Demo data follows requirements SR-DEMO-06 (typed by hand, never fetched or copied from Spotify).
