@@ -528,7 +528,9 @@ Commands (each Spotify call is counted):
                         and public: false, GET; logs status, "public" and
                         "collaborative" (3 calls)
   collab-unset          test (f), part 2: PUT collaborative: false and public:
-                        true on that playlist, GET; same logging (2 calls)
+                        true on that playlist, GET; on 403, two PUTs
+                        (collaborative: false, then public: true), each
+                        followed by a GET; same logging (2 calls, 6 on 403)
   order                 show the playlist order (no call)
   tracks                show label -> track name, on screen only (no call)
   note <text>           write an observation to results.txt (no call)
@@ -951,7 +953,10 @@ Commands (each Spotify call is counted):
   }
 
   /// Test (f), part 2: one `PUT /playlists/{id}` with `collaborative: false`
-  /// and `public: true` on the test (f) playlist, then a GET. Same logging.
+  /// and `public: true` on the test (f) playlist, then a GET. If that PUT
+  /// returns `403` (S22: switching between collaborative and public returns
+  /// `403`), it tries two PUTs instead, first `collaborative: false`, then
+  /// `public: true`, with a GET after each. Same logging.
   Future<void> _collabUnset() async {
     final id = _collabPlaylistId;
     if (id == null) throw ProbeException('Run collab-test first.');
@@ -962,8 +967,31 @@ Commands (each Spotify call is counted):
           'PUT /playlists/{id} (collaborative: false, public: true) (test f)',
       body: {'collaborative': false, 'public': true},
     );
-    if (!put.ok) return;
-    await _logPublic(id, 'after PUT', collaborative: true);
+    if (put.ok) {
+      await _logPublic(id, 'after combined PUT', collaborative: true);
+    } else if (put.status == 403) {
+      _log.write('  test f: combined PUT 403, trying two separate PUTs');
+      await api.call(
+        'PUT',
+        '/playlists/$id',
+        template: 'PUT /playlists/{id} (collaborative: false) (test f)',
+        body: {'collaborative': false},
+      );
+      await _logPublic(
+        id,
+        'after PUT collaborative: false',
+        collaborative: true,
+      );
+      await api.call(
+        'PUT',
+        '/playlists/$id',
+        template: 'PUT /playlists/{id} (public: true) (test f)',
+        body: {'public': true},
+      );
+      await _logPublic(id, 'after PUT public: true', collaborative: true);
+    } else {
+      return;
+    }
     print('Now check playlist "(test f)" in the Spotify app again.');
   }
 
