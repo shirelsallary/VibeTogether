@@ -515,6 +515,10 @@ Commands (each Spotify call is counted):
   read-playlist         test (a): GET /playlists/{id}, logs only whether items
                         came back and how they are paged (1 call)
   me                    test (c): GET /me, logs only which ID fields exist (1 call)
+  public-test           test (d): new playlist with public: false, GET, PUT
+                        public: false, GET; logs status and "public" (5 calls)
+  public-unfollow       test (e): new playlist with public: false, DELETE
+                        /me/library, GET; logs status and "public" (4 calls)
   order                 show the playlist order (no call)
   tracks                show label -> track name, on screen only (no call)
   note <text>           write an observation to results.txt (no call)
@@ -593,6 +597,10 @@ Commands (each Spotify call is counted):
         await _readPlaylist();
       case 'me':
         await _me();
+      case 'public-test':
+        await _publicTest();
+      case 'public-unfollow':
+        await _publicUnfollow();
       case 'order':
         print(_order.map((t) => t.label).join(' '));
       case 'tracks':
@@ -875,6 +883,84 @@ Commands (each Spotify call is counted):
 
   /// Test (c), definition §14 item 20: does `GET /me` carry `account_id`?
   /// Logs which fields exist, never their values.
+  /// Test (d), definition §14: is `public: false` applied on create, and
+  /// after `PUT /playlists/{id}` with `public: false`? Logs status codes and
+  /// the `public` field only. Check the playlist in the Spotify app after.
+  Future<void> _publicTest() async {
+    final id = await _publicTestPlaylist('d');
+    if (id == null) return;
+    await _logPublic(id, 'after create');
+    final put = await api.call(
+      'PUT',
+      '/playlists/$id',
+      template: 'PUT /playlists/{id} (public: false) (test d)',
+      body: {'public': false},
+    );
+    if (!put.ok) return;
+    await _logPublic(id, 'after PUT public: false');
+    print(
+      'Now check playlist "(test d)" in the Spotify app: public or private?',
+    );
+  }
+
+  /// Test (e), definition §14: a fresh playlist created with
+  /// `public: false`, then removed from the library. Logs status codes and
+  /// the `public` field only. Check your public profile after.
+  Future<void> _publicUnfollow() async {
+    final id = await _publicTestPlaylist('e');
+    if (id == null) return;
+    await api.call(
+      'DELETE',
+      '/me/library',
+      template: 'DELETE /me/library (test e playlist URI)',
+      query: {'uris': 'spotify:playlist:$id'},
+    );
+    await _logPublic(id, 'after DELETE /me/library');
+    print('Now check whether "(test e)" appears on your public profile.');
+  }
+
+  /// Creates a playlist with `public: false` and adds A1, so it isn't empty
+  /// (an empty playlist may not show on a profile). Logs the `public` value
+  /// from the create response. Needs `setup` first, for A1.
+  Future<String?> _publicTestPlaylist(String test) async {
+    final a1 = _tracks['A1'];
+    if (a1 == null)
+      throw ProbeException('Run setup first (test $test adds A1).');
+    final created = await api.call(
+      'POST',
+      '/me/playlists',
+      template: 'POST /me/playlists (public: false) (test $test)',
+      body: {
+        'name': 'VibeTogether probe (test $test)',
+        'public': false,
+        'description': 'Behaviour probe. Safe to remove.',
+      },
+    );
+    if (!created.ok) return null;
+    final id = created.json!['id'] as String;
+    _log.write(
+      '  test $test: public in create response = ${created.json!['public']}',
+    );
+    await api.call(
+      'POST',
+      '/playlists/$id/items',
+      template: 'POST /playlists/{id}/items (A1) (test $test)',
+      body: {
+        'uris': [a1.uri],
+      },
+    );
+    return id;
+  }
+
+  Future<void> _logPublic(String id, String when) async {
+    final result = await api.call(
+      'GET',
+      '/playlists/$id',
+      template: 'GET /playlists/{id} ($when)',
+    );
+    if (result.ok) _log.write('  public $when = ${result.json?['public']}');
+  }
+
   Future<void> _me() async {
     final result = await api.call('GET', '/me', template: 'GET /me');
     if (!result.ok) return;

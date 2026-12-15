@@ -61,6 +61,8 @@ When you're done, type `quit` and paste the contents of `results.txt`. Never pas
 | `new-playlist` | 2 | A fresh private playlist with the current order |
 | `read-playlist` | 1 | Test (a): `GET /playlists/{id}` on the test playlist; logs only whether items came back and how they are paged |
 | `me` | 1 | Test (c): `GET /me`; logs only whether `account_id` and `id` are present |
+| `public-test` | 5 | Test (d): a new playlist with `public: false` (plus A1), `GET`, `PUT /playlists/{id}` with `public: false`, `GET`; logs the status codes and the `public` value each time |
+| `public-unfollow` | 4 | Test (e): a new playlist with `public: false` (plus A1), `DELETE /me/library` with its URI, `GET`; logs the status codes and the `public` value |
 | `order`, `tracks`, `note`, `calls` | 0 | Local only |
 
 ## Run sheet
@@ -101,3 +103,12 @@ dart run bin/probe.dart client-credentials
 ```
 
 It asks for the client secret with hidden input: paste it from the Dashboard and press Enter. It makes two calls: the token request and one `GET /search` with a made-up query and `limit=1`. It logs both status codes only; the search response body is never read. The expected result is `200` (an empty result is fine).
+
+## Tests (d) and (e), 2026-12-15: does `public: false` hold?
+
+On 2026-12-15 a playlist created with `public: false` came out public (notes §1.9). These tests check it again. Both need `setup` first: each new playlist gets track A1, because an empty playlist might not show on a profile.
+
+1. `setup`, then `public-test`. Report the `public` lines (after create, after `PUT`) and the status codes. Then look at the playlist "VibeTogether probe (test d)" in the Spotify app: public or private?
+2. `public-unfollow`. Report the `public` lines and the `DELETE /me/library` status. Then check whether "VibeTogether probe (test e)" appears on your public Spotify profile.
+
+`results.txt` gets labels, status codes and the `public` field only.
