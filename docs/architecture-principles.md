@@ -129,6 +129,8 @@ The paper presents patterns as well-tried shapes for keeping these dependencies 
 
 Patterns we'll likely use that the paper doesn't cover (Repository, Decorator for language corrections, typed results for failures) are introduced in their own ADRs with the same "in our words / where / why" treatment.
 
+*(2026-12-15)* Patterns are not limited to the paper. The full catalogue is **proposed** in `docs/design.md` at the end of stage 3 (definition §13), with the same "in our words / where / why" treatment, and every pattern in it is the project owner's decision. It must include the patterns already chosen implicitly: Circuit Breaker (the 5-minute app-wide flag, requirements SR-SPOT-02), Retry with backoff (requirements §11), Optimistic Locking (the token record, SR-TOKEN-03), State (the session states, requirements §2), Result types (typed failures), Repository, Decorator and MVVM, plus any others the ADRs bring in.
+
 ## 6. Review checklist
 
 For every implementation PR, the author (and reviewer) answers these. They are short on purpose.
@@ -159,5 +161,9 @@ Every ADR in `docs/adr/` has the sections *Context, Options, Decision, Consequen
 
 > **Principles applied:** which principles from this document the decision relies on, and how.
 > **Deliberate trade-offs:** any principle the decision bends on purpose (for example YAGNI over OCP), and why.
+> **Interfaces and patterns assumed** *(added 2026-12-15)*: briefly, the interfaces, abstract classes and patterns the decision relies on. `docs/design.md` brings them together across ADRs and settles conflicts.
+> **Diagrams** *(added 2026-12-15)*: Mermaid in Markdown (GitHub renders it), for the flows the ADR decides: sequence diagrams (for example Start playing with SR-PLAY-07, 403 handling per SR-SPOT-01…03, token refresh per SR-TOKEN-01/03), and the ER diagram in the data model ADR.
 
 When an ADR's decision changes something in this document (for example, resolving an item in §7), the ADR updates this document in the same PR.
+
+*(2026-12-15)* After the ADRs, `docs/design.md` (the last step of stage 3, definition §13) records the system's structure: modules, interfaces, abstract classes, the pattern catalogue (§5), the coding conventions (naming, folder structure, error handling, test style), and the diagrams in Mermaid: the system diagram (app, Supabase, Edge Functions, Spotify Web API, the Spotify app on the host's phone), the session state diagram, and UML class diagrams for the boundaries (interfaces and their implementations) and the core. It is a living document: a structural change during implementation updates it in the same PR.

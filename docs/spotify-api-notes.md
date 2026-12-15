@@ -49,7 +49,7 @@ Legend used in this file:
 | S32 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/personal/documentation/web-api/reference/get-recently-played) | 2026-12-12 (path) |
 | S33 | [Reference: Get Playlist](https://developer.spotify.com/personal/documentation/web-api/reference/get-playlist). *2026-12-14:* lists no scopes, and neither does the OpenAPI spec (S55); see 1.8. Says playlist image URLs are temporary (1.6). | 2026-12-14 |
 | S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/personal/documentation/web-api/reference/get-current-users-profile). *2026-12-14:* lists no scopes (1.8); the response now documents `account_id` (1.4). | 2026-12-14 |
-| S35 | Our playback probe, [`tools/spotify-probe`](../tools/spotify-probe/README.md): two runs on 2026-12-14 by the project owner (section 1.9) | 2026-12-14 |
+| S35 | Our playback probe, [`tools/spotify-probe`](../tools/spotify-probe/README.md): two runs on 2026-12-14 and one on 2026-12-15 (tests (a)–(c)) by the project owner (section 1.9) | 2026-12-15 |
 | S36 | [Blog: Updates to Spotify for Developers](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers) (2026-12-08) | 2026-12-12 |
 | S37 | [Concepts: Access tiers (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) | 2026-12-14 |
 | S38 | [Concepts: Quotas & Rate Limits (Personal)](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal) | 2026-12-14 |
@@ -165,7 +165,7 @@ All verified in S2 on 2026-12-01 and present in S39 on 2026-12-12.
 
 | Topic | Detail | Source |
 |-------|--------|--------|
-| Supported flows | Authorization Code, Authorization Code with PKCE, Client Credentials. Implicit grant is not listed. **[Verified]** **2026-12-14:** S7 maps them: Authorization Code for a server that can keep a secret, PKCE for browser, mobile and desktop apps, Client Credentials for public catalog data only. Client Credentials tokens have no user, no scopes and no refresh token, and can't call `/me` (S46, S51). D2 (Authorization Code, secret on the server) is the documented choice for an app with a server. | S7, S46, S51 |
+| Supported flows | Authorization Code, Authorization Code with PKCE, Client Credentials. Implicit grant is not listed. **[Verified]** **2026-12-14:** S7 maps them: Authorization Code for a server that can keep a secret, PKCE for browser, mobile and desktop apps, Client Credentials for public catalog data only. Client Credentials tokens have no user, no scopes and no refresh token, and can't call `/me` (S46, S51). D2 (Authorization Code, secret on the server) is the documented choice for an app with a server. *2026-12-15:* we also use Client Credentials, only for the app-wide 403 check: one `GET /search` with a made-up query and `limit=1`, status only (requirements SR-SPOT-01; probe test in definition §14 item 20 (b)). | S7, S46, S51 |
 | Which flow | Authorization Code (with secret) for long-running servers that can keep the secret; PKCE where a secret can't be stored (mobile, SPA). Client Credentials has no user, so no `/me` data. **[Verified]** | S7 |
 | PKCE details | `GET https://accounts.spotify.com/authorize` with `response_type=code`, `code_challenge_method=S256`, `code_challenge`, `state` (recommended), `scope`. Exchange at `POST https://accounts.spotify.com/api/token` with `code_verifier` (43–128 chars) and no secret. **[Verified]** | S10 |
 | Token lifetime | Access token 1 hour. Refresh token valid **6 months from the user's authorization**, not extended by refreshing; then the user must log in again. A refresh may or may not return a new refresh token (store it if returned). Revoked/expired returns `invalid_grant`. **[Verified]** **2026-12-14:** if a refresh returns a new `refresh_token`, "the old one stops working" (S11). The 180 days apply "for apps that show a refresh token lifetime in the Dashboard" (S7, S29), so the value is per app and visible in the Dashboard; it counts from authorization. A refresh token also stops working when the user removes the app (S11). | S11, S7, S29 |
@@ -189,7 +189,7 @@ Checked 2026-12-01 against S22, S23, S24. None of these pages mention Developmen
 
 | Need | Answer | Source |
 |------|--------|--------|
-| Create the playlist **private** at playback start | `POST /me/playlists` with `public: false`. Default is **public**, so we must send `false`. Private needs scope `playlist-modify-private`. Fields: `name` (required), `public`, `collaborative`, `description`. **[Verified]** | S24 |
+| Create the playlist **private** at playback start | `POST /me/playlists` with `public: false`. Default is **public**, so we must send `false`. Private needs scope `playlist-modify-private`. Fields: `name` (required), `public`, `collaborative`, `description`. **[Verified]** in the docs. **Observed 2026-12-15 (1.9): not applied.** The probe created a playlist with `"public": false`, yet `GET /playlists/{id}` returned `public=true` and the Spotify app showed it as public. Spotify Community threads report the same for years (on create, sometimes on change too); not a Spotify source. Follow-up probe tests (d) and (e) are planned; D23 is at risk until they are done. | S24, S35 |
 | Rename, make public, set description at session end | `PUT /playlists/{id}` with `name`, `public`, `description`. "The user must, of course, own the playlist." Scopes `playlist-modify-public` / `playlist-modify-private`. **[Verified]** | S24 |
 | Replace only unplayed tracks (recalculation) | `DELETE /playlists/{id}/items` (up to 100 per call, body `items: [{uri}]`, optional `snapshot_id`) then `POST /playlists/{id}/items` (up to 100, optional zero-based `position`). `PUT .../items` with `uris` **overwrites the whole playlist** (max 100), so it is not the tool for a partial rebuild. **[Verified]** | S24 |
 | **Remove the playlist from the host's library** (toggle off) | **Supported.** `DELETE /me/library` accepts `spotify:playlist:{id}` URIs (max 40). Spotify has no true delete: "Even if you are the playlist's owner and you choose to manually remove it from your own list of playlists, you are simply unfollowing it." Scopes listed for the endpoint: `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. **[Verified]** Works in Development Mode (now the Personal tier) on the owner's private playlist (`200`), and playback continues **[Observed]**, section 1.9 T4. | S22, S23, S35 |
@@ -328,6 +328,19 @@ This fits T5a, where the phone showed E2 with 0:07 left and a Play button after 
 - **Starting playback after the end, or after a long pause, needs a device step.** Without `device_id`, the call gets `NO_ACTIVE_DEVICE`. After a long pause, even the `device_id` can be unknown until the host opens Spotify. Requirement SR-PLAY-07, added 2026-12-14, covers this.
 - **Matching on `context` is not enough** (Autoplay on): the current track must be matched against our playlist's tracks, as SR-PLAY-03 already says.
 - **Unfollowing at session end doesn't stop the music** (FR-END-02 holds with the save toggle off), and `DELETE /me/library` works in Development Mode, now the Personal tier (SR-LIFE-03).
+
+#### Probe run 2026-12-15: tests (a)–(c) and `public: false`
+
+By the project owner, on the Personal-tier probe app (definition §14 item 20). `results.txt` stays local; only these answers were reported. **[Observed]**, one run.
+
+| Test | Result |
+|------|--------|
+| (a) `GET /playlists/{id}` on the owner's own playlist, token **without** `playlist-read-private` (granted scopes confirmed) | `200`. `items` present (`tracks` absent); `items` is a paging object: `limit=100`, `offset=0`, `total=6`, `next=null`, 6 entries returned. So the read works without the scope, for up to 100 items. **Caveat:** this playlist was public at the time (last row), so reading a truly private playlist without the scope is not yet shown. |
+| (b) Client Credentials: `POST /api/token`, then `GET /search` with a made-up query and `limit=1` | `200`, `200`. The app-wide check (requirements SR-SPOT-01) works on a Personal-tier app. |
+| (c) `GET /me` | `200`; `account_id` present: yes; `id` present: yes. |
+| **New finding:** the test playlist was created with `"public": false` (checked in the probe code) | `GET /playlists/{id}` returned `public=true`, and the Spotify app on the phone showed it as public (its menu offered "make private"). The docs say `false` means private (S22, S24). Spotify Community threads report the same bug for years, on create and sometimes on change; they are user reports, not a Spotify source. Probe tests (d) and (e) follow; D23 is at risk until then. |
+
+Earlier rows in this section that say `POST /me/playlists` with `public: false` → `201` recorded only the status, not the resulting visibility.
 
 ### 1.10 Errors, retries and HTTP conventions (2026-12-14)
 
@@ -615,13 +628,15 @@ Source: [Accessibility](https://developer.spotify.com/personal/documentation/acc
 5. ~~Is `GET /me/top/{type}` limit/time-range unchanged?~~ Answered 2026-12-01: max 50, three time ranges (S31, section 1.4).
 6. ~~Test on the Personal tier (formerly Development Mode): `DELETE /me/library` and `PUT /me/library` with a playlist URI (1.6).~~ Observed 2026-12-14: both return `200` on the owner's playlist (1.9 T4). Still open: `PUT /me/library` by a participant on someone else's public playlist.
 7. ~~Test: how the Spotify client behaves when the playing playlist is edited (1.7).~~ Observed 2026-12-14 (1.9 T1–T3).
-8. ~~Test: does `GET /me` work without `user-read-private`?~~ Answered in the docs 2026-12-14: it needs no scope (S26, S29, S34, S55; 1.8); confirm when we first call it. Still open: does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (1.8)
+8. ~~Test: does `GET /me` work without `user-read-private`?~~ Answered in the docs 2026-12-14: it needs no scope (S26, S29, S34, S55; 1.8); confirm when we first call it. Still open: does `GET /playlists/{id}` on the user's own private playlist work without `playlist-read-private`? (1.8) To be tested with the probe: definition §14 item 20 (a).
 9. ~~Test: which of `user-library-modify`, `user-follow-modify`, `playlist-modify-public` does `PUT`/`DELETE /me/library` with a playlist URI actually need?~~ Answered in the docs 2026-12-14: only `playlist-modify-public` (S26, S55; 1.8). Not yet observed with a token that lacks the other two.
 10. Was the artist-albums `limit` really lowered from 50 in February 2026? (1.4; no design impact.)
 11. Do the image URLs of album cover art (used while listening, FR-NOW-01) expire like playlist image URLs? Only playlist images are documented as expiring "in less than a day" (S33; 1.6). Treat every image URL as temporary until known.
 12. Which `reason` values exist besides `QUOTA_EXCEEDED`? **2026-12-15:** the full OpenAPI spec has no `reason` in any error schema (S55; 1.10), and no page lists one for 403 (allowlist, owner Premium, scope, user Premium, device). Treat `QUOTA_EXCEEDED` as the only documented value; the 403 causes can't be told apart from the response.
 13. **Not verified on 2026-12-14:** the live llms.txt (only a stored copy of 2026-12-01 with two links could be read, S56). ~~The OpenAPI schemas cut off in our read~~ answered 2026-12-15 by the project owner's full read (S55; 1.4, 1.6, 1.8, 1.10).
-14. **Dashboard checks for the project owner (2026-12-14):** for the VibeTogether app, the "Web API tier" shown on the overview (S6, S37), the refresh token lifetime (S7), and whether app scopes need configuring there. Also Policy §VII.1.2: the developer account email must be actively monitored (4.2). Tracked next to definition §14 item 18.
+14. **Dashboard checks for the project owner (2026-12-14):** for the VibeTogether app, the "Web API tier" shown on the overview (S6, S37), the refresh token lifetime (S7), and whether app scopes need configuring there. Also Policy §VII.1.2: the developer account email must be actively monitored (4.2). Tracked as definition §14 item 19.
+15. **A playlist over 100 tracks (open, not decided; 2026-12-15).** `GET /playlists/{id}` returns at most 100 items in its `items` page (probe test (a), 1.9). The rest is behind the `next` link, which likely points to `GET /playlists/{id}/items`, and that endpoint needs `playlist-read-private` (S26, S55). So the "retry an append whose response was lost" read (requirements §11) covers up to 100 tracks without the scope. Whether longer session playlists need it is a later decision.
+16. **`public: false` not applied (2026-12-15, 1.9).** Probe tests (d) (create, then `PUT /playlists/{id}` with `public: false`) and (e) (`DELETE /me/library` on a playlist created with `public: false`, then check the public profile) are planned. D23 depends on them.
 
 ---
 
@@ -672,3 +687,4 @@ Facts from the 2026-12-14 re-check that later stages must use. They are **not de
 
 - S42 publishes an official agent prompt (use the confirmed tier, default Personal; the OpenAPI spec is the source of truth, "Don't guess"; only endpoints in the spec; secrets in a `.env`, never in chat or client code; 429 and 403 handling; never "train or feed" an AI/ML model with Spotify content; attribute Spotify content) and the review checklist in 6.2. It points agents to llms.txt (S56) and the OpenAPI spec (S55).
 - These are Documentation and Sample Materials, which Terms IV.4.1 allows in AI-assisted development tools (4.3). Other Spotify Content (API responses, listening data) is not.
+- *2026-12-15:* the project's rules are in [`CLAUDE.md`](../CLAUDE.md) (definition §14 item 17, closed).
