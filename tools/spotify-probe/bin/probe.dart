@@ -7,8 +7,9 @@
 //
 // Two extra modes (definition §14 item 20):
 // - `dart run bin/probe.dart client-credentials`: test (b), no user login.
-//   Needs the client secret from SPOTIFY_CLIENT_SECRET or a local,
-//   gitignored client_secret.txt; logs HTTP status codes only.
+//   Asks for the client secret with hidden input (or reads
+//   SPOTIFY_CLIENT_SECRET or a local, gitignored client_secret.txt); logs
+//   HTTP status codes only.
 // - SPOTIFY_PROBE_SCOPES overrides the requested scopes (test (a) checks
 //   that playlist-read-private is NOT among the granted ones).
 //
@@ -39,7 +40,6 @@ const _defaultScopes = [
   'user-follow-modify',
 ];
 
-/// Labels in the order they are taken from the top tracks.
 /// Local file the client-credentials mode may read the secret from. It is
 /// gitignored and never printed.
 const _clientSecretFile = 'client_secret.txt';
@@ -55,6 +55,7 @@ List<String> _requestedScopes() {
   return override.split(RegExp(r'\s+'));
 }
 
+/// Labels in the order they are taken from the top tracks.
 const _originalLabels = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6'];
 const _replacementLabels = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'];
 const _extensionLabels = ['E1', 'E2'];
@@ -325,10 +326,7 @@ class Auth {
 Future<void> clientCredentialsCheck(String clientId, ResultLog log) async {
   final secret = _readClientSecret();
   if (secret == null) {
-    stderr.writeln(
-      'No client secret. Set \$env:SPOTIFY_CLIENT_SECRET or put it in '
-      '$_clientSecretFile (gitignored) in this folder.',
-    );
+    stderr.writeln('No client secret given.');
     exitCode = 64;
     return;
   }
@@ -380,15 +378,29 @@ Future<void> clientCredentialsCheck(String clientId, ResultLog log) async {
   print('Results are in $_resultsFile. Report the status codes only.');
 }
 
-/// The client secret from SPOTIFY_CLIENT_SECRET, or else from the local,
-/// gitignored [_clientSecretFile]. Never from code or the repo.
+/// The client secret, never from code or the repo: SPOTIFY_CLIENT_SECRET if
+/// set, else the local, gitignored [_clientSecretFile], else a hidden
+/// prompt (echo off). The prompt is the recommended way: a secret typed into
+/// a PowerShell command line is saved in the PSReadLine history file.
 String? _readClientSecret() {
   final fromEnv = Platform.environment['SPOTIFY_CLIENT_SECRET']?.trim();
   if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
   final file = File(_clientSecretFile);
-  if (!file.existsSync()) return null;
-  final fromFile = file.readAsStringSync().trim();
-  return fromFile.isEmpty ? null : fromFile;
+  if (file.existsSync()) {
+    final fromFile = file.readAsStringSync().trim();
+    if (fromFile.isNotEmpty) return fromFile;
+  }
+  if (!stdin.hasTerminal) return null;
+  stdout.write('Client secret (input hidden): ');
+  final echo = stdin.echoMode;
+  stdin.echoMode = false;
+  try {
+    final typed = (stdin.readLineSync() ?? '').trim();
+    return typed.isEmpty ? null : typed;
+  } finally {
+    stdin.echoMode = echo;
+    stdout.writeln();
+  }
 }
 
 Map<String, dynamic>? _tryDecode(String body) {

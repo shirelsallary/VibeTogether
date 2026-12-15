@@ -13,7 +13,7 @@ The results are **observations from one run**: one date, one Spotify app version
 ## Safety
 
 - **No secret in the main mode.** It logs in with Authorization Code with PKCE on a loopback redirect, which needs only the Client ID.
-- **The client-credentials mode (test (b)) needs the client secret, locally only.** It reads it from `$env:SPOTIFY_CLIENT_SECRET` or from `client_secret.txt` in this folder (gitignored). Never put it in code, the repo or a chat (`CLAUDE.md` rule 3). It is never printed or logged.
+- **The client-credentials mode (test (b)) needs the client secret, locally only.** It asks for it with hidden input (recommended). Don't type it on a PowerShell command line: PSReadLine saves command lines in plain text in its history file, and `Remove-Item` doesn't remove that line. It also reads `$env:SPOTIFY_CLIENT_SECRET` or `client_secret.txt` in this folder (gitignored) if one is already set up. Never put it in code, the repo or a chat (`CLAUDE.md` rule 3). It is never printed or logged.
 - **The access token lives only in memory.** It is never printed, logged or saved, and it is gone when the script exits.
 - **No IDs or names in the results.** `results.txt` holds labels (`A1`–`A6` original tracks, `R1`–`R8` replacements, `E1`–`E2` extension), HTTP status codes and player fields. It never holds track names, Spotify IDs, device names or tokens. Track names appear on your screen only, with the `tracks` command.
 - **Local output is gitignored.** That covers `results.txt`, `client_secret.txt` and `.dart_tool/`.
@@ -97,9 +97,7 @@ Then `setup` (3 calls), `read-playlist`, `me`, `quit`. The answers for (a): the 
 
 ```powershell
 $env:SPOTIFY_CLIENT_ID = "<your client id>"
-$env:SPOTIFY_CLIENT_SECRET = "<your client secret>"   # or put it in client_secret.txt
 dart run bin/probe.dart client-credentials
-Remove-Item Env:SPOTIFY_CLIENT_SECRET
 ```
 
-It makes two calls: the token request and one `GET /search` with a made-up query and `limit=1`. It logs both status codes only; the search response body is never read. The expected result is `200` (an empty result is fine).
+It asks for the client secret with hidden input: paste it from the Dashboard and press Enter. It makes two calls: the token request and one `GET /search` with a made-up query and `limit=1`. It logs both status codes only; the search response body is never read. The expected result is `200` (an empty result is fine).
