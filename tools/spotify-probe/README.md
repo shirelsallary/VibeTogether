@@ -12,10 +12,11 @@ The results are **observations from one run**: one date, one Spotify app version
 
 ## Safety
 
-- **No secret exists.** It logs in with Authorization Code with PKCE on a loopback redirect, which needs only the Client ID. There is no client secret anywhere.
+- **No secret in the main mode.** It logs in with Authorization Code with PKCE on a loopback redirect, which needs only the Client ID.
+- **The client-credentials mode (test (b)) needs the client secret, locally only.** It reads it from `$env:SPOTIFY_CLIENT_SECRET` or from `client_secret.txt` in this folder (gitignored). Never put it in code, the repo or a chat (`CLAUDE.md` rule 3). It is never printed or logged.
 - **The access token lives only in memory.** It is never printed, logged or saved, and it is gone when the script exits.
 - **No IDs or names in the results.** `results.txt` holds labels (`A1`–`A6` original tracks, `R1`–`R8` replacements, `E1`–`E2` extension), HTTP status codes and player fields. It never holds track names, Spotify IDs, device names or tokens. Track names appear on your screen only, with the `tracks` command.
-- **Local output is gitignored.** That covers `results.txt` and `.dart_tool/`.
+- **Local output is gitignored.** That covers `results.txt`, `client_secret.txt` and `.dart_tool/`.
 - **Every Spotify call is one you type.** A full run makes about 58 calls, counted by `calls`.
 
 ## One-time setup
@@ -26,7 +27,7 @@ The results are **observations from one run**: one date, one Spotify app version
 2. Redirect URI: `http://127.0.0.1:8888/callback` exactly. Spotify rejects `localhost`.
 3. APIs used: **Web API** only.
 4. Settings > User Management: add your own Spotify account if it isn't listed.
-5. Copy the **Client ID**. You don't need the client secret.
+5. Copy the **Client ID**. The main mode doesn't need the client secret; only test (b) below does.
 
 **Phone:** a Premium account and the Spotify app, with Autoplay off (Settings > Playback), shuffle off and repeat off. Before the run, play any song for a few seconds and pause, so the phone is the active device.
 
@@ -58,6 +59,8 @@ When you're done, type `quit` and paste the contents of `results.txt`. Never pas
 | `play-from <label>` | 1 | Plays the playlist from that track |
 | `unfollow` / `refollow` | 1 | `DELETE` / `PUT /me/library` with the playlist URI |
 | `new-playlist` | 2 | A fresh private playlist with the current order |
+| `read-playlist` | 1 | Test (a): `GET /playlists/{id}` on the test playlist; logs only whether items came back and how they are paged |
+| `me` | 1 | Test (c): `GET /me`; logs only whether `account_id` and `id` are present |
 | `order`, `tracks`, `note`, `calls` | 0 | Local only |
 
 ## Run sheet
@@ -74,3 +77,29 @@ The full plan, with what each result changes, is the "Spotify playback behaviour
 8. **T4b**, locked: `refollow` (if it fails, `note` it and run `new-playlist`), `play-from R1`, lock the phone, `unfollow`, `near-end`, listen, `status`.
 
 The probe app can stay in the dashboard. Nothing sensitive is left behind.
+
+## Tests (a)–(c), 2026-12-15 (definition §14 item 20)
+
+Results stay local. Report only the status codes and yes/no answers from `results.txt`.
+
+**Scopes.** The default scopes don't include `playlist-read-private`, so test (a) needs no special setup. After login, `results.txt` lists the requested and the **granted** scopes (from the token response). To request a different set, set `$env:SPOTIFY_PROBE_SCOPES` (space-separated) before running. Each run logs in again, so a new set takes effect on the next run; Spotify may skip the consent page if you already approved those scopes.
+
+**(a) and (c)**, in the main mode:
+
+```powershell
+$env:SPOTIFY_CLIENT_ID = "<your client id>"
+dart run bin/probe.dart
+```
+
+Then `setup` (3 calls), `read-playlist`, `me`, `quit`. The answers for (a): the "playlist-read-private granted" line (must be `no`), the status of `GET /playlists/{id}`, whether `items` came back, and the paging line (`total`, `next`). For (c): the `account_id present` line. Remove the test playlist afterwards in Spotify if you like.
+
+**(b)**, the client-credentials mode (no phone or login needed):
+
+```powershell
+$env:SPOTIFY_CLIENT_ID = "<your client id>"
+$env:SPOTIFY_CLIENT_SECRET = "<your client secret>"   # or put it in client_secret.txt
+dart run bin/probe.dart client-credentials
+Remove-Item Env:SPOTIFY_CLIENT_SECRET
+```
+
+It makes two calls: the token request and one `GET /search` with a made-up query and `limit=1`. It logs both status codes only; the search response body is never read. The expected result is `200` (an empty result is fine).
