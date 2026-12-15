@@ -64,7 +64,7 @@ What we call, per the decisions updated on 2026-12-01 (`docs/project-definition.
 
 **Proposal:**
 
-- **Always (4, decided 2026-12-15, subject to probe test (a) in definition §14 item 20; if `GET /playlists/{id}` can't read the owner's private playlist without `playlist-read-private`, that scope is added with its reason, requirements §11):** `user-top-read user-read-recently-played playlist-modify-private playlist-modify-public`. (The 2026-12-01 list had 6, adding `user-library-modify user-follow-modify`; the Scopes page shows they don't apply to playlists.)
+- **Always (4, decided 2026-12-15; probe test (a) returned `200` with the items, so `playlist-read-private` is not added, requirements §11; caveat: the test playlist was public at the time (the `public: false` finding, notes §1.9), so a read of a truly private playlist without the scope is not yet shown):** `user-top-read user-read-recently-played playlist-modify-private playlist-modify-public`. (The 2026-12-01 list had 6, adding `user-library-modify user-follow-modify`; the Scopes page shows they don't apply to playlists.)
 - **Plus, if the ADR picks Web API playback (2):** `user-modify-playback-state user-read-playback-state`
 - **Or, if the ADR picks App Remote:** `app-remote-control` in the phone-side SDK authorization only.
 
