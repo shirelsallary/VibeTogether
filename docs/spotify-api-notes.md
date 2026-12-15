@@ -1,7 +1,7 @@
 # Spotify API Notes
 
 **Status:** Reference document for every Spotify integration decision in VibeTogether.
-**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise). **Re-checked 2026-12-12** for Spotify's December 2026 platform update (tier rename, Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, Developer Policy effective 2027-01-07): see the Checked column in Sources and the dated notes in sections 1.1, 1.2, 1.5, 4 and 4.3. Section 1.9 adds observations from a probe run on 2026-12-14. **Re-checked 2026-12-14** against the Personal docs (sources S41–S56 added; see the 2026-12-14 note under Sources).
+**Last checked:** 2026-12-01 (every item below was read on this date unless stated otherwise). **Re-checked 2026-12-12** for Spotify's December 2026 platform update (tier rename, Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, Developer Policy effective 2027-01-07): see the Checked column in Sources and the dated notes in sections 1.1, 1.2, 1.5, 4 and 4.3. Section 1.9 adds observations from probe runs on 2026-12-14 and 2026-12-15. **Re-checked 2026-12-14** against the Personal docs (sources S41–S56 added; see the 2026-12-14 note under Sources).
 **Rule:** If a decision depends on Spotify behaviour, check it against this file. If this file is silent or older than the decision, re-check the live docs first and update this file in the same PR.
 
 Legend used in this file:
@@ -49,7 +49,7 @@ Legend used in this file:
 | S32 | [Reference: Get Recently Played Tracks](https://developer.spotify.com/personal/documentation/web-api/reference/get-recently-played) | 2026-12-12 (path) |
 | S33 | [Reference: Get Playlist](https://developer.spotify.com/personal/documentation/web-api/reference/get-playlist). *2026-12-14:* lists no scopes, and neither does the OpenAPI spec (S55); see 1.8. Says playlist image URLs are temporary (1.6). | 2026-12-14 |
 | S34 | [Reference: Get Current User's Profile](https://developer.spotify.com/personal/documentation/web-api/reference/get-current-users-profile). *2026-12-14:* lists no scopes (1.8); the response now documents `account_id` (1.4). | 2026-12-14 |
-| S35 | Our playback probe, [`tools/spotify-probe`](../tools/spotify-probe/README.md): two runs on 2026-12-14 and one on 2026-12-15 (tests (a)–(c)) by the project owner (section 1.9) | 2026-12-15 |
+| S35 | Our playback probe, [`tools/spotify-probe`](../tools/spotify-probe/README.md): two runs on 2026-12-14 and two on 2026-12-15 (tests (a)–(c); tests (d), (e) and (a) rerun) by the project owner (section 1.9) | 2026-12-15 |
 | S36 | [Blog: Updates to Spotify for Developers](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers) (2026-12-08) | 2026-12-12 |
 | S37 | [Concepts: Access tiers (Personal docs)](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) | 2026-12-14 |
 | S38 | [Concepts: Quotas & Rate Limits (Personal)](https://developer.spotify.com/personal/documentation/web-api/concepts/rate-limits-personal) | 2026-12-14 |
@@ -189,7 +189,7 @@ Checked 2026-12-01 against S22, S23, S24. None of these pages mention Developmen
 
 | Need | Answer | Source |
 |------|--------|--------|
-| Create the playlist **private** at playback start | `POST /me/playlists` with `public: false`. Default is **public**, so we must send `false`. Private needs scope `playlist-modify-private`. Fields: `name` (required), `public`, `collaborative`, `description`. **[Verified]** in the docs. **Observed 2026-12-15 (1.9): not applied.** The probe created a playlist with `"public": false`, yet `GET /playlists/{id}` returned `public=true` and the Spotify app showed it as public. Spotify Community threads report the same for years (on create, sometimes on change too); not a Spotify source. Follow-up probe tests (d) and (e) are planned; D23 is at risk until they are done. | S24, S35 |
+| Create the playlist **private** at playback start | `POST /me/playlists` with `public: false`. Default is **public**, so we must send `false`. Private needs scope `playlist-modify-private`. Fields: `name` (required), `public`, `collaborative`, `description`. **[Verified]** in the docs. **Observed 2026-12-15 (1.9): not applied.** The probe created a playlist with `"public": false`, yet `GET /playlists/{id}` returned `public=true` and the Spotify app showed it as public. Spotify Community threads report the same for years (on create, sometimes on change too); not a Spotify source. **Confirmed 2026-12-15 by tests (d) and (e) (1.9):** ignored on create and via `PUT /playlists/{id}`, and the create response reports `false` anyway. D23 is at risk; probe test (f) (`collaborative: true`) comes before the owner's decision. | S24, S35 |
 | Rename, make public, set description at session end | `PUT /playlists/{id}` with `name`, `public`, `description`. "The user must, of course, own the playlist." Scopes `playlist-modify-public` / `playlist-modify-private`. **[Verified]** | S24 |
 | Replace only unplayed tracks (recalculation) | `DELETE /playlists/{id}/items` (up to 100 per call, body `items: [{uri}]`, optional `snapshot_id`) then `POST /playlists/{id}/items` (up to 100, optional zero-based `position`). `PUT .../items` with `uris` **overwrites the whole playlist** (max 100), so it is not the tool for a partial rebuild. **[Verified]** | S24 |
 | **Remove the playlist from the host's library** (toggle off) | **Supported.** `DELETE /me/library` accepts `spotify:playlist:{id}` URIs (max 40). Spotify has no true delete: "Even if you are the playlist's owner and you choose to manually remove it from your own list of playlists, you are simply unfollowing it." Scopes listed for the endpoint: `user-library-modify`, `user-follow-modify`, `playlist-modify-public`. **[Verified]** Works in Development Mode (now the Personal tier) on the owner's private playlist (`200`), and playback continues **[Observed]**, section 1.9 T4. | S22, S23, S35 |
@@ -335,12 +335,24 @@ By the project owner, on the Personal-tier probe app (definition §14 item 20). 
 
 | Test | Result |
 |------|--------|
-| (a) `GET /playlists/{id}` on the owner's own playlist, token **without** `playlist-read-private` (granted scopes confirmed) | `200`. `items` present (`tracks` absent); `items` is a paging object: `limit=100`, `offset=0`, `total=6`, `next=null`, 6 entries returned. So the read works without the scope, for up to 100 items. **Caveat:** this playlist was public at the time (last row), so reading a truly private playlist without the scope is not yet shown. |
+| (a) `GET /playlists/{id}` on the owner's own playlist, token **without** `playlist-read-private` (granted scopes confirmed) | `200`. `items` present (`tracks` absent); `items` is a paging object: `limit=100`, `offset=0`, `total=6`, `next=null`, 6 entries returned. So the read works without the scope, for up to 100 items. ~~**Caveat:** this playlist was public at the time (last row), so reading a truly private playlist without the scope is not yet shown.~~ Resolved by the rerun in the second run below. |
 | (b) Client Credentials: `POST /api/token`, then `GET /search` with a made-up query and `limit=1` | `200`, `200`. The app-wide check (requirements SR-SPOT-01) works on a Personal-tier app. |
 | (c) `GET /me` | `200`; `account_id` present: yes; `id` present: yes. |
-| **New finding:** the test playlist was created with `"public": false` (checked in the probe code) | `GET /playlists/{id}` returned `public=true`, and the Spotify app on the phone showed it as public (its menu offered "make private"). The docs say `false` means private (S22, S24). Spotify Community threads report the same bug for years, on create and sometimes on change; they are user reports, not a Spotify source. Probe tests (d) and (e) follow; D23 is at risk until then. |
+| **New finding:** the test playlist was created with `"public": false` (checked in the probe code) | `GET /playlists/{id}` returned `public=true`, and the Spotify app on the phone showed it as public (its menu offered "make private"). The docs say `false` means private (S22, S24). Spotify Community threads report the same bug for years, on create and sometimes on change; they are user reports, not a Spotify source. Probe tests (d) and (e) confirmed it (second run below); D23 is at risk. |
 
 Earlier rows in this section that say `POST /me/playlists` with `public: false` → `201` recorded only the status, not the resulting visibility.
+
+#### Probe run 2026-12-15, second run: tests (d), (e) and (a) rerun
+
+By the project owner, same probe app (definition §14 items 4 and 20). `results.txt` stays local; only these answers were reported. **[Observed]**, one run.
+
+| Test | Result |
+|------|--------|
+| (d) New playlist with `public: false` (plus A1), then `PUT /playlists/{id}` with `public: false` | After the `PUT`, the Spotify app still showed "VibeTogether probe (test d)" as **public**. (The exact `public` lines were not reported.) |
+| (e) New playlist with `public: false` (plus A1), then `DELETE /me/library` with its URI | Create response: `public=false`. `GET` right after: `public=true`. `DELETE /me/library` → `200`. `GET` after: `public=true`. The playlist **still appears on the owner's public profile**. |
+| (a) rerun: the setup playlist made private **by hand** in the Spotify app, then `GET /playlists/{id}` with a token **without** `playlist-read-private` (granted scopes confirmed) | `200`; `public=false`; items returned, 6 of 6 (`limit=100`, `next=null`). So `GET` reports `public` correctly, and a truly private playlist is readable without `playlist-read-private`. The caveat on (a) above is resolved. |
+
+**What this shows:** Spotify ignores `public: false` when the app writes it, on create and via `PUT /playlists/{id}`; the create response misreports it (`false` while the playlist is public); and removing the playlist from the library does not take it off the public profile. A private setting made by hand in the app does stick, and `GET` reports it. The docs (S22, S24) describe the opposite of the first two points.
 
 ### 1.10 Errors, retries and HTTP conventions (2026-12-14)
 
@@ -636,7 +648,7 @@ Source: [Accessibility](https://developer.spotify.com/personal/documentation/acc
 13. **Not verified on 2026-12-14:** the live llms.txt (only a stored copy of 2026-12-01 with two links could be read, S56). ~~The OpenAPI schemas cut off in our read~~ answered 2026-12-15 by the project owner's full read (S55; 1.4, 1.6, 1.8, 1.10).
 14. **Dashboard checks for the project owner (2026-12-14):** for the VibeTogether app, the "Web API tier" shown on the overview (S6, S37), the refresh token lifetime (S7), and whether app scopes need configuring there. Also Policy §VII.1.2: the developer account email must be actively monitored (4.2). Tracked as definition §14 item 19.
 15. **A playlist over 100 tracks (open, not decided; 2026-12-15).** `GET /playlists/{id}` returns at most 100 items in its `items` page (probe test (a), 1.9). The rest is behind the `next` link, which likely points to `GET /playlists/{id}/items`, and that endpoint needs `playlist-read-private` (S26, S55). So the "retry an append whose response was lost" read (requirements §11) covers up to 100 tracks without the scope. Whether longer session playlists need it is a later decision.
-16. **`public: false` not applied (2026-12-15, 1.9).** Probe tests (d) (create, then `PUT /playlists/{id}` with `public: false`) and (e) (`DELETE /me/library` on a playlist created with `public: false`, then check the public profile) are planned. D23 depends on them.
+16. **`public: false` not applied (2026-12-15, 1.9).** ~~Probe tests (d) and (e) are planned.~~ **Confirmed 2026-12-15 (1.9, second run):** ignored on create and via `PUT /playlists/{id}`; the create response says `false` while `GET` says `true`; `DELETE /me/library` (`200`) leaves the playlist on the public profile. Open: probe test (f), a playlist created with `collaborative: true` and `public: false` (S22: "A collaborative playlist can't be public"; changing between the two returns `403`), then `PUT` with `collaborative: false` and `public: true`. D23 is decided after (f).
 
 ---
 
