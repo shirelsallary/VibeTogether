@@ -1,6 +1,6 @@
 # ADR 0003: App sign-in method
 
-**Status:** Proposed. The project owner decides (CLAUDE.md rule 9); §8 is filled in once the decision is made.
+**Status:** Accepted (decided by the project owner on 2026-12-16, CLAUDE.md rule 9). §8 records the decision. §2–§5 are kept as they were proposed, so the reasoning stays visible.
 **Date:** 2026-12-16
 **Stage:** 3 (Architecture & data model), third ADR
 **Inputs:** [`requirements.md`](../requirements.md) FR-ACC-01…07, SR-TOKEN-01…03, SR-DATA-02, NFR-SEC-01…03, NFR-PRIV-01, NFR-COST-01, NFR-PORT-01, NFR-SCALE-01, §11; [`project-definition.md`](../project-definition.md) D2, D11, D15, D17, D24, D25, §4 (`GET /me` has no email), §9 (retention), §13 table ("Sign-in method (email, Google, ...)": stage 3 ADR); [ADR 0001](0001-playback-mechanism.md), [ADR 0002](0002-shared-clock-function.md); [`research/spotify-client-review.md`](../research/spotify-client-review.md) §3 (scopes); [`spotify-api-notes.md`](../spotify-api-notes.md) §1.4, §1.5, §6.1; [`architecture-principles.md`](../architecture-principles.md) §3, §5, §8; the project rules (no secret in the client, Spotify tokens only in Edge Functions, RLS on every table, new dependencies need approval).
@@ -256,15 +256,30 @@ sequenceDiagram
 
 ## 8. Decision
 
-*Pending: the project owner decides (CLAUDE.md rule 9).*
+Decided by the project owner on 2026-12-16.
+
+1. **Option A: Google sign-in on the phone** (native, Google ID token passed to Supabase's `signInWithIdToken`), behind the app-side `AuthGateway` interface (§6). The `google_sign_in` dependency is approved in principle; it is added in the implementation stage. Reason (§3): every email method needs a custom SMTP service and probably a paid domain; Google sign-in is free, fits Android and gives each person one stable account (D24).
+2. **README sign-in section with a troubleshooting note.** The main README explains how to sign in, followed right after by a prominent note in parentheses for when Google sign-in fails, covering:
+   1. **What fails, in which step and which service:** for example, at "Continue with Google" the Google account picker closes or shows an error; or the picker succeeds but Supabase Auth rejects the sign-in.
+   2. **Why it probably happened:** the SHA-1 of the signing key isn't registered in the Google Cloud Android client (for example a build on another computer has a different debug key, or a release APK whose release key wasn't registered); the package name doesn't match; the Web client ID is wrong or missing in Supabase's Google provider.
+   3. **How to check and compare:** run `signingReport` and compare the SHA-1 and the package name with the Google Cloud Android client; compare the Web client ID in the app, in Supabase and in Google Cloud.
+
+   The README text itself is written in the PR that implements sign-in, with the real package name, error messages and console paths.
+3. **Open sign-up:** anyone can create an app account; Spotify's allowlist (D25) stays the real gate.
+4. **A non-allowlisted user's app account is kept,** and the allowlist screen offers Delete account.
+5. **Display name:** prefilled from Google, editable at first sign-in and in the profile. Not from Spotify (D11).
+6. **The accepted privacy policy version and time are recorded with the account.** The columns are decided in the data model ADR.
+7. **All eight derived points in §5 are approved as written,** with one addition to the nonce point: on the first real setup, verify that the nonce check works with the current `google_sign_in` version (Supabase's Flutter sample doesn't show a nonce). If it doesn't work, come back to the project owner **before** turning the check off.
+
+**Applied in this PR (§4.1):** `requirements.md` FR-ACC-01 (method, and the privacy policy line about the Google email and name, plus the decisions in items 3 and 6); `project-definition.md` §13 (sign-in row resolved; the Google Cloud setup and the README note recorded as roadmap inputs on the "Work breakdown" row).
 
 ## 9. Consequences
 
-*For option A, as recommended; revised when the decision is made.*
+*For option A, as decided.*
 
 - **Positive:** no email infrastructure and no cost; one-tap sign-in; one stable account per person for D24; no secret in the app; the sign-in SDK is isolated behind one interface.
 - **Negative:** a new dependency and a Google Cloud setup with fingerprints per signing key; people without a Google account on the phone can't sign in; Google email and name stored as personal data.
-- **Follow-ups:** the data model ADR (profile row: display name, accepted policy version and time; RLS on it); the Edge Functions ADR (JWT helper, the Spotify `state` bound to the user ID, the deep link back to the app); the roadmap (Google Cloud and Supabase provider setup task, release-key fingerprint before release); the UI/UX stage (privacy policy screen, sign-in screen, display-name screen).
+- **Follow-ups:** the data model ADR (profile row: display name, accepted policy version and time; RLS on it); the Edge Functions ADR (JWT helper, the Spotify `state` bound to the user ID, the deep link back to the app); the roadmap (Google Cloud and Supabase provider setup task, release-key fingerprint before release, the nonce check verified on that first setup, and the README sign-in section with its troubleshooting note in the sign-in PR, §8 items 2 and 7); the UI/UX stage (privacy policy screen, sign-in screen, display-name screen).
 
 ## 10. Principles applied
 

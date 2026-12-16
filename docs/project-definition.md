@@ -12,6 +12,7 @@
 **Revised 2026-12-15 (stage order):** UI/UX is its own stage, between architecture and the roadmap. Stages are now 1 Project definition, 2 Requirements, 3 Architecture (ADRs, then `docs/design.md`), 4 UI/UX, 5 Roadmap, 6 Implementation (§13). D11 wording note points to stage 4; "no app code before stages 1–5" recorded as the owner's decision (tools/ excluded).
 **Revised 2026-12-15 (end user agreement):** §14 item 16 closed: no Terms V.11 end user agreement in the MVP (private portfolio project, owner + 5 allowlisted users, Personal tier); accepted gap from 2027-01-07; release condition in requirements §10; privacy policy unchanged.
 **Revised 2026-12-15 (ADR 0001):** playback mechanism decided (Web API Player endpoints from Edge Functions): D1, D2, §13 table row, §14 item 6 (6 scopes requested up front).
+**Revised 2026-12-16 (ADR 0003):** sign-in method decided (Google sign-in); §7 step 1 and §13 sign-in row updated, roadmap inputs added to the "Work breakdown" row.
 **Revised 2026-12-16 (Demo Mode postponed):** Demo Mode moves to after the MVP, not cancelled; its design is kept in §10 and requirements §10.1 so it can be added later. Recruiter access is a demo video, a README with screenshots and a live demo in the interview (D6). Updated: §4 (Personal tier and Terms rows, Branding row), §6, D2 reason, D6, D7, D8, D11, D18, D25, §10, §11, §12. The project owner's decisions on the open points (2026-12-16): the demo video is in the MVP and is the recruiter-access success criterion (D6, §11, §12); the README screenshots stay Later; NFR-PORT-01 narrowed (D7); the app's fakes live in the test code (`architecture-principles.md` §2); the screenshot/video check covers the Branding Guidelines and Developer Terms IV.3 (CLAUDE.md rule 2).
 **Spotify reference:** [`docs/spotify-api-notes.md`](spotify-api-notes.md). Every Spotify-related statement here must agree with that file.
 
@@ -80,7 +81,7 @@ Spotify already has two group features. Based on general product knowledge (to r
 
 ## 7. Core flow (MVP)
 
-1. Sign in with an app account (method decided in architecture); the privacy policy is shown before signup.
+1. Sign in with an app account (~~method decided in architecture~~ Google sign-in, [ADR 0003](adr/0003-app-sign-in-method.md), 2026-12-16); the privacy policy is shown before signup.
 2. Connect Spotify (Authorization Code flow, server-side via an Edge Function).
 3. **Create session** (note next to the button: "Hosting requires Spotify Premium"). The host sets the **playlist duration** (default 60 minutes, 15 to 180 in 5-minute steps; it can later only be **extended**, never shortened) and the **"Save the playlist to my library"** toggle, with a playlist name if it's on.
 4. Participants join with a typed code or a QR code, before playback starts or while the session has playback time left by the clock *(revised 2026-12-07)*. Once the time runs out, joining, language selection and voting are closed until the host extends. A user can be in only one active session. On joining, a notice states: "Session members will see which artists you voted for and which tracks come from your music."
@@ -208,12 +209,12 @@ After Delete account or Disconnect, the app explains how to remove VibeTogether 
 | Where "My playlists" gets name, date and count (stored vs. read live from the playlist) | 3. Architecture (data model) |
 | ~~Language detection method~~ (resolved in stage 2: script buckets, D10) | 2. Requirements |
 | ~~**Playback mechanism:** Android SDK App Remote on the host's phone vs. Web API Player endpoints from the server~~ (resolved 2026-12-15: Web API, [ADR 0001](adr/0001-playback-mechanism.md)) | 3. Architecture (ADR) |
-| Sign-in method (email, Google, ...) | 3. Architecture (ADR) |
+| ~~Sign-in method (email, Google, ...)~~ (resolved 2026-12-16: Google sign-in, [ADR 0003](adr/0003-app-sign-in-method.md)) | 3. Architecture (ADR) |
 | Spotify OAuth technical details: `state` handling, linking the Spotify account to the app user, the deep link back to the app, token encryption. (The choice of Authorization Code over PKCE is final, D2.) | 3. Architecture (ADR) |
 | Data model, RLS policies, Realtime channels | 3. Architecture |
 | **Design document** `docs/design.md` *(added 2026-12-15)*: modules, interfaces, abstract classes, which design patterns are used and where (a catalogue proposed "in our words / where / why", each pattern decided by the project owner), coding conventions (naming, folder structure, error handling, test style), and diagrams in Mermaid (system diagram, session state diagram, UML class diagrams for the boundaries and the core). Written **after** the stage 3 ADRs, bringing together the interfaces and patterns each ADR assumes and settling conflicts. It covers the **structure** of the presentation layer (for example MVVM), not the visual design (stage 4). A living document: a structural change during implementation updates it in the same PR. See `architecture-principles.md` §5 and §8. | 3. Architecture (last step) |
 | **UI/UX** *(own stage from 2026-12-15)*: screens and user flows (incl. "Track sources" button placement and wording), visual design, UI wording, and the remaining accessibility details beyond NFR-A11Y-01 (notes §6.3). Also the items `requirements.md` marks for the UI/UX stage (picker style for duration and Extend, §10 hints and reminders). | 4. UI/UX |
-| Work breakdown | 5. Roadmap |
+| Work breakdown. *Inputs recorded so far (2026-12-16, [ADR 0003](adr/0003-app-sign-in-method.md) §8):* a one-time setup task for Google sign-in (Google Cloud project, Web and Android client IDs, the SHA-1 of the debug key and, before release, of the release key, Supabase's Google provider), including verifying that the nonce check works; and, in the PR that implements sign-in, the README's sign-in section with its troubleshooting note. | 5. Roadmap |
 
 ## 14. Open items to verify
 
