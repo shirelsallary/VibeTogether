@@ -2,7 +2,7 @@
 
 **Stage:** 3 of 6 (Architecture & data model), first document
 **Status:** Draft for approval
-**Date:** 2026-12-07 (updated 2026-12-15: ADR 0001 applied in §3.1, §3.3, §5 Adapter row and §7 item 4)
+**Date:** 2026-12-07 (updated 2026-12-15: ADR 0001 applied in §3.1, §3.3, §5 Adapter row and §7 item 4; 2026-12-16: Demo Mode postponed to after the MVP (definition §10): Demo Mode examples replaced in §1–§5, §2 fakes moved to the test code (owner's decision), §7 item 1 narrowed to the clock function)
 **Source:** Robert C. Martin, *Design Principles and Design Patterns* (2000). The paper is kept in the project's private files, not in this repo. Everything below is our own summary and adaptation; no text is copied from it.
 **Inputs:** [`project-definition.md`](project-definition.md) (D1–D25), [`requirements.md`](requirements.md) (§11 lists the stage 3 ADR inputs), [`spotify-api-notes.md`](spotify-api-notes.md).
 
@@ -18,9 +18,9 @@ The paper starts from a familiar story: a clean first design slowly turns into s
 
 | Symptom | What it feels like | What it would look like here |
 |---|---|---|
-| **Rigidity** | A small change spreads into many files. | Changing how a track's language is detected means editing the build algorithm, the voting screen and the demo. |
-| **Fragility** | A change breaks something unrelated. | Tweaking the Spotify retry logic breaks Demo Mode. |
-| **Immobility** | Code you'd like to reuse drags too much with it, so you rewrite it instead. | The build algorithm can't run in Demo Mode because it imports Supabase. |
+| **Rigidity** | A small change spreads into many files. | Changing how a track's language is detected means editing the build algorithm, the voting screen and the tests. |
+| **Fragility** | A change breaks something unrelated. | Tweaking the Spotify retry logic breaks the playlist view. |
+| **Immobility** | Code you'd like to reuse drags too much with it, so you rewrite it instead. | The build algorithm can't be tested without a database because it imports Supabase. |
 | **Viscosity** | The hack is easier than the right fix. | It's quicker to call Spotify straight from a widget than to go through the proper layer. |
 
 The paper's diagnosis is that all four come from **dependencies nobody manages**. Requirements will keep changing (they already did many times in stage 2), so the design has to absorb change instead of blaming it. The tools for that are the principles in §3 and §4 and the patterns in §5. All of them are about one thing: **which code is allowed to know about which other code.**
@@ -30,10 +30,10 @@ The paper's diagnosis is that all four come from **dependencies nobody manages**
 The paper uses C++ examples from 2000. We adapt rather than copy:
 
 - **Interfaces in Dart.** Dart has no `interface` keyword before Dart 3, and every class already defines an implicit interface. We write contracts as `abstract interface class` (Dart 3), and implementations use `implements`, not `extends`, so no behaviour is inherited by accident.
-- **Dependency injection, not a global factory.** The paper's Abstract Factory keeps the factory in a global variable. We build the object graph **once**, at startup (the *composition root*), and pass dependencies in through constructors. Real mode and Demo Mode differ only in what the composition root builds. Which DI tool we use, if any, is an ADR (it may be a new dependency, which needs approval).
+- **Dependency injection, not a global factory.** The paper's Abstract Factory keeps the factory in a global variable. We build the object graph **once**, at startup (the *composition root*), and pass dependencies in through constructors. The app and its tests differ only in what the composition root builds (real implementations or fakes). Which DI tool we use, if any, is an ADR (it may be a new dependency, which needs approval).
 - **TypeScript on the server.** Edge Functions run on Deno, so the same principles apply there in TypeScript: Spotify and the database are reached through small interfaces, so the handlers can be tested with fakes.
-- **Abstractions have to earn their place (YAGNI).** We add an interface only when there is a second implementation **today** (real and fake, real and demo) or a requirement already names the variation (for example, manual language correction in requirements §10). "We might need it one day" is not enough. When an ADR skips an abstraction on purpose, it says so.
-- **Fakes are production code.** Demo Mode runs on the same fake layer as the tests (D8, FR-DEMO-01), so fakes live in the app's source, are reviewed like any other code, and must behave correctly (see LSP).
+- **Abstractions have to earn their place (YAGNI).** We add an interface only when there is a second implementation **today** (real and fake) or a requirement already names the variation (for example, manual language correction in requirements §10). "We might need it one day" is not enough. When an ADR skips an abstraction on purpose, it says so.
+- **Fakes live in the test code, and are reviewed like production code.** *(Decided 2026-12-16 by the project owner.)* The app's fakes live in `test/` or a test-support package, not in `lib/`. They must behave correctly and pass the same contract tests as the real implementations (see LSP). ~~Demo Mode runs on the same fake layer as the tests (D8, FR-DEMO-01), so fakes live in the app's source.~~ If Demo Mode returns after the MVP, the fakes move into `lib/` in that PR.
 
 ## 3. Class design principles
 
@@ -43,8 +43,8 @@ The paper uses C++ examples from 2000. We adapt rather than copy:
 
 **In VibeTogether:**
 - **Language detection.** The MVP detects a script bucket from the track title, falling back to the artist name (D10). Manual corrections are planned for later. Requirements §11 says a track's language is determined in one place, so the build algorithm asks a `LanguageDetector` and never looks at titles itself. Adding corrections later means a new implementation (one that checks corrections and otherwise falls back to the script detector), not an edit to the algorithm.
-- **Playback.** Playback uses the Web API Player endpoints from Edge Functions (ADR 0001, 2026-12-15), and Demo Mode needs a third, simulated playback (definition §10). Code that starts or extends playback depends on a playback interface, so the real mechanism, the demo and a possible later App Remote "Now playing" (ADR 0001 option C) each plug in without touching the session logic.
-- **Time and randomness.** The playback clock (SR-PLAY-02), the 60-second takeover countdown and the demo's accelerated time (about 10 seconds per track) all read time through an injected `Clock`. The build algorithm gets its random source from the seed (SR-BUILD-01). Tests and the demo change the behaviour by passing a different clock or seed, with no change to the code that uses them.
+- **Playback.** Playback uses the Web API Player endpoints from Edge Functions (ADR 0001, 2026-12-15). Code that starts or extends playback depends on a playback interface, so the real mechanism, the fake used by the tests and a possible later App Remote "Now playing" (ADR 0001 option C) each plug in without touching the session logic. *(2026-12-16:)* A simulated playback for Demo Mode (definition §10) would plug in the same way if Demo Mode returns after the MVP.
+- **Time and randomness.** The playback clock (SR-PLAY-02) and the 60-second takeover countdown read time through an injected `Clock`. The build algorithm gets its random source from the seed (SR-BUILD-01). Tests change the behaviour by passing a different clock or seed, with no change to the code that uses them.
 
 **What OCP doesn't mean:** no module is closed against every change. We choose which changes to protect against, based on what the requirements already say varies. Everything else stays simple until a real change shows up.
 
@@ -56,7 +56,7 @@ The paper uses C++ examples from 2000. We adapt rather than copy:
 
 **In our words:** anything that claims to implement a contract must be usable wherever that contract is expected, with no surprises. A subtype may not demand more from its callers or promise less to them. The paper's circle/ellipse example shows that "is a" in everyday language is not enough: what counts is behaviour the caller can rely on.
 
-**In VibeTogether:** the fake and demo implementations are the real risk. A fake that never fails, never returns an empty pool, or returns tracks in a different order would let tests pass against behaviour the real system doesn't have, and Demo Mode would show a flow the real app can't produce.
+**In VibeTogether:** the fakes are the real risk. A fake that never fails, never returns an empty pool, or returns tracks in a different order would let tests pass against behaviour the real system doesn't have.
 - A fake honours the **same contract, errors included**: it can produce the same failures the real implementation produces (Premium required, no active device, 429, token gone), as typed results, so tests can exercise them.
 - Each contract documents its preconditions, results and failures in its doc comment, not only in the real implementation.
 
@@ -70,9 +70,9 @@ The paper uses C++ examples from 2000. We adapt rather than copy:
 
 **In VibeTogether:**
 - **The rules are the high-level policy.** The build algorithm (requirements §4), the session state machine (§2) and the elapsed-playback rules (SR-PLAY-02, -03) are what make VibeTogether VibeTogether. They must not import Flutter, Supabase, an HTTP client or a Spotify package. They define the interfaces they need (`LanguageDetector`, `Clock`, a source of the session pool), and the details implement them.
-- **The app depends on a backend abstraction, not on Supabase.** Screens and view models talk to an interface (working name `SessionGateway`, likely split per §3.4), with a Supabase implementation for real mode and an in-memory one for Demo Mode and tests (D8).
+- **The app depends on a backend abstraction, not on Supabase.** Screens and view models talk to an interface (working name `SessionGateway`, likely split per §3.4), with a Supabase implementation for the app and an in-memory one for the tests. *(2026-12-16: Demo Mode, which would also use the in-memory one (D8), is postponed.)*
 - **Spotify is reached through an interface on the server.** Edge Functions call Spotify through a small client interface with a real HTTP implementation and a fake for Deno tests. The client never talks to Spotify's Web API directly: tokens are server-side only (NFR-SEC-02).
-- **Android-only code is behind interfaces.** ADR 0001 chose no App Remote, so the app has no Spotify Android code today. If App Remote is added later, it lives behind the playback interface and is the only code that imports the Spotify Android package. That keeps a Flutter web build of Demo Mode possible (D7, NFR-PORT-01).
+- **Android-only code is behind interfaces.** ADR 0001 chose no App Remote, so the app has no Spotify Android code today. If App Remote is added later, it lives behind the playback interface and is the only code that imports the Spotify Android package. It also keeps that code out of unit tests, which run without a phone. *(2026-12-16: the Flutter web build of Demo Mode moved to the future with Demo Mode (D7); NFR-PORT-01 is narrowed to "platform-specific code behind interfaces".)*
 
 **How we check:**
 - **Import rules, tested.** A plain Dart test reads the source files and fails if a core file imports `package:flutter`, `package:supabase_flutter`, `dart:io` or a Spotify package. No new dependency is needed. If the ADR makes the core a separate Dart package, its `pubspec.yaml` simply won't list those dependencies, and the compiler enforces the rule for us.
@@ -84,7 +84,7 @@ The paper uses C++ examples from 2000. We adapt rather than copy:
 
 **In VibeTogether:**
 - **Server side, Spotify:** reading listening data (top tracks and recently played, D5), writing playlists (create, replace upcoming tracks, append, rename, remove from library, D23) and controlling playback (start, read the player, SR-PLAY-03) are three separate interfaces. The join flow needs only the first; Extend needs the second and third. One real class may implement all three.
-- **Client side, backend:** a voting screen doesn't need host transfer or "My playlists". The backend abstraction is split along the requirement areas that change independently (for example session lifecycle, voting and languages, playlist view, "My playlists"), so the demo and the tests implement only what a feature uses.
+- **Client side, backend:** a voting screen doesn't need host transfer or "My playlists". The backend abstraction is split along the requirement areas that change independently (for example session lifecycle, voting and languages, playlist view, "My playlists"), so the tests' fakes implement only what a feature uses.
 - **Privacy side effect:** a narrow interface also limits what data a feature can reach, which supports "a user only sees what's needed" (NFR-SEC-03). RLS remains the real enforcement; the interface just keeps the code honest.
 
 **How we check:**
@@ -97,9 +97,9 @@ In Dart a "package" can mean a pub package (its own `pubspec.yaml`) or, more loo
 
 ### 4.1 Cohesion: what goes in a package
 
-- **Release–Reuse Equivalence (REP).** *In our words:* the unit you reuse is the unit you version and release, so group things that are reused together. *Here:* we don't publish packages, so REP matters only in a weak form: the code that both real mode and Demo Mode reuse (the core rules) should be one unit that can be used as a whole.
+- **Release–Reuse Equivalence (REP).** *In our words:* the unit you reuse is the unit you version and release, so group things that are reused together. *Here:* we don't publish packages, so REP matters only in a weak form: the code that both the app and its tests reuse (the core rules) should be one unit that can be used as a whole.
 - **Common Closure (CCP).** *In our words:* things that change for the same reason belong together, so a change touches as few packages as possible. *Here:* all Supabase-specific code changes together when the schema or RLS changes, so it sits together; the build algorithm and its named constants (§4.10 of the requirements) change together during tuning, so they sit together.
-- **Common Reuse (CRP).** *In our words:* don't put things together that aren't used together, because depending on a package means depending on all of it. *Here:* Demo Mode must not drag in Supabase, and the core must not drag in Flutter widgets.
+- **Common Reuse (CRP).** *In our words:* don't put things together that aren't used together, because depending on a package means depending on all of it. *Here:* the core must not drag in Supabase or Flutter widgets.
 
 These pull against each other: CCP makes packages bigger (fewer packages per change), CRP and REP make them smaller (fewer unwanted dependencies). Early on we lean towards CCP, because convenience matters more than reuse while the code is changing fast, and split later only when a real dependency problem appears.
 
@@ -121,11 +121,11 @@ The paper presents patterns as well-tried shapes for keeping these dependencies 
 
 | Pattern | In our words | In VibeTogether | Status |
 |---|---|---|---|
-| **Abstract Server** | A client depends on an interface it owns; the server implements it. The simplest form of DIP. | The core's `LanguageDetector`, `Clock` and pool interfaces; the app's backend interface with Supabase and demo implementations; the Edge Functions' Spotify interface with real and fake implementations. | Use |
+| **Abstract Server** | A client depends on an interface it owns; the server implements it. The simplest form of DIP. | The core's `LanguageDetector`, `Clock` and pool interfaces; the app's backend interface with Supabase and in-memory (test) implementations; the Edge Functions' Spotify interface with real and fake implementations. | Use |
 | **Adapter** | When you can't (or shouldn't) make a third-party class implement your interface, wrap it in a small class that does, and translates between the two. | Thin wrappers around the Supabase client and around any Spotify Flutter package, so their types, exceptions and naming never leak into our code. Spotify's errors are translated into our own failure types at the wrapper. | Use. No Spotify Flutter package and no Flutter-side Spotify wrapper: ADR 0001 chose the Web API mechanism (2026-12-15), so the Spotify Adapter is the server-side Spotify client in the Edge Functions. |
-| **Observer** | Objects that care about a change register with the thing that changes and are notified, so the thing that changes doesn't know who is listening. | Live updates that everyone sees: the done counter, votes, the playlist after a recalculation, the takeover countdown. The likely mechanism is Supabase Realtime, exposed to the app as a stream from the backend interface; Demo Mode emits the same stream from the simulation. | Candidate: the realtime ADR decides the mechanism |
+| **Observer** | Objects that care about a change register with the thing that changes and are notified, so the thing that changes doesn't know who is listening. | Live updates that everyone sees: the done counter, votes, the playlist after a recalculation, the takeover countdown. The likely mechanism is Supabase Realtime, exposed to the app as a stream from the backend interface; the in-memory fake emits the same stream in tests. | Candidate: the realtime ADR decides the mechanism |
 | **Bridge** | Separate an abstraction from its implementation when both need to vary independently, so you don't get one class per combination. | No case yet. Playback varies by mechanism only, which Abstract Server already covers. | Not used (YAGNI) |
-| **Abstract Factory** | Keep the knowledge of which concrete classes to create in one place. | The composition root plays this role: it is the only place that knows whether to build real or demo implementations. Passed by constructors, not held in a global (§2). | Use, adapted |
+| **Abstract Factory** | Keep the knowledge of which concrete classes to create in one place. | The composition root plays this role: it is the only place that knows whether to build real implementations or fakes. Passed by constructors, not held in a global (§2). | Use, adapted |
 
 Patterns we'll likely use that the paper doesn't cover (Repository, Decorator for language corrections, typed results for failures) are introduced in their own ADRs with the same "in our words / where / why" treatment.
 
@@ -148,7 +148,7 @@ For every implementation PR, the author (and reviewer) answers these. They are s
 
 These come out of applying the principles to the current requirements. They are listed here so nothing is decided by accident in this document.
 
-1. **Where the build algorithm runs in real mode.** Recalculation is triggered by other participants while the host's phone is often locked, and it needs a server-side `GET /me/player` call (SR-PLAY-03), so in real mode it runs on the server, in a Deno Edge Function (TypeScript). Demo Mode runs fully in the app with no backend (D8), so the same algorithm must also run in Dart. One implementation shared by both (for example Dart compiled for the Edge Function), or two implementations checked against shared test vectors, is a central ADR. It decides what "the core" physically is.
+1. ~~**Where the build algorithm runs in real mode.** Recalculation is triggered by other participants while the host's phone is often locked, and it needs a server-side `GET /me/player` call (SR-PLAY-03), so in real mode it runs on the server, in a Deno Edge Function (TypeScript). Demo Mode runs fully in the app with no backend (D8), so the same algorithm must also run in Dart. One implementation shared by both (for example Dart compiled for the Edge Function), or two implementations checked against shared test vectors, is a central ADR. It decides what "the core" physically is.~~ **Narrowed 2026-12-16** (Demo Mode postponed, definition §10): the build algorithm runs **only on the server** (TypeScript, Edge Functions). What stays open is the clock function `currentTrackAt`: the server uses it for the clock estimate (SR-PLAY-02) and the host's phone uses it for "Now playing" (ADR 0001 §8 item 4), so it exists in TypeScript and in Dart. **ADR 0002** decides how the two stay identical, and with it what "the core" physically is.
 2. **Package layout:** separate pub packages (a compile-time wall) or folders inside one app with the import test (§4).
 3. **DI mechanism:** plain constructor injection, or a DI/state library (a new dependency, needs approval).
 4. ~~**Playback mechanism:** Web API or App Remote (requirements §11); it decides whether a Spotify Flutter package and its Adapter exist at all.~~ **Resolved 2026-12-15 by [ADR 0001](adr/0001-playback-mechanism.md):** Web API Player endpoints from Edge Functions. No Spotify Flutter package.
