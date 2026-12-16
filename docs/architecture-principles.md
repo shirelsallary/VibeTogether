@@ -2,7 +2,7 @@
 
 **Stage:** 3 of 6 (Architecture & data model), first document
 **Status:** Draft for approval
-**Date:** 2026-12-07 (updated 2026-12-15: ADR 0001 applied in §3.1, §3.3, §5 Adapter row and §7 item 4; 2026-12-16: Demo Mode postponed to after the MVP (definition §10): Demo Mode examples replaced in §1–§5, §2 fakes moved to the test code (owner's decision), §7 item 1 narrowed to the clock function; 2026-12-16: ADR 0002 applied in §4.2 and §7 item 1)
+**Date:** 2026-12-07 (updated 2026-12-15: ADR 0001 applied in §3.1, §3.3, §5 Adapter row and §7 item 4; 2026-12-16: Demo Mode postponed to after the MVP (definition §10): Demo Mode examples replaced in §1–§5, §2 fakes moved to the test code (owner's decision), §7 item 1 narrowed to the clock function; 2026-12-16: ADR 0002 applied in §4.2 and §7 item 1; 2026-12-16: ADR 0004 applied in §5 (Circuit Breaker, Retry, Optimistic Locking))
 **Source:** Robert C. Martin, *Design Principles and Design Patterns* (2000). The paper is kept in the project's private files, not in this repo. Everything below is our own summary and adaptation; no text is copied from it.
 **Inputs:** [`project-definition.md`](project-definition.md) (D1–D25), [`requirements.md`](requirements.md) (§11 lists the stage 3 ADR inputs), [`spotify-api-notes.md`](spotify-api-notes.md).
 
@@ -131,7 +131,7 @@ The paper presents patterns as well-tried shapes for keeping these dependencies 
 
 Patterns we'll likely use that the paper doesn't cover (Repository, Decorator for language corrections, typed results for failures) are introduced in their own ADRs with the same "in our words / where / why" treatment.
 
-*(2026-12-15)* Patterns are not limited to the paper. The full catalogue is **proposed** in `docs/design.md` at the end of stage 3 (definition §13), with the same "in our words / where / why" treatment, and every pattern in it is the project owner's decision. It must include the patterns already chosen implicitly: Circuit Breaker (the 5-minute app-wide flag, requirements SR-SPOT-02), Retry with backoff (requirements §11), Optimistic Locking (the token record, SR-TOKEN-03), State (the session states, requirements §2), Result types (typed failures), Repository, Decorator and MVVM, plus any others the ADRs bring in.
+*(2026-12-15)* Patterns are not limited to the paper. The full catalogue is **proposed** in `docs/design.md` at the end of stage 3 (definition §13), with the same "in our words / where / why" treatment, and every pattern in it is the project owner's decision. It must include the patterns already chosen implicitly: Circuit Breaker (the 5-minute app-wide flag, requirements SR-SPOT-02; *2026-12-16, [ADR 0004](adr/0004-server-side-spotify-connection.md):* a table row per reason, read before every Spotify call), Retry with backoff (requirements §11; *ADR 0004:* one `SpotifyRequester` applies every rule), Optimistic Locking (the token record, SR-TOKEN-03; *ADR 0004:* a 10-second refresh lease plus compare-and-swap on `version`), State (the session states, requirements §2), Result types (typed failures), Repository, Decorator and MVVM, plus any others the ADRs bring in.
 
 ## 6. Review checklist
 
