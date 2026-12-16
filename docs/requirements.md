@@ -2,7 +2,7 @@
 
 **Stage:** 2 of 6 (Requirements)
 **Status:** Approved (merged 2026-12-07). All open questions are resolved (§8). Items marked *derived* follow from existing rules and were approved on 2026-12-07.
-**Date:** 2026-12-02 (last updated 2026-12-15: ADR 0001 (playback mechanism: Web API) applied: FR-PLAY-04, SR-PLAY-03, SR-PLAY-07 (`404` by status only), FR-NOW-01, FR-EXT-02, §11; end user agreement not in the MVP, release condition added to §10 (definition §14 item 16); stage order: every "UI/UX stage" reference now means stage 4 (definition §13): FR-SES-02, FR-EXT-01, the Track sources wording note, §10; D23 follow-ups (definition §14 item 21): FR-ACC-01, FR-SES-03, FR-SES-06, FR-SES-08, SR-LIFE-02; D23 revised (public playlist during the session): FR-PLAY-04, FR-HOST-06, SR-LIFE-01…03; §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
+**Date:** 2026-12-02 (last updated 2026-12-16: Demo Mode postponed to after the MVP, design kept: §3.15 moved to §10.1, FR-ACC-05, FR-ACC-07, FR-SRC-07, §5, NFR-COMP-01, NFR-PORT-01, O-20, §9, §10; 2026-12-15: ADR 0001 (playback mechanism: Web API) applied: FR-PLAY-04, SR-PLAY-03, SR-PLAY-07 (`404` by status only), FR-NOW-01, FR-EXT-02, §11; end user agreement not in the MVP, release condition added to §10 (definition §14 item 16); stage order: every "UI/UX stage" reference now means stage 4 (definition §13): FR-SES-02, FR-EXT-01, the Track sources wording note, §10; D23 follow-ups (definition §14 item 21): FR-ACC-01, FR-SES-03, FR-SES-06, FR-SES-08, SR-LIFE-02; D23 revised (public playlist during the session): FR-PLAY-04, FR-HOST-06, SR-LIFE-01…03; §11 append-retry caveat resolved by the probe rerun of test (a); decisions after the Spotify Personal docs re-check (notes 1.10, 6.1): FR-ACC-02, FR-ACC-05, FR-ACC-06, new FR-ACC-07, SR-TOKEN-01, new SR-TOKEN-03, new SR-SPOT-01…03, SR-FETCH-02, FR-PLAY-04, FR-PLAY-05, FR-NOW-01, NFR-A11Y-01, §5, §10, §11; 2026-12-14: playback probe results applied: SR-PLAY-03, SR-PLAY-06, SR-PLAY-07, FR-EXT-02, §5, §11; notes §1.9; NFR-SCALE-01 raised to 6 participants; 2026-12-12: Spotify tier terminology and section references to the Developer Terms, last updated 2026-12-08, effective for existing developers 2027-01-07, with no requirement changed by that update)
 **Inputs:** [`project-definition.md`](project-definition.md) (decisions D1–D25, authoritative), [`spotify-api-notes.md`](spotify-api-notes.md) (every Spotify claim), [`research/spotify-client-review.md`](research/spotify-client-review.md).
 
 This document says **what** the system must do. **How** (playback mechanism, sign-in method, data model, RLS policies, Realtime channels) is decided in stage 3 ADRs.
@@ -141,7 +141,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - A second `401` on an API call right after a successful renew (Spotify: renew and retry once, then reauthorize).
   - **Never definitive:** `invalid_client` (our credentials are wrong: tokens kept, app-wide flag with its own reason, SR-SPOT-02); network loss, timeouts, `5xx` and `429` from the token endpoint or the API (tokens kept, retried per §11). See §5.
 - **SR-TOKEN-03 (one refresh at a time; Disconnect wins)** *(2026-12-15)* At most one token refresh runs per user at a time; a request that waits for it uses its result instead of sending the old refresh token again. A refresh result is written only if the token record it started from still exists unchanged; otherwise it is discarded. So Disconnect, Delete account and the cleanup job (SR-DATA-02, SR-DATA-03) stay immediate, and a refresh already in flight can't write tokens back. The mechanism (lock or compare-and-swap) is a stage 3 ADR (§11).
-- **FR-ACC-05** Not on the allowlist: a 403 that SR-SPOT-01 classifies as "not on the allowlist" (on the first data fetch or later in use) shows the allowlist screen, disconnects Spotify (tokens deleted at once) and offers Demo Mode [D25]. The screen tells the user to connect again once the app owner has added them. *(Revised 2026-12-15: a 403 alone no longer means "not on the allowlist".)*
+- **FR-ACC-05** Not on the allowlist: a 403 that SR-SPOT-01 classifies as "not on the allowlist" (on the first data fetch or later in use) shows the allowlist screen and disconnects Spotify (tokens deleted at once) [D25]. *(Revised 2026-12-16: no Demo Mode offer; Demo Mode is postponed, §10.1. The user simply can't use the app.)* The screen tells the user to connect again once the app owner has added them. *(Revised 2026-12-15: a 403 alone no longer means "not on the allowlist".)*
 - **SR-SPOT-01 (classifying a 403)** *(2026-12-15)* A 403 has several documented causes (allowlist, the owner's Premium, a missing scope, the user's Premium or the device for player commands) and no structured field tells them apart (notes 1.10). For a 403 on a non-player call:
   1. **App-wide check:** the server requests a fresh Client Credentials token (no caching) and makes one `GET /search` with a made-up query and `limit=1`. Only the HTTP status matters (an empty `200` result is fine); the response body is never stored or logged. If that call gets a 403, the problem is app-wide (most likely the owner's Premium has lapsed): SR-SPOT-02, and nobody is disconnected.
   2. **Safety net:** if the check passes but two or more different users got a 403 on a non-player call within a few minutes (window set in the ADR), users see a generic "Spotify isn't available for VibeTogether right now" message instead of the allowlist screen, and nobody is disconnected.
@@ -152,7 +152,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
   - **`invalid_client`** from any token request ("invalid_client: check the client secret"): only token requests are blocked (refresh, login, Client Credentials); calls with still-valid access tokens continue.
 - **SR-SPOT-03 (403 on a player command)** *(2026-12-15)* The server first calls `GET /me/player` with the host's token. If that also gets a 403, SR-SPOT-01 applies. If it succeeds: when the stored scopes (FR-ACC-02) lack `user-modify-playback-state`, the host is asked to reconnect; otherwise the host sees "Playing needs Spotify Premium on the host's account, or the device doesn't accept commands" (the two can't be told apart) and FR-PLAY-05 applies.
 - **FR-ACC-07 (Spotify connection not completed)** *(2026-12-15)* No tokens are stored in any of these cases:
-  1. **`access_denied`** (the user declined): explain that VibeTogether needs Spotify access, with Try again and Demo Mode.
+  1. **`access_denied`** (the user declined): explain that VibeTogether needs Spotify access, with Try again. *(2026-12-16: the Demo Mode button is gone with Demo Mode, §10.1.)*
   2. **Any other failure** (`invalid_scope`, `server_error`, `state` missing or mismatched, the user closed the page, no callback): a generic "Couldn't connect to Spotify" message with Try again; the reason is logged. A user who comes back without a result sees "Connect Spotify" again.
   3. **A repeated callback** (the code was already exchanged) for a user who is already connected: ignored; it never disconnects anyone.
   - Technical details (state storage, expiry) are in the stage 3 ADR (§11).
@@ -346,7 +346,7 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 - **FR-SRC-04** A participant who left is listed with "(left)" in both groups.
 - **FR-SRC-05** A participant who disconnected Spotify is removed from the second group and listed with "(left)" in the first.
 - **FR-SRC-06** A participant who deleted their account is shown as "a former participant" in the first group and removed from the second.
-- **FR-SRC-07** Demo Mode shows the same button with persona names.
+- ~~**FR-SRC-07** Demo Mode shows the same button with persona names.~~ *(Postponed 2026-12-16 with Demo Mode; kept in §10.1.)*
 - UI wording ("in their music" vs. other) is decided in the UI/UX stage (stage 4); it must not call the pool the user's "library".
 
 ### 3.14 Data lifecycle and deletion [definition §9, D15, D16, D17]
@@ -357,16 +357,9 @@ Not a separate state: a condition that can hold in any non-terminal state, from 
 - **SR-DATA-04** Logs never contain listening data. The internal ranking score is never stored (SR-BUILD-42).
 - **SR-DATA-05** Saved playlist links and their participant lists follow D24 (FR-MYPL-01). The app account lives until the user deletes it.
 
-### 3.15 Demo Mode [D6, D8, D10, D18, D25, definition §10]
+### 3.15 Demo Mode (postponed to after the MVP)
 
-- **FR-DEMO-01** Demo Mode runs fully in the app, using the same fake layer as the tests; no backend access and no Spotify account [D8]. It is offered on the allowlist screen (D25) and at sign-in.
-- **FR-DEMO-07 (scope)** The visitor is the host and gets the full session flow: create, languages, voting, "Start without waiting", Rebuild, playback with recalculation, Extend, End, Track sources [O-20]. Not included (they need a real Spotify account or a second real person): host transfer and takeover, Premium, the save toggle, "My playlists", disconnect.
-- **FR-DEMO-08 (visitor pool)** The visitor gets a ready-made pool, like a persona, so they have languages of their own to select [O-20].
-- **FR-DEMO-02 (personas)** A pool of 8–10 fake personas with distinct tastes; each run picks 3–4 at random. They vote randomly but according to their taste, joining and voting with small random delays [definition §10].
-- **SR-DEMO-03 (seed)** Randomness is seeded: a fixed seed in tests, a new seed per demo run.
-- **FR-DEMO-04 (playback)** No Spotify playlist is created. Playback is simulated in accelerated time (about 10 seconds per track) with "now playing" and a progress bar; a persona joins mid-way to show recalculation.
-- **FR-DEMO-05** Track sources works the same way with persona names (FR-SRC-07). The voting list shows names only, as in real sessions.
-- **SR-DEMO-06 (content)** Real artist names and track titles typed by hand, never fetched from Spotify or copied from the Spotify app; no Spotify IDs, audio or lyrics; generated covers standing in for album art while listening; clearly labelled as demo data; no Spotify branding; includes Hebrew, Arabic and Latin-script artists [D18].
+*(2026-12-16)* Demo Mode is **not in the MVP**. Its requirements (FR-DEMO-01, -02, -04, -05, -07, -08, SR-DEMO-03, SR-DEMO-06) are kept unchanged, with their IDs, in **§10.1**, so it can be added later. Recruiter access is a demo video, a README with screenshots and a live demo in the interview (definition D6).
 
 ---
 
@@ -481,10 +474,10 @@ Items marked *derived* follow from existing rules and were approved on 2026-12-0
 | Network loss on a participant's phone | Their writes fail with a visible error and can be retried; the server state is authoritative and the app resyncs on reconnect. Nobody is removed. | *derived* |
 | Network loss on the host's phone | Playback continues in Spotify; the server clock keeps running; others can use "Take over as host" (case 2). | SR-PLAY-02, FR-HOST-03 |
 | Host not answering | "Take over as host" request flow. | FR-HOST-03 |
-| Non-allowlisted user | Allowlist screen, disconnect, Demo Mode offer, once SR-SPOT-01 classifies the 403 as allowlist. | D25, SR-SPOT-01 |
+| Non-allowlisted user | Allowlist screen and disconnect, once SR-SPOT-01 classifies the 403 as allowlist; no Demo Mode offer (2026-12-16). | D25, SR-SPOT-01 |
 | App-wide 403 (e.g. the owner's Premium lapsed) | App-wide flag for 5 minutes: no Spotify calls, every user sees a message, nobody disconnected. | SR-SPOT-01, SR-SPOT-02 |
 | 403 on a player command | `GET /me/player` check, then reconnect (missing scope) or the Premium / device message. | SR-SPOT-03, FR-PLAY-05 |
-| Spotify consent declined or connection not completed | No tokens stored; Try again (and Demo Mode for a decline); a repeated callback never disconnects. | FR-ACC-07 |
+| Spotify consent declined or connection not completed | No tokens stored; Try again; a repeated callback never disconnects. | FR-ACC-07 |
 | Cover image fails to load | Placeholder. | FR-NOW-01 |
 | Thin pool | Shortfall order. | §4.7 |
 | Playing playlist edited / track replaced / playlist removed from library while playing | Observed: edits apply within about 1 s; a replaced playing track keeps playing and its replacement plays next; removing from the library doesn't affect playback. No safety margin before a track change (accepted trade-off). | SR-PLAY-06, SR-RECALC-03, SR-LIFE-03; notes §1.9 |
@@ -501,10 +494,10 @@ Security and privacy rules are **mandatory** [O-8].
 | NFR-SEC-03 | Every Supabase table has RLS policies from the start. A user only sees what is needed for a session they are part of. | Project rules |
 | NFR-PRIV-01 | Spotify Personal Data deleted immediately on disconnect (at most 5 days, Appendix A.5); session data deleted at session end; retention per definition §9. | §3.14 |
 | NFR-PRIV-02 | Logs never contain listening data; the ranking score is never stored, shown or exported. | SR-DATA-04, SR-BUILD-42 |
-| NFR-COMP-01 | Every screen showing Spotify metadata carries Spotify attribution and links back to Spotify; cover art only resized; no Spotify Green as primary colour; demo screens carry no Spotify branding. | Definition §4, notes §4.4 |
+| NFR-COMP-01 | Every screen showing Spotify metadata carries Spotify attribution and links back to Spotify; cover art only resized; no Spotify Green as primary colour. ~~demo screens carry no Spotify branding~~ *(2026-12-16: with Demo Mode, §10.1 SR-DEMO-06.)* | Definition §4, notes §4.4 |
 | NFR-COMP-02 | All required scopes requested at the first Spotify connection. | Definition §14 item 6 |
 | NFR-COST-01 | Free tiers only; any paid service needs explicit approval. | Definition §4 |
-| NFR-PORT-01 | Platform-specific code behind interfaces and web-compatible packages, so a Flutter web build of Demo Mode stays possible. | D7 |
+| NFR-PORT-01 | Platform-specific code behind interfaces and web-compatible packages, so a Flutter web build of Demo Mode stays possible. *(2026-12-16: the web build moved to the future with Demo Mode (D7, §10). **Open:** whether this requirement is dropped, narrowed or kept is for the project owner to decide (see the PR that made this change); it stays as written until then.)* | D7 |
 | NFR-TEST-01 | Every feature has tests; CI runs format, analyze and tests. | Definition §12 |
 | NFR-SCALE-01 | Sessions of up to **6** participants: the app owner plus up to 5 allowlisted users (Spotify's Personal tier, formerly Development Mode; the owner doesn't count toward the limit, confirmed in the Dashboard 2026-12-14, notes §1.1). A sixth participant is only possible when the owner takes part. If Spotify starts counting the owner, the extra user gets the existing "not on the allowlist" screen (D25). *(Revised 2026-12-14: was 5.)* | Definition §4 |
 | NFR-PERF-01 | **Deferred:** speed targets (e.g. real-time update latency) are set during implementation, after measuring what the Spotify and Supabase calls allow [O-8]. | O-8 |
@@ -539,7 +532,7 @@ Security and privacy rules are **mandatory** [O-8].
 | O-17 | The clock starts only on an accepted playback command | **Resolved 2026-12-07:** yes, for any failure; blocked time counts only after a first successful start (SR-PLAY-02) |
 | O-18 | Extend that starts playback while the clock says old tracks are still upcoming | **Resolved 2026-12-07:** the clock jumps to the start of the extension; earlier tracks count as played (SR-PLAY-02, FR-EXT-02) |
 | O-19 | Accessibility targets (NFR-A11Y-01) | **Resolved 2026-12-07:** minimums now (NFR-A11Y-01) |
-| O-20 | Which real features Demo Mode includes (§3.15) | **Resolved 2026-12-07:** full session flow, visitor gets a ready-made pool (FR-DEMO-07, -08) |
+| O-20 | Which real features Demo Mode includes (§3.15) | **Resolved 2026-12-07:** full session flow, visitor gets a ready-made pool (FR-DEMO-07, -08). *(2026-12-16: Demo Mode postponed; the answer is kept with the design in §10.1.)* |
 | O-21 | Can the host change the save toggle and playlist name during the session? | **Resolved 2026-12-07:** yes, until session end (FR-SES-08) |
 | O-22 | Must a participant select at least one language to tap "Done voting"? | **Resolved 2026-12-07:** yes, unless the pool has none (FR-LANG-05) |
 
@@ -559,13 +552,14 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 | D21 | §2.1 `playback_blocked`, FR-PLAY-05, FR-SES-03 |
 | D23 | FR-ACC-01, FR-SES-02, FR-SES-03, FR-SES-06, FR-SES-08, FR-PLAY-04, FR-HOST-06, FR-END-03, SR-PLAY-01, SR-PLAY-06, SR-LIFE-01…04 |
 | D22 (rev.) | FR-HOST-01…08, SR-HOST-09, FR-ACC-03, FR-ACC-04 |
-| D25 | FR-ACC-05, SR-SPOT-01, SR-SPOT-02, FR-DEMO-01 |
+| D25 | FR-ACC-05, SR-SPOT-01, SR-SPOT-02 |
 | D1 | FR-PLAY-04, SR-PLAY-07 |
 | D2 | FR-ACC-02, FR-ACC-07, SR-TOKEN-01, SR-TOKEN-03, SR-SPOT-03, NFR-SEC-02 |
 | D3 | §10 (veto later) |
 | D5 | SR-FETCH-01 |
-| D6, D8, D18 | FR-DEMO-01…08, SR-DEMO-06 |
-| D7 | NFR-PORT-01, §10 |
+| D6 (rev. 2026-12-16) | §10 (README with screenshots and demo video) |
+| D8, D18 | §10.1 (postponed: FR-DEMO-01…08, SR-DEMO-03, SR-DEMO-06) |
+| D7 (rev. 2026-12-16) | NFR-PORT-01, §10 |
 | D15 | SR-TOKEN-02, NFR-SEC-02 |
 | D16 | SR-DATA-03 |
 | D17 | FR-ACC-04 |
@@ -576,7 +570,9 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 
 - A "listener without Spotify" role (join a session without connecting Spotify) [O-10].
 - Veto [D3].
-- Flutter web build of Demo Mode [D7].
+- Flutter web build of Demo Mode [D7] *(moved with Demo Mode, 2026-12-16)*.
+- **Demo Mode** *(postponed 2026-12-16)*: design and requirements kept in §10.1 [D6, D8, D18].
+- **README with screenshots of the app and a demo video** *(2026-12-16, D6)*. Made with a capture tool the agent writes (for example a Flutter integration test that saves screenshots, or `adb` screencap/screenrecord commands) and the project owner runs on their own phone with their own account, so the files never pass through an AI tool (CLAUDE.md rule 1). Committed and shown in the README with Spotify attribution, after a short check of Spotify's Branding Guidelines when they are made (CLAUDE.md rule 2 exception).
 - Count track changes on the host's side as activity again, if real playback data becomes available (SR-END-04).
 - Trim unplayed tracks before saving on a mid-session end (FR-END-03; not retroactive).
 - "Now playing" for all participants (FR-NOW-01).
@@ -586,6 +582,19 @@ Spotify items still to verify are listed in definition §14 and notes §5.
 - When someone becomes host and their connection would expire during the session, ask them to reconnect first. UI/UX stage (stage 4). *(2026-12-15)*
 - **End user agreement (Terms V.11), required before any wider release** *(decided 2026-12-15, definition §14 item 16)*. Not in the MVP, a conscious gap while the app is used only by the owner and up to 5 invited, allowlisted users on the Personal tier. Must be added before any user beyond the invited allowlist, or a move to the Business tier: an agreement with at least the five V.11 terms (V.11.1–V.11.5, notes §4.3), accepted actively at sign-up next to the privacy policy (FR-ACC-01), with the accepted version and date stored. This is a release condition, not an optional idea.
 - Manual language correction at artist and track level: any language including varieties, no duplicates, track > artist > auto-detection, stored per Spotify ID with `last_used_on`, no user, deleted after 180 days unused (D10, SR-LANG-02).
+
+### 10.1 Demo Mode (postponed 2026-12-16, design kept) [D6, D8, D10, D18, definition §10]
+
+Moved here unchanged from §3.15, so Demo Mode can be added after the MVP. Not in the MVP: nothing here is built or tested now. Two lines no longer hold while it is postponed: FR-DEMO-01's "offered on the allowlist screen (D25)" (D25 revised 2026-12-16) and the build algorithm running in the app (since 2026-12-16 it runs only on the server, `architecture-principles.md` §7 item 1). If Demo Mode returns, both are decided again.
+
+- **FR-DEMO-01** Demo Mode runs fully in the app, using the same fake layer as the tests; no backend access and no Spotify account [D8]. It is offered on the allowlist screen (D25) and at sign-in.
+- **FR-DEMO-07 (scope)** The visitor is the host and gets the full session flow: create, languages, voting, "Start without waiting", Rebuild, playback with recalculation, Extend, End, Track sources [O-20]. Not included (they need a real Spotify account or a second real person): host transfer and takeover, Premium, the save toggle, "My playlists", disconnect.
+- **FR-DEMO-08 (visitor pool)** The visitor gets a ready-made pool, like a persona, so they have languages of their own to select [O-20].
+- **FR-DEMO-02 (personas)** A pool of 8–10 fake personas with distinct tastes; each run picks 3–4 at random. They vote randomly but according to their taste, joining and voting with small random delays [definition §10].
+- **SR-DEMO-03 (seed)** Randomness is seeded: a fixed seed in tests, a new seed per demo run.
+- **FR-DEMO-04 (playback)** No Spotify playlist is created. Playback is simulated in accelerated time (about 10 seconds per track) with "now playing" and a progress bar; a persona joins mid-way to show recalculation.
+- **FR-DEMO-05** Track sources works the same way with persona names (FR-SRC-07). The voting list shows names only, as in real sessions.
+- **SR-DEMO-06 (content)** Real artist names and track titles typed by hand, never fetched from Spotify or copied from the Spotify app; no Spotify IDs, audio or lyrics; generated covers standing in for album art while listening; clearly labelled as demo data; no Spotify branding; includes Hebrew, Arabic and Latin-script artists [D18].
 
 ## 11. Inputs for stage 3 ADRs
 
