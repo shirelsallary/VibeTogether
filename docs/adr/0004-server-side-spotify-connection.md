@@ -1,6 +1,6 @@
 # ADR 0004: Server-side Spotify connection
 
-**Status:** Proposed. Every choice below is the project owner's (CLAUDE.md rule 9); §5 lists the questions.
+**Status:** Accepted (decided by the project owner on 2026-12-16, CLAUDE.md rule 9). §8 records the decision. §2–§5 are kept as they were proposed, so the reasoning stays visible.
 **Date:** 2026-12-16
 **Stage:** 3 (Architecture & data model), fourth ADR
 **Inputs:** [`requirements.md`](../requirements.md) FR-ACC-02, FR-ACC-03, FR-ACC-05, FR-ACC-07, SR-TOKEN-01…03, SR-SPOT-01…03, §5, NFR-SEC-01…03, NFR-COST-01, §11 (Retries, Tokens, 403 handling, OAuth callback); [`project-definition.md`](../project-definition.md) D2, D15, D16, D17, D25, §9, §13 ("Spotify OAuth technical details" row); [ADR 0001](0001-playback-mechanism.md) (§5 derived points, §6.1, §7.2), [ADR 0002](0002-shared-clock-function.md), [ADR 0003](0003-app-sign-in-method.md) (§5 derived points, §7.2); [`spotify-api-notes.md`](../spotify-api-notes.md) §1.1, §1.5, §1.9, §1.10, §4.3 (Annex II), §6.1; [`research/spotify-client-review.md`](../research/spotify-client-review.md) §1–§3; [`architecture-principles.md`](../architecture-principles.md) §3–§5, §8; CLAUDE.md rules 3, 4, 5.
@@ -19,7 +19,7 @@ How the Edge Functions hold and use each user's Spotify connection:
 4. **Calling Spotify:** the §11 retry rules in one place, including the open check of the `429` limits.
 5. **403 handling:** SR-SPOT-01…03, the safety-net window and where the app-wide flag lives.
 
-Not covered: the tables, columns and RLS policies themselves (data model ADR; this ADR only names the fields each mechanism needs), playlist-edit concurrency SR-CONC-01 and the anchor transaction of ADR 0002 (question 10), and the dormant-token step of the cleanup job (D16, data model ADR).
+Not covered: the tables, columns and RLS policies themselves (data model ADR, 0006; this ADR only names the fields each mechanism needs), playlist-edit concurrency SR-CONC-01, the anchor transaction of ADR 0002 and the retry limit for failing playlist edits (ADR 0005, §8 item 10), and the dormant-token step of the cleanup job (D16, ADR 0006).
 
 ### 1.2 What is already decided
 
@@ -235,9 +235,9 @@ abstract interface class SpotifyConnectionGateway {
 
 `WebAuthSpotifyConnectionGateway` wraps `flutter_web_auth_2` and the Supabase functions client (Adapter); after the way back it always calls `status()`, which wins over the link's result code. `FakeSpotifyConnectionGateway` lives in test code.
 
-### 6.3 Fields the data model ADR receives
+### 6.3 Fields the data model ADR (0006) receives
 
-- Token record (one per user): user ID (key), `account_id` (unique if question 9 says so), encrypted access and refresh tokens with IV and key version, `expires_at`, `scope`, `authorized_at`, `version`, `refresh_lease_until`. No client role may read it (RLS denies all; only the functions' secret key).
+- Token record (one per user): user ID (key), `account_id` (unique, §8 item 9), encrypted access and refresh tokens with IV and key version, `expires_at`, `scope`, `authorized_at`, `version`, `refresh_lease_until`. No client role may read it (RLS denies all; only the functions' secret key).
 - OAuth state: hash, user ID, `expires_at`.
 - App status: reason, `until`, `set_at`.
 - 403 events: user ID, time (deleted after the window).
@@ -401,15 +401,29 @@ sequenceDiagram
 
 ## 8. Decision
 
-*To be written once the project owner has decided (§5).*
+Decided by the project owner on 2026-12-16. Every recommendation in §3 and §5 was chosen.
+
+1. **Way back into the app: option A (§2.1).** Spotify's callback ends with a `302` to a custom scheme (`vibetogether://spotify-connect?result=…`), caught by `flutter_web_auth_2`. The dependency is approved in principle; it is added in the implementation stage. Only a result code travels in the link; the server's connection status stays the source of truth.
+2. **Token encryption: option A (§2.2).** AES-256-GCM in the Edge Function through Web Crypto, with the key in Edge Function secrets.
+3. **One refresh at a time: option A (§2.3).** A 10-second lease plus compare-and-swap on the token record's `version`. Disconnect, Delete account and the cleanup job never wait for a refresh.
+4. **App-wide flag: option A (§2.4).** A table, read before every Spotify call; 403 events for the safety net in a second table.
+5. **How users learn about the flag:** on their next call, through the typed "app unavailable" error. The realtime ADR (0007) may add a push later.
+6. **Safety-net window: 5 minutes** (SR-SPOT-01 step 2).
+7. **`429` limits: option A (§2.5).** The §11 values stay: up to 3 retries, each only if `Retry-After` is at most 5 s, at most 10 s of waiting per logical operation.
+8. **`5xx`:** retried **once, after 1 s**, for repeatable calls only.
+9. **One Spotify account per app account.** `account_id` is unique. Connecting a Spotify account already linked to another app account fails with the message "This Spotify account is connected to another VibeTogether account."
+10. **Playlist-edit concurrency (SR-CONC-01), the anchor transaction (ADR 0002) and the retry limit for failing playlist edits go into a separate ADR 0005,** written next and **before** the data model ADR. Like this ADR, it decides the mechanisms and hands the data model ADR the fields they need. The ADR order from here: **0005** concurrency, **0006** data model and RLS (collecting the fields from 0004 and 0005), **0007** Realtime, **0008** code structure and DI, **0009** tests and CI, then `docs/design.md`.
+11. **All fifteen derived points in §5 are approved as written.**
+
+**Applied in this PR (§4.1):** `requirements.md` FR-ACC-07, SR-TOKEN-02, SR-TOKEN-03, SR-SPOT-01, SR-SPOT-02, §5 and §11; `project-definition.md` §13 (OAuth row resolved, roadmap inputs on the "Work breakdown" row); `architecture-principles.md` §5 (Circuit Breaker and Optimistic Locking).
 
 ## 9. Consequences
 
-*For the recommended options; final once decided.*
+*For the options as decided.*
 
 - **Positive:** the database never holds a readable token; Disconnect is always immediate; every §11 rule lives in one requester, so no function can get them wrong; the app's connect screen is one `await` with typed outcomes; nothing secret travels back to the phone.
 - **Negative:** a new app dependency (`flutter_web_auth_2`); a second Edge Function secret (the token key) whose loss means everyone reconnects; one extra database read per Spotify call for the flag; a refresh lost after rotation disconnects the user (accepted, §5).
-- **Follow-ups:** the data model ADR (the fields in §6.3, RLS that denies clients the token table, the dormant-token cleanup step of D16); ADR 0005 if question 10 says so (SR-CONC-01, the anchor transaction, the retry limit for playlist edits); the roadmap (Spotify Dashboard redirect URI set to the callback URL, the two secrets, the first-setup check of the custom-scheme redirect and of `show_dialog`); stage 4 (connect screen, result messages, the generic-message wording of question 6).
+- **Follow-ups:** ADR 0005 (SR-CONC-01, the anchor transaction, the retry limit for playlist edits), written next; ADR 0006, data model and RLS (the fields in §6.3, RLS that denies clients the token table, the dormant-token cleanup step of D16); ADR 0007, Realtime (a possible push of the flag, §8 item 5); the roadmap (Spotify Dashboard redirect URI set to the callback URL, the two secrets, the first-setup check of the custom-scheme redirect and of `show_dialog`); stage 4 (connect screen, result messages, the generic-message wording of question 6).
 
 ## 10. Principles applied
 
