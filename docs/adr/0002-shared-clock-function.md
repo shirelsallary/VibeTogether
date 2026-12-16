@@ -1,6 +1,6 @@
 # ADR 0002: Keeping the clock function `currentTrackAt` identical in Dart and TypeScript
 
-**Status:** Proposed (for the project owner's decision, CLAUDE.md rule 9). Nothing here is decided until §8 records the decision.
+**Status:** Accepted (decided by the project owner on 2026-12-16, CLAUDE.md rule 9). §8 records the decision. §2–§5 are kept as they were proposed, so the reasoning stays visible.
 **Date:** 2026-12-16
 **Stage:** 3 (Architecture & data model), second ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-PLAY-02, SR-PLAY-03, SR-HOST-09, FR-EXT-02, FR-NOW-01, §2.2 (the `finished_playback` transitions), glossary "Elapsed playback"; [ADR 0001](0001-playback-mechanism.md) §6, §8 item 4; [`architecture-principles.md`](../architecture-principles.md) §2, §3.2, §4.2, §7 items 1 and 2, §8; [`project-definition.md`](../project-definition.md) D8, §10 (Demo Mode postponed, 2026-12-16).
@@ -195,11 +195,18 @@ flowchart LR
 
 ## 8. Decision
 
-*Not decided yet.* The project owner's answers to §5 go here.
+Decided by the project owner on 2026-12-16.
+
+1. **Option A.** `currentTrackAt` is written twice, in TypeScript in the Edge Functions and in Dart in the app, and both are checked against one shared file of hand-written test vectors. Reason (§3): once the event rules are reduced to an anchor, the shared part is a few lines of arithmetic. Two plain implementations and one executable specification are cheaper and clearer than cross-compiling (B), and they keep ADR 0001's decision that the phone computes "Now playing" (C would reverse it).
+2. **Input: the anchor.** The server stores `anchoredAtMs` (server clock) and `anchorPositionMs`, or no anchor before the first accepted start. Every event rule (SR-PLAY-02, FR-EXT-02, SR-HOST-09) is server-only TypeScript that sets the anchor (`ClockAnchorRules`, §6.2). `currentTrackAt` only does the arithmetic.
+3. **Whose clock:** the app reads the server's time once each time the session screen opens and keeps the difference. The injected `Clock` the Dart function receives is "phone time plus that difference".
+4. **All eight derived points in §5 are approved as written**, including the new top-level folder `contracts/` (`contracts/clock/current_track_at.json`).
+
+**Applied in this PR (§4.1):** `architecture-principles.md` §7 item 1 and §4.2; `requirements.md` FR-NOW-01.
 
 ## 9. Consequences
 
-*For option A with the anchor, as recommended.*
+*For option A with the anchor, as decided.*
 
 - **Positive:** no dependency, no build step, no change to ADR 0001; the clock rules have one implementation (TypeScript) and only the arithmetic exists twice; a single executable specification of "Now playing".
 - **Negative:** two copies of the arithmetic to keep in step; the vectors only protect what they contain; until CI exists, running both suites is a review rule, not an automatic gate.
