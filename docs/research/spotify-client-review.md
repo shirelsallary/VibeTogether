@@ -55,8 +55,8 @@ What we call, per the decisions updated on 2026-12-01 (`docs/project-definition.
 | `playlist-modify-private` | Create with `public: false` (required for private), add/remove items while private | **Request** |
 | `playlist-modify-public` | `PUT /playlists/{id}` making it public at session end (the page lists both playlist scopes without saying which one this change needs), and listed for `PUT`/`DELETE /me/library` | **Request** |
 | `user-library-modify`, `user-follow-modify` | `PUT /me/library` ("Save to my Spotify") and `DELETE /me/library` (remove an unsaved playlist), which list these two plus `playlist-modify-public` | ~~Request both for now.~~ **2026-12-14: drop both (proposed).** The Scopes page and the OpenAPI spec map them by item type: playlists need only `playlist-modify-public`; `user-follow-modify` is for artists and users, `user-library-modify` for tracks, albums and other library items (S26, S55; notes 1.8, open question 9). Confirm with the first real call. |
-| `user-modify-playback-state`, `user-read-playback-state` | Web API Player: play the playlist, skip, seek, transfer (modify); now-playing item, `progress_ms` and devices from `GET /me/player` (read) | **Only if the ADR picks the Web API mechanism.** |
-| `app-remote-control` | Android SDK App Remote | **Only if the ADR picks App Remote.** Requested by the SDK's own authorization on the host's phone, not by our server-side Web API connection (D2 unchanged). |
+| `user-modify-playback-state`, `user-read-playback-state` | Web API Player: play the playlist, skip, seek, transfer (modify); now-playing item, `progress_ms` and devices from `GET /me/player` (read) | ~~Only if the ADR picks the Web API mechanism.~~ **Request** (ADR 0001, 2026-12-15: Web API mechanism, requested up front from everyone). |
+| `app-remote-control` | Android SDK App Remote | ~~Only if the ADR picks App Remote.~~ **Don't request** (ADR 0001 chose the Web API mechanism, 2026-12-15). |
 | `user-read-currently-playing` | `GET /me/player/currently-playing`, `GET /me/player/queue` | Don't request. `GET /me/player` already returns the current item and progress under `user-read-playback-state`. Add it only if the ADR needs to read the queue. |
 | `user-library-read`, `user-follow-read`, `playlist-read-private` | `GET /me/library/contains` (show "already saved"; for playlists only `playlist-read-private` applies, S26) and `GET /me/playlists` | Don't request. Not part of any decision; "Save to my Spotify" can just call `PUT` again. `playlist-read-private` also isn't listed for `GET /playlists/{id}`, which we use for history; **test** that it works on our own private playlist without it (open question 8). |
 | `user-read-private`, `user-read-email` | No endpoint (S26, 2026-12-14); Personal apps never receive that data. `GET /me` needs no scope (S26, S29, S34, S55; notes 1.8) | **Don't request.** *2026-12-14:* answered in the docs; confirm with the first real call. |
@@ -65,12 +65,12 @@ What we call, per the decisions updated on 2026-12-01 (`docs/project-definition.
 **Proposal:**
 
 - **Always (4, decided 2026-12-15; probe test (a) returned `200` with the items, so `playlist-read-private` is not added, requirements §11; a rerun on 2026-12-15 on a playlist made private by hand also returned `200` with `public=false` and the items, so the earlier caveat (the first test playlist was public) is resolved and the decision is final, notes §1.9):** `user-top-read user-read-recently-played playlist-modify-private playlist-modify-public`. (The 2026-12-01 list had 6, adding `user-library-modify user-follow-modify`; the Scopes page shows they don't apply to playlists.)
-- **Plus, if the ADR picks Web API playback (2):** `user-modify-playback-state user-read-playback-state`
-- **Or, if the ADR picks App Remote:** `app-remote-control` in the phone-side SDK authorization only.
+- **Plus the Web API playback scopes (2), decided 2026-12-15 in ADR 0001:** `user-modify-playback-state user-read-playback-state`. Requested up front from everyone at first connection, so **6 scopes** in total.
+- ~~**Or, if the ADR picks App Remote:** `app-remote-control` in the phone-side SDK authorization only.~~ Not used (ADR 0001).
 
-That is 4–6 scopes against the reviewed client's 17 (6–8 before 2026-12-14). The first real calls confirm it (notes open questions 8 and 9, now answered in the docs).
+That is 6 scopes (4–6 before ADR 0001 chose the Web API mechanism, 2026-12-15) against the reviewed client's 17 (6–8 before 2026-12-14). The first real calls confirm it (notes open questions 8 and 9, now answered in the docs).
 
-Still a choice for the ADR: whether the host's playback scopes are requested from everyone up front (simplest, matches host transfer) or only when someone first hosts (fewer scopes for non-hosts, but a second consent screen at the moment a host transfer happens mid-session). The up-front option fits D22 better.
+~~Still a choice for the ADR: whether the host's playback scopes are requested from everyone up front (simplest, matches host transfer) or only when someone first hosts (fewer scopes for non-hosts, but a second consent screen at the moment a host transfer happens mid-session). The up-front option fits D22 better.~~ **Decided 2026-12-15 (ADR 0001 §8):** up front, from everyone, so any participant can become host at any time (D22) with no consent screen during a takeover.
 
 ---
 

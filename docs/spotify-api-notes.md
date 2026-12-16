@@ -482,10 +482,10 @@ Other options (no source needed, standard Flutter): write our own thin **platfor
 | Artist names for selection | **Web API**, from track objects already fetched | *(2026-12-07)* Names only, no images and no extra calls (requirements FR-ART-01). Attribution and link-back rules still apply to names. |
 | Create, edit, save and remove the session playlist | **Web API** (1.6) | Server-side with the host's token. |
 | "Save to my Spotify" for participants | **Web API** (`PUT /me/library`) | Server-side with the participant's token. |
-| **MVP live playback on the host's phone** | Web API Player endpoints **or** App Remote (1.7) | Architecture ADR. Web API: not beta, server-side, but async ordering. App Remote: local and in sync, but beta and a community Flutter package. |
+| **MVP live playback on the host's phone** | ~~Web API Player endpoints **or** App Remote (1.7)~~ **Web API Player endpoints** (1.7) | ~~Architecture ADR. Web API: not beta, server-side, but async ordering. App Remote: local and in sync, but beta and a community Flutter package.~~ **Resolved 2026-12-15 by [ADR 0001](adr/0001-playback-mechanism.md):** Web API Player endpoints called from Edge Functions; no App Remote. |
 | Show "now playing" to all participants | App Remote on host, or Web API `GET /me/player` | Either; synced through Supabase Realtime. *(2026-12-06: MVP shows it on the host's screen only; all participants is a future idea.)* |
 
-**[Inference]:** Live playback is now in the MVP (D1 revised). Everything except playback is Web API only. Whether the Android SDK enters the MVP depends on the playback ADR.
+**[Inference]:** Live playback is now in the MVP (D1 revised). Everything except playback is Web API only. ~~Whether the Android SDK enters the MVP depends on the playback ADR.~~ **Resolved 2026-12-15 by [ADR 0001](adr/0001-playback-mechanism.md):** Web API Player endpoints from Edge Functions; the Android SDK is not in the MVP.
 
 ---
 
@@ -687,7 +687,7 @@ Facts from the 2026-12-14 re-check that later stages must use. They are **not de
 | Images | Playlist image URLs expire in less than a day: never store them, request fresh ones (album art: 5, item 11). | S33 |
 | Consent screen | Shows our app name and description (relevant to the Appendix A ¶5 account-linking notice, 4.3). | S6 |
 | Revocation | Deleting our tokens doesn't revoke them; users remove the app at https://www.spotify.com/account/apps/; no revoke endpoint found on these pages. | S40, S47 |
-| Android SDK licences | If the playback ADR picks App Remote, the app ships Jackson and Gson (Apache 2.0) and must show their licences. | S54 |
+| Android SDK licences | ~~If the playback ADR picks App Remote, the app ships Jackson and Gson (Apache 2.0) and must show their licences.~~ **Resolved 2026-12-15 by [ADR 0001](adr/0001-playback-mechanism.md):** no Android SDK, so no Jackson or Gson licence notices. | S54 |
 
 ### 6.2 Stage 6 (implementation)
 

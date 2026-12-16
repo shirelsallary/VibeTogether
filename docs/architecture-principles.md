@@ -2,7 +2,7 @@
 
 **Stage:** 3 of 6 (Architecture & data model), first document
 **Status:** Draft for approval
-**Date:** 2026-12-07
+**Date:** 2026-12-07 (updated 2026-12-15: ADR 0001 applied in §3.1, §3.3, §5 Adapter row and §7 item 4)
 **Source:** Robert C. Martin, *Design Principles and Design Patterns* (2000). The paper is kept in the project's private files, not in this repo. Everything below is our own summary and adaptation; no text is copied from it.
 **Inputs:** [`project-definition.md`](project-definition.md) (D1–D25), [`requirements.md`](requirements.md) (§11 lists the stage 3 ADR inputs), [`spotify-api-notes.md`](spotify-api-notes.md).
 
@@ -43,7 +43,7 @@ The paper uses C++ examples from 2000. We adapt rather than copy:
 
 **In VibeTogether:**
 - **Language detection.** The MVP detects a script bucket from the track title, falling back to the artist name (D10). Manual corrections are planned for later. Requirements §11 says a track's language is determined in one place, so the build algorithm asks a `LanguageDetector` and never looks at titles itself. Adding corrections later means a new implementation (one that checks corrections and otherwise falls back to the script detector), not an edit to the algorithm.
-- **Playback.** Whether playback uses the Web API or App Remote is still an ADR (D1, requirements §11), and Demo Mode needs a third, simulated playback (definition §10). Code that starts or extends playback depends on a playback interface, so the ADR's choice and the demo each plug in without touching the session logic.
+- **Playback.** Playback uses the Web API Player endpoints from Edge Functions (ADR 0001, 2026-12-15), and Demo Mode needs a third, simulated playback (definition §10). Code that starts or extends playback depends on a playback interface, so the real mechanism, the demo and a possible later App Remote "Now playing" (ADR 0001 option C) each plug in without touching the session logic.
 - **Time and randomness.** The playback clock (SR-PLAY-02), the 60-second takeover countdown and the demo's accelerated time (about 10 seconds per track) all read time through an injected `Clock`. The build algorithm gets its random source from the seed (SR-BUILD-01). Tests and the demo change the behaviour by passing a different clock or seed, with no change to the code that uses them.
 
 **What OCP doesn't mean:** no module is closed against every change. We choose which changes to protect against, based on what the requirements already say varies. Everything else stays simple until a real change shows up.
@@ -72,7 +72,7 @@ The paper uses C++ examples from 2000. We adapt rather than copy:
 - **The rules are the high-level policy.** The build algorithm (requirements §4), the session state machine (§2) and the elapsed-playback rules (SR-PLAY-02, -03) are what make VibeTogether VibeTogether. They must not import Flutter, Supabase, an HTTP client or a Spotify package. They define the interfaces they need (`LanguageDetector`, `Clock`, a source of the session pool), and the details implement them.
 - **The app depends on a backend abstraction, not on Supabase.** Screens and view models talk to an interface (working name `SessionGateway`, likely split per §3.4), with a Supabase implementation for real mode and an in-memory one for Demo Mode and tests (D8).
 - **Spotify is reached through an interface on the server.** Edge Functions call Spotify through a small client interface with a real HTTP implementation and a fake for Deno tests. The client never talks to Spotify's Web API directly: tokens are server-side only (NFR-SEC-02).
-- **Android-only code is behind interfaces.** If App Remote is chosen (an ADR), it lives behind the playback interface and is the only code that imports the Spotify Android package. That keeps a Flutter web build of Demo Mode possible (D7, NFR-PORT-01).
+- **Android-only code is behind interfaces.** ADR 0001 chose no App Remote, so the app has no Spotify Android code today. If App Remote is added later, it lives behind the playback interface and is the only code that imports the Spotify Android package. That keeps a Flutter web build of Demo Mode possible (D7, NFR-PORT-01).
 
 **How we check:**
 - **Import rules, tested.** A plain Dart test reads the source files and fails if a core file imports `package:flutter`, `package:supabase_flutter`, `dart:io` or a Spotify package. No new dependency is needed. If the ADR makes the core a separate Dart package, its `pubspec.yaml` simply won't list those dependencies, and the compiler enforces the rule for us.
@@ -122,7 +122,7 @@ The paper presents patterns as well-tried shapes for keeping these dependencies 
 | Pattern | In our words | In VibeTogether | Status |
 |---|---|---|---|
 | **Abstract Server** | A client depends on an interface it owns; the server implements it. The simplest form of DIP. | The core's `LanguageDetector`, `Clock` and pool interfaces; the app's backend interface with Supabase and demo implementations; the Edge Functions' Spotify interface with real and fake implementations. | Use |
-| **Adapter** | When you can't (or shouldn't) make a third-party class implement your interface, wrap it in a small class that does, and translates between the two. | Thin wrappers around the Supabase client and around any Spotify Flutter package, so their types, exceptions and naming never leak into our code. Spotify's errors are translated into our own failure types at the wrapper. | Use (Spotify Flutter wrapper only if the playback ADR chooses App Remote) |
+| **Adapter** | When you can't (or shouldn't) make a third-party class implement your interface, wrap it in a small class that does, and translates between the two. | Thin wrappers around the Supabase client and around any Spotify Flutter package, so their types, exceptions and naming never leak into our code. Spotify's errors are translated into our own failure types at the wrapper. | Use. No Spotify Flutter package and no Flutter-side Spotify wrapper: ADR 0001 chose the Web API mechanism (2026-12-15), so the Spotify Adapter is the server-side Spotify client in the Edge Functions. |
 | **Observer** | Objects that care about a change register with the thing that changes and are notified, so the thing that changes doesn't know who is listening. | Live updates that everyone sees: the done counter, votes, the playlist after a recalculation, the takeover countdown. The likely mechanism is Supabase Realtime, exposed to the app as a stream from the backend interface; Demo Mode emits the same stream from the simulation. | Candidate: the realtime ADR decides the mechanism |
 | **Bridge** | Separate an abstraction from its implementation when both need to vary independently, so you don't get one class per combination. | No case yet. Playback varies by mechanism only, which Abstract Server already covers. | Not used (YAGNI) |
 | **Abstract Factory** | Keep the knowledge of which concrete classes to create in one place. | The composition root plays this role: it is the only place that knows whether to build real or demo implementations. Passed by constructors, not held in a global (§2). | Use, adapted |
@@ -151,7 +151,7 @@ These come out of applying the principles to the current requirements. They are 
 1. **Where the build algorithm runs in real mode.** Recalculation is triggered by other participants while the host's phone is often locked, and it needs a server-side `GET /me/player` call (SR-PLAY-03), so in real mode it runs on the server, in a Deno Edge Function (TypeScript). Demo Mode runs fully in the app with no backend (D8), so the same algorithm must also run in Dart. One implementation shared by both (for example Dart compiled for the Edge Function), or two implementations checked against shared test vectors, is a central ADR. It decides what "the core" physically is.
 2. **Package layout:** separate pub packages (a compile-time wall) or folders inside one app with the import test (§4).
 3. **DI mechanism:** plain constructor injection, or a DI/state library (a new dependency, needs approval).
-4. **Playback mechanism:** Web API or App Remote (requirements §11); it decides whether a Spotify Flutter package and its Adapter exist at all.
+4. ~~**Playback mechanism:** Web API or App Remote (requirements §11); it decides whether a Spotify Flutter package and its Adapter exist at all.~~ **Resolved 2026-12-15 by [ADR 0001](adr/0001-playback-mechanism.md):** Web API Player endpoints from Edge Functions. No Spotify Flutter package.
 5. **Realtime mechanism** for the Observer cases (§5).
 6. **Where contract tests run against real implementations** (local Supabase, a test project, or only manual), and whether CI runs them.
 
