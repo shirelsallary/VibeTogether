@@ -55,6 +55,8 @@ When you're done, type `quit`. `results.txt` stays on your computer: report only
 | `replace <labels>` | 2 | Removes these tracks and inserts the next R tracks in their place |
 | `replace-current` | 3 | A status, then replaces the playing track |
 | `append` | 1 | Adds the next E track at the end |
+| `move <label> <after>` | 1 | Test (g1): one reorder call (`PUT /playlists/{id}/items` with `range_start` and `insert_before`) that moves the track to right after the other one |
+| `plan-edit <labels>` | 1 + 1 per step | Test (g2): a status, then makes the part after the playing track exactly these labels without deleting first: inserts the new R tracks right after the playing track, deletes the tracks that left, reorders the rest (one call per move). After each step it asks what the phone shows as next and after how many seconds |
 | `play-last` | 2 | Plays the last track and seeks to 30 s before its end |
 | `play-from <label>` | 1 | Plays the playlist from that track |
 | `unfollow` / `refollow` | 1 | `DELETE` / `PUT /me/library` with the playlist URI |
@@ -124,3 +126,19 @@ Tests (d) and (e) showed that `public: false` is ignored (notes §1.9). Spotify'
 2. `collab-unset`. It sends one `PUT /playlists/{id}` with `collaborative: false` and `public: true`. The same page says changing a playlist between collaborative and public returns `403`, so if that `PUT` returns `403`, the probe at once tries two separate `PUT`s, first `collaborative: false`, then `public: true`, with a `GET` after each. Report every `PUT` status and every `public` and `collaborative` line. Then check the app and your profile again. One run answers whether session end needs one call or two.
 
 `results.txt` gets labels, status codes and the `public` and `collaborative` fields only.
+
+## Test (g), 2026-12-17: is a reorder on the playing playlist picked up in time?
+
+ADR 0005 (PR 31) has a new way to edit the upcoming part during a recalculation: never delete before adding. Insert the new tracks right after the playing track, delete the tracks that left the plan, then reorder the rest with the reorder call. The project owner decided to use it **if** this test shows that a reorder on the playing playlist is picked up in time; otherwise the recalculation keeps delete-then-append. T1a and T1b already showed that inserts and deletes are picked up within about 1 s.
+
+Phone **unlocked**, so you can watch the queue; the same run conditions as before (Autoplay off, shuffle and repeat off). Use a fresh run, so the labels below hold; check with `order` if anything went differently.
+
+1. `setup`, then `start`. The order is `A1 A2 A3 A4 A5 A6`.
+2. **(g1)** While A1 plays, with more than a minute left: `move A3 A1`. The order becomes `A1 A3 A2 A4 A5 A6`. Watch the phone's queue and write how many seconds it took until A3 showed as next: `note A3 next after N s`. Then `near-end`, wait for the track change, `status`. Expected: `item=A3`.
+3. **(g2)** While A3 plays, with more than a minute left: `plan-edit R1 A5 A2 A6`. It runs three steps and asks after each one what the phone shows as next and after how many seconds (labels only):
+   - insert R1 after A3: `A1 A3 R1 A2 A4 A5 A6`
+   - delete A4: `A1 A3 R1 A2 A5 A6`
+   - reorder A5 before A2: `A1 A3 R1 A5 A2 A6`
+4. Check that the planned order plays: `near-end`, wait for the change, `status` (expected `item=R1`); again (expected `A5`); again (expected `A2`).
+
+About 21 Spotify calls. Report from `results.txt`: the status code of every `PUT … (reorder …)`, `POST` and `DELETE` line, the `item=` label of each `status` line, and your `NOTE` lines (seconds until the queue changed). Nothing else.
