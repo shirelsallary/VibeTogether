@@ -15,7 +15,7 @@ The results are **observations from one run**: one date, one Spotify app version
 - **No secret in the main mode.** It logs in with Authorization Code with PKCE on a loopback redirect, which needs only the Client ID.
 - **The client-credentials mode (test (b)) needs the client secret, locally only.** It asks for it with hidden input (recommended). Don't type it on a PowerShell command line: PSReadLine saves command lines in plain text in its history file, and `Remove-Item` doesn't remove that line. It also reads `$env:SPOTIFY_CLIENT_SECRET` or `client_secret.txt` in this folder (gitignored) if one is already set up. Never put it in code, the repo or a chat (`CLAUDE.md` rule 3). It is never printed or logged.
 - **The access token lives only in memory.** It is never printed, logged or saved, and it is gone when the script exits.
-- **No IDs or names in the results.** `results.txt` holds labels (`A1`–`A6` original tracks, `R1`–`R8` replacements, `E1`–`E2` extension), HTTP status codes and player fields. It never holds track names, Spotify IDs, device names or tokens. Track names appear on your screen only, with the `tracks` command.
+- **No IDs or names in the results.** `results.txt` holds labels (`A1`–`A6` original tracks, `R1`–`R8` replacements, `E1`–`E2` extension; since test (h), `X1`, `X2`… for any other track, numbered in the order the probe first sees them), HTTP status codes and player fields. It never holds track names, Spotify IDs, device names or tokens. Track names appear on your screen only, with the `tracks` command.
 - **Local output is gitignored.** That covers `results.txt`, `client_secret.txt` and `.dart_tool/`.
 - **Every Spotify call is one you type.** A full run makes about 58 calls, counted by `calls`.
 
@@ -55,6 +55,10 @@ When you're done, type `quit`. `results.txt` stays on your computer: report only
 | `replace <labels>` | 2 | Removes these tracks and inserts the next R tracks in their place |
 | `replace-current` | 3 | A status, then replaces the playing track |
 | `append` | 1 | Adds the next E track at the end |
+| `queue` | 1 | Test (h): `GET /me/player/queue`; logs the label of the playing item and of every queue item, and how many items came back |
+| `playlist-order` | 1 | Test (h): `GET /playlists/{id}`; logs the playlist's real order as labels and whether it matches the probe's own order |
+| `marker-test` | 3 + 1 per page | Test (h6): a new playlist "VibeTogether probe (test h)" with a random marker in its description, plus A1; then `GET /playlists/{id}` and `GET /me/playlists` (50 per page, at most 5 pages). Logs only "marker returned: yes/no" (and, for the list, whether the playlist was listed) |
+| `marker-recheck` | 1 + 1 per page | Test (h6): the same two reads again, for example a few minutes later |
 | `move <label> <after>` | 1 | Test (g1): one reorder call (`PUT /playlists/{id}/items` with `range_start` and `insert_before`) that moves the track to right after the other one |
 | `plan-edit <labels>` | 1 + 1 per step | Test (g2): a status, then makes the part after the playing track exactly these labels without deleting first: inserts the new R tracks right after the playing track, deletes the tracks that left, reorders the rest (one call per move). After each step it asks what the phone shows as next and after how many seconds |
 | `play-last` | 2 | Plays the last track and seeks to 30 s before its end |
@@ -142,3 +146,23 @@ Phone **unlocked**, so you can watch the queue; the same run conditions as befor
 4. Check that the planned order plays: `near-end`, wait for the change, `status` (expected `item=R1`); again (expected `A5`); again (expected `A2`).
 
 About 21 Spotify calls. Report from `results.txt`: the status code of every `PUT … (reorder …)`, `POST` and `DELETE` line, the `item=` label of each `status` line, and your `NOTE` lines (seconds until the queue changed). Nothing else.
+
+## Test (h), 2026-12-17: Spotify Jam, the play queue, and the description marker
+
+ADR 0005 question 12 (definition §14 item 22): songs added to the **play queue** (by Jam guests, or by the host with "Add to queue") play between playlist tracks without being in the playlist. Before deciding anything, this test checks where such songs go, what `GET /me/player/queue` shows, and what `GET /me/player` reports while one plays. Part 6 answers ADR 0005 question 11: does a marker in our own playlist's description come back?
+
+**Scopes changed:** the default scopes now include `playlist-read-private`, because the app requests it since 2026-12-17 and `GET /me/playlists` (part 6) needs it. Spotify may show the consent page again on this run.
+
+**You need:** the host phone (the probe's Premium account) and a **second Spotify account on a second phone**, which joins the Jam. Spotify's support page says Premium is needed to start a Jam and to join remotely; a Free account can join in person. Both phones unlocked; Autoplay, shuffle and repeat off on the host phone.
+
+Logged: labels (`A1`…, `R1`…, `E1`…, and `X1`, `X2`… for songs the probe didn't pick), status codes, counts and yes/no answers. Pick any songs you like on the phones; their names never reach `results.txt`. When a song comes up, write what you did with `note` (for example `note guest added a song not in the playlist`), never the song's name.
+
+1. `setup`, then `start` (A1 plays). On the host phone start a Jam from what's playing; join it with the second phone. In the Jam settings, leave "Let others change what's playing" **on**. `note` the settings. Then `queue` and `playlist-order` (the baseline: how many items the queue returns, and the playlist `A1 … A6`).
+2. **Guest adds a new song** (one not in the playlist) to the queue from the second phone. Then `playlist-order` (did the playlist change?) and `queue` (is it there, as `X1`, and where?). Write where the phones show it: `note`.
+3. **Guest adds a copy of a playlist track** (A5) to the queue. Then `playlist-order` and `queue`: can a queued A5 be told apart from A5 as the playlist's continuation (does A5 appear twice)?
+4. **Guest rearranges the queue** (drag `X1` to another place, or move a playlist track). Then `playlist-order` (did the playlist change?) and `queue`.
+5. **Host uses "Add to queue"** in the Spotify app on the host phone for another new song. Then `playlist-order` and `queue` (it should appear as the next `X` label).
+6. **While a queued song plays:** `near-end` on the playing track until a queued song (`X…`) starts, then `status` (what `item` and `context` show) and `queue`. Then `near-end` and `status` once more, to see what follows it.
+7. **Marker (ADR 0005 question 11):** `marker-test`. Then, a few minutes later, `marker-recheck`.
+
+About 25–30 Spotify calls. Report from `results.txt`: every status code; the `queue:` lines (labels and `items=` count); the `playlist (Spotify):` lines (including "matches probe order"); the `status:` lines from step 6 (`item=` and `context=`); the three "marker returned" lines and the "listed" line; and your `NOTE` lines. Nothing else. Remove the two test playlists afterwards in Spotify if you like, and end the Jam.
