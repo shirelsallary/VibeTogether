@@ -512,6 +512,13 @@ Commands (each Spotify call is counted):
   replace <labels...>   remove these tracks, insert the next R tracks in their place (2 calls)
   replace-current       status, then replace the playing track (3 calls)
   append                add the next E track at the end (1 call)
+  move <label> <after>  test (g1): reorder call, move one track to right
+                        after another (1 call)
+  plan-edit <labels...> test (g2): make the part after the playing track
+                        exactly these labels, without deleting first:
+                        insert new R tracks after the playing track, delete
+                        the tracks that left, reorder the rest; asks what the
+                        phone showed after each step (status + 3 or more calls)
   play-last             play the last track, seek to 30 s before its end (2 calls)
   play-from <label>     play the playlist from this track (1 call)
   unfollow              remove the playlist from your library (1 call)
@@ -590,6 +597,14 @@ Commands (each Spotify call is counted):
         await _replace([current]);
       case 'append':
         await _append();
+      case 'move':
+        if (args.length != 2) {
+          throw ProbeException('move takes a label and the label to follow.');
+        }
+        await _move(_inPlaylist(args[0]), _inPlaylist(args[1]));
+      case 'plan-edit':
+        if (args.isEmpty) throw ProbeException('plan-edit takes labels.');
+        await _planEdit(args.map((a) => a.toUpperCase()).toList());
       case 'play-last':
         _requirePlaylist();
         final last = _order.last;
@@ -846,6 +861,140 @@ Commands (each Spotify call is counted):
       _unusedExtensions.removeAt(0);
     }
     _log.write('Playlist order: ${_order.map((t) => t.label).join(' ')}');
+  }
+
+  /// Test (g1): one reorder call (`PUT /playlists/{id}/items` with
+  /// `range_start` and `insert_before`), moving [track] to right after
+  /// [after]. Logs the status only.
+  Future<bool> _move(Track track, Track after) async {
+    _requirePlaylist();
+    final from = _order.indexOf(track);
+    final to = _order.indexOf(after) + 1;
+    if (from == to || from == to - 1) {
+      throw ProbeException('${track.label} already follows ${after.label}.');
+    }
+    return _reorder(from, to);
+  }
+
+  /// Moves the item at [from] so it lands before the item now at [before]
+  /// (Spotify's `insert_before` counts positions before the move).
+  Future<bool> _reorder(int from, int before) async {
+    final moved = _order[from];
+    final result = await api.call(
+      'PUT',
+      '/playlists/$_playlistId/items',
+      template:
+          'PUT /playlists/{id}/items (reorder ${moved.label}: '
+          'range_start $from, insert_before $before)',
+      body: {'range_start': from, 'insert_before': before, 'range_length': 1},
+    );
+    if (result.ok) {
+      _order.removeAt(from);
+      _order.insert(before > from ? before - 1 : before, moved);
+    }
+    _log.write('Playlist order: ${_order.map((t) => t.label).join(' ')}');
+    return result.ok;
+  }
+
+  /// Test (g2): the insert-first edit of ADR 0005. Makes the part after the
+  /// playing track exactly [plan], never leaving it empty: (1) insert the
+  /// new tracks (unused R labels) right after the playing track, in plan
+  /// order, in one call; (2) delete the tracks that left the plan, by URI,
+  /// in one call; (3) reorder the rest into plan order, one call per move.
+  /// After each step it asks what the phone's queue showed and when, and
+  /// writes the answer as a NOTE.
+  Future<void> _planEdit(List<String> plan) async {
+    _requirePlaylist();
+    if (plan.toSet().length != plan.length) {
+      throw ProbeException('A label appears twice in the plan.');
+    }
+    final state = await _status();
+    final current = state?.track;
+    if (current == null || !_order.contains(current)) {
+      throw ProbeException('No track from the playlist is playing.');
+    }
+    final base = _order.indexOf(current) + 1;
+    final upcoming = _order.sublist(base);
+    final target = <Track>[];
+    final added = <Track>[];
+    for (final label in plan) {
+      final track = _tracks[label];
+      if (track != null && upcoming.contains(track)) {
+        target.add(track);
+      } else if (track != null && _unusedReplacements.contains(track)) {
+        target.add(track);
+        added.add(track);
+      } else {
+        throw ProbeException(
+          '$label is neither after the playing track nor an unused R track. '
+          'Order: ${_order.map((t) => t.label).join(' ')}',
+        );
+      }
+    }
+    final leaving = upcoming.where((t) => !target.contains(t)).toList();
+    _log.write(
+      'plan-edit after ${current.label}: '
+      '${upcoming.map((t) => t.label).join(' ')} -> '
+      '${target.map((t) => t.label).join(' ')} '
+      '(insert ${added.map((t) => t.label).join(' ')}; '
+      'delete ${leaving.map((t) => t.label).join(' ')})',
+    );
+
+    if (added.isNotEmpty) {
+      final insert = await api.call(
+        'POST',
+        '/playlists/$_playlistId/items',
+        template:
+            'POST /playlists/{id}/items '
+            '(${added.map((t) => t.label).join(' ')} at $base)',
+        body: {'uris': added.map((t) => t.uri).toList(), 'position': base},
+      );
+      if (!insert.ok) return;
+      _order.insertAll(base, added);
+      _unusedReplacements.removeWhere(added.contains);
+      _log.write('Playlist order: ${_order.map((t) => t.label).join(' ')}');
+      _askWhatPhoneShowed('insert');
+    }
+
+    if (leaving.isNotEmpty) {
+      final delete = await api.call(
+        'DELETE',
+        '/playlists/$_playlistId/items',
+        template:
+            'DELETE /playlists/{id}/items '
+            '(${leaving.map((t) => t.label).join(' ')})',
+        body: {
+          'items': [
+            for (final t in leaving) {'uri': t.uri},
+          ],
+        },
+      );
+      if (!delete.ok) return;
+      _order.removeWhere(leaving.contains);
+      _log.write('Playlist order: ${_order.map((t) => t.label).join(' ')}');
+      _askWhatPhoneShowed('delete');
+    }
+
+    // Place each planned track in turn; a track already in place costs
+    // nothing. Not the fewest possible moves, which is fine for a probe.
+    for (var i = 0; i < target.length; i++) {
+      final from = _order.indexOf(target[i]);
+      if (from == base + i) continue;
+      if (!await _reorder(from, base + i)) return;
+      _askWhatPhoneShowed('reorder ${target[i].label}');
+    }
+    _log.write('plan-edit done. Next: near-end and status per track.');
+  }
+
+  /// Asks the owner what the phone's queue showed after a step and how many
+  /// seconds it took, and logs the answer. Enter skips.
+  void _askWhatPhoneShowed(String step) {
+    stdout.write(
+      'After $step: what does the phone show as next, and after how many '
+      'seconds? (labels only, Enter to skip) ',
+    );
+    final answer = stdin.readLineSync()?.trim() ?? '';
+    if (answer.isNotEmpty) _log.write('NOTE after $step: $answer');
   }
 
   Future<void> _library(String method) async {
