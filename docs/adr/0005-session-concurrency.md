@@ -1,6 +1,6 @@
 # ADR 0005: Session concurrency, the anchor transaction and the playlist-edit retry limit
 
-**Status:** Proposed (the project owner decides, CLAUDE.md rule 9). §8 records the project owner's decisions of 2026-12-17, including questions 10 and 11 (question 11 confirmed by probe test (h) the same day). The ADR stays Proposed until question 12 (Spotify Jam and the play queue) is decided.
+**Status:** Accepted (decided by the project owner on 2026-12-17, CLAUDE.md rule 9). §8 records the decisions, including questions 10–12. §2–§5 are kept as they were proposed, so the reasoning stays visible.
 **Date:** 2026-12-16 (revised 2026-12-17: §2.8 and question 9; then the decisions in §8, the after-limit option D in §2.7, questions 10 and 11, and the derived points in §5 changed as §8 item 11 says)
 **Stage:** 3 (Architecture & data model), fifth ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-CONC-01, SR-START-01, FR-REV-01/02, FR-PLAY-04, SR-PLAY-01…03, SR-PLAY-06, SR-PLAY-07, SR-RECALC-01…04, FR-HOST-03…07, SR-HOST-09, FR-EXT-01, FR-EXT-02, FR-END-02/03, SR-LIFE-01…04, SR-DATA-01, SR-DATA-03, §2.2, §2.4, §5, §11 (Retries, Concurrency); [`project-definition.md`](../project-definition.md) D12, D16, D20…D23, §13, §14 item 8; [ADR 0001](0001-playback-mechanism.md) (§6, §8); [ADR 0002](0002-shared-clock-function.md) (§5 anchor, §6.2 `ClockAnchorRules`, §8); [ADR 0004](0004-server-side-spotify-connection.md) (§1.3 Edge Function limits, §2.3 lease + compare-and-swap, §6.1 `SpotifyRequester`, §8); [`spotify-api-notes.md`](../spotify-api-notes.md) §1.6 (`snapshot_id`, remove by URI), §1.9 (edits picked up within about 1 s), §1.10; [`architecture-principles.md`](../architecture-principles.md) §3–§5, §8; CLAUDE.md rules 2, 4, 5.
@@ -250,7 +250,7 @@ Each question first checks whether an existing decision already answers it.
     - **C. Keep the 2026-12-15 rule** (don't search; tell the host an extra playlist may exist). Pro: no wrong match. Con: an extra playlist on the host's profile in that rare case.
     - **Recommendation: A, with C as the fallback** if the marker isn't returned.
     - **The question:** A (with C as the fallback), B or C?
-12. **Spotify Jam and the play queue (added 2026-12-17 by the project owner; open; options written after probe test (h), 2026-12-17).**
+12. **Spotify Jam and the play queue (added 2026-12-17 by the project owner; options written after probe test (h); answered 2026-12-17: C with a specific host hint, §8.1 item 16).**
     - **The problem.** Participants can join the host's Spotify Jam by hand (no Jam API). Probe test (h) (notes §1.9) showed what that means for us:
       - (a) **Playback follows the play queue, not the playlist.** A guest's reorder of playlist tracks in the queue never reached the playlist, and it **survived our own edits** (an append and a replace-in-the-middle both landed in the queue in the guest's order). Playback then followed the queue. So while a Jam is used, hole filling and the clock can't assume that playlist order is playback order.
       - (b) **Hand-queued songs are recognisable only by position.** They sit before the playlist part (guests' songs first, then the host's "Add to queue"); nothing in the queue response or in `GET /me/player` marks them (while one played, `context` still named our playlist). And the playlist part itself can be reordered by guests, so "where the playlist part starts" isn't reliable either.
@@ -272,7 +272,7 @@ Each question first checks whether an existing decision already answers it.
       - Cons: during a Jam, the app's list and the music can disagree in order, and the clock can be ahead by the length of the queued songs; nothing tells the server a Jam is running.
     - **D. Tell participants not to use a Jam** (a line on the join screen: "Add songs by voting in VibeTogether, not in a Spotify Jam"), on top of C. Pros: fewer Jams, so C's cost shows up less. Cons: the app still can't stop it; one more line of text on a screen that already carries notices (FR-SES-06).
     - **Recommendation: C**, with D's line if you want fewer Jams. A can't be made reliable given (a)–(e); B depends on a setting the app can't check. C reuses decisions already made for pauses and skips and adds nothing that could break silently.
-    - **Related pending point:** "The button is on the host's screen only" (§5 derived points). The probe showed guests never changed the playlist (steps 2–4b): only the queue. Since the button reads the playlist, my reading is that host-only holds under every option; please confirm with your answer.
+    - **Related point (answered 2026-12-17: host only, §8.1 item 17):** "The button is on the host's screen only" (§5 derived points). The probe showed guests never changed the playlist (steps 2–4b): only the queue. Since the button reads the playlist, my reading is that host-only holds under every option; please confirm with your answer.
     - **The question:** A, B, C or D (with C)? And does the button stay host-only?
 
 **Points I derived myself, for your review (one line each):**
@@ -298,7 +298,7 @@ Each question first checks whether an existing decision already answers it.
 - ~~Reconcile removes a track the host added by hand.~~ *(Changed 2026-12-17:)* a track the host added is adopted and pinned, never removed. Reconcile changes only the app's own tracks after the current one; tracks up to and including the current one are never touched (SR-RECALC-03).
 - *(Added 2026-12-17)* The "I changed something in the queue" button and the "Try again" repair are jobs in the queue, so they never run alongside a recalculation.
 - *(Added 2026-12-17)* Before every app edit, the job reads the playlist, records the host's edits, updates the session track table and the clock, and only then computes.
-- *(New 2026-12-17, derived while applying §8, for review)* The "I changed something in the queue" button is on the host's screen only, since only the host can edit their playlist in Spotify. *(Pending, 2026-12-17: Jam guests can change the play queue too, question 12.)*
+- *(New 2026-12-17, derived while applying §8, for review)* The "I changed something in the queue" button is on the host's screen only, since only the host can edit their playlist in Spotify. *(Approved 2026-12-17, §8.1 item 17.)*
 - *(New 2026-12-17; approved 2026-12-17)* "Updates the clock" means: when the host's edits add, remove or move tracks **before** the playing track, `anchor_position_ms` is shifted by the change in duration before that point, so `currentTrackAt` (ADR 0002) still returns the same track and offset; edits after the playing track only change the durations it reads.
 - *(New 2026-12-17; approved 2026-12-17)* A host transfer after a definitive token failure can't read the old playlist (no token); it uses the session track table as last recorded, with the SR-HOST-09 estimate. **Cost:** host edits made after the last read are not carried over to the new host.
 - The out-of-sync mark is cleared by the next successful edit or reconcile; End does not reconcile (FR-END-03, "saved as it is").
@@ -499,7 +499,7 @@ stateDiagram-v2
 
 ## 8. Decision
 
-Decided by the project owner on 2026-12-17 (items 13–16 later the same day; item 14 confirmed by probe test (h)). The status stays **Proposed** until question 12 is decided.
+Decided by the project owner on 2026-12-17 (items 13–17 later the same day; item 14 confirmed by probe test (h)). All questions are answered; the status is **Accepted**.
 
 ### 8.1 Decisions
 
@@ -526,8 +526,14 @@ Decided by the project owner on 2026-12-17 (items 13–16 later the same day; it
 12. **The host's manual edits win** (§8.2). **Storage and the stateless principle** (§8.3). **Track sources for a host-added track** shows only the label "Added by the host" instead of the two groups; wording and design in stage 4 (requirements FR-SRC-08).
 13. **Removing only our copy (question 10): C.** A track that has another copy in the playlist is never deleted. Our copy stays where it is and counts as a pinned track in that recalculation: it keeps its position, and its duration is subtracted from the time to fill. *Reason:* safe whatever Spotify's delete does with duplicates, so no probe is needed; the host's copy, played tracks and the playing track are never touched. *Accepted cost:* a track the votes dropped can still play, but only when the host added a copy of it (so the host likely wants it). "A delete by URI removes every copy" is recorded as an **undocumented assumption we no longer rely on** (notes §1.6); a probe of it is on notes §5, not blocking.
 14. **The description marker (question 11): probe first.** Probe test (h) checks whether the marker comes back through `GET /playlists/{id}` and through `GET /me/playlists`. If it does, §8.1 item 10 stands; if it is `null`, the old "don't search" rule (FR-PLAY-04, 2026-12-15) returns. **Result (2026-12-17, notes §1.9):** the marker came back in the create response, in `GET /playlists/{id}` and in `GET /me/playlists` (listed on page 1), and again about 5 minutes later. **Closed: §8.1 item 10's marker search stands**; "pending" is removed from the lost-create text.
-15. **Derived points (2026-12-17):** the clock shift for host edits before the playing track is approved; the transfer after a definitive token failure using the last recorded track table is approved, with its cost recorded in §5 (host edits after the last read don't carry over; the no-call transfer and the SR-HOST-09 estimate were already decided, this only says what they mean for manual edits). "The button is on the host's screen only" is pending question 12.
-16. **Spotify Jam and the play queue:** open, question 12 (options in §5 after probe test (h)). Not decided.
+15. **Derived points (2026-12-17):** the clock shift for host edits before the playing track is approved; the transfer after a definitive token failure using the last recorded track table is approved, with its cost recorded in §5 (host edits after the last read don't carry over; the no-call transfer and the SR-HOST-09 estimate were already decided, this only says what they mean for manual edits). "The button is on the host's screen only" was decided with question 12 (item 17).
+16. **Spotify Jam and the play queue (question 12): option C, with a specific host hint.**
+    - A Jam is an accepted cost, like pauses and skips. The server doesn't read the play queue and doesn't pin queued songs.
+    - The host gets a hint that says what to do, not a general warning, along the lines of: "If you use a Jam, turn off 'Let others change what's playing' so the order stays the votes' order." Exact wording and where it appears: stage 4. No code or Spotify calls for it.
+    - *Reasons:* probe test (h) showed that playback follows the queue, a guest's reorder survives our edits, the API can't edit the queue, nothing marks hand-queued songs, the playing URI can differ (relinking; `linked_from` removed on the Personal tier), and the queue has no documented maximum. So reading the queue can't be made reliable.
+    - *Rejected:* A, reading the queue and pinning hand-queued songs (the owner's earlier idea; probe (h) showed it can't be reliable, for the reasons above); B, asking hosts for "add songs only" and adding queued durations to the clock (the app can't see the setting, and it still needs the queue read); D, a line on the join screen (participants already vote in the app, and that screen already has notices).
+    - **Accepted cost:** during a Jam, the app's list and the music can be in different orders, and the clock can run ahead.
+17. **The "I changed something in the queue" button is host only.** *Reason:* the button reads the playlist, and only the host can change the playlist (it is in their account). Probe test (h) showed Jam guests change only the queue, never the playlist, so on a participant's screen the button could never detect anything, and it might make them think their Jam change was picked up.
 
 ### 8.2 The host's manual edits, pinned tracks and hole filling
 
@@ -585,11 +591,11 @@ Not app edits (they never cause a read): votes before "Done voting", opening scr
 
 ## 9. Consequences
 
-*For the options as decided (question 12 open).*
+*For the options as decided.*
 
 - **Positive:** one writer per session, so extensions and recalculations can't overwrite each other and nothing runs twice (SR-CONC-01); every event's database writes are all-or-nothing, so the anchor always matches the state (ADR 0002); the upcoming part is never empty during an edit; the host's own edits are respected and survive recalculations; a failing edit repairs itself or gives the host a bounded way to retry; no new dependency.
 - **Negative:** a job table, a sweeper, the session track and blocked tables and about a dozen small SQL functions to write and test; one or more extra `GET` calls before every app edit; more Spotify calls when the order changes a lot (one reorder per block moved); a seventh scope that reads all of the user's private playlists, used only for the session playlist; operations on one session wait for each other; a crashed runner delays that session's playlist operations by up to about 3½ minutes; the host's actions have a second return path (`StillWorking`).
-- **Follow-ups:** question 12 (Jam and the play queue, options in §5); ADR 0006 (the fields in §6.4, RLS for jobs and track tables, deleting them at session end); ADR 0007 (pushing job results and `plan_version` changes; until then the app reads); time-based events (takeover deadline, the clock passing the end) need a trigger when nobody calls the server: the sweeper is a candidate, to be decided in ADR 0007 or 0008; the privacy policy text for `playlist-read-private`; stage 4 (the out-of-sync notice, "Try again" with its wait, the "I changed something in the queue" button, "Added by the host", and the `StillWorking` state on host actions).
+- **Follow-ups:** ADR 0006 (the fields in §6.4, RLS for jobs and track tables, deleting them at session end); ADR 0007 (pushing job results and `plan_version` changes; until then the app reads); time-based events (takeover deadline, the clock passing the end) need a trigger when nobody calls the server: the sweeper is a candidate, to be decided in ADR 0007 or 0008; the privacy policy text for `playlist-read-private`; stage 4 (the Jam hint for the host, §8.1 item 16; the out-of-sync notice, "Try again" with its wait, the "I changed something in the queue" button, "Added by the host", and the `StillWorking` state on host actions).
 
 ## 10. Principles applied
 
@@ -608,6 +614,9 @@ Not app edits (they never cause a read): votes before "Done voting", opening scr
 - **A bounded repair with a server-enforced backoff over unlimited retries:** the playlist may stay wrong for a while during a long Spotify outage, in exchange for a hard cap on quota spent.
 - **More calls for a never-empty playlist:** insert-first can cost one reorder per block moved, in exchange for no silent gap and no deleting the host's tracks.
 - **Positions over times for pinned tracks:** a pinned track keeps its place, not its clock time, in exchange for a simple rule the host can predict.
+- **A Jam as an accepted cost over reading the queue** (§8.1 item 16): during a Jam the app's list and the music can be in different orders and the clock can run ahead, in exchange for not building on a queue we can't edit or reliably identify.
 - **A wider scope for correctness:** `playlist-read-private` reads more than we need, in exchange for reading long session playlists fully; its use is limited by our own code and stated in the privacy policy.
 
 **Applied after probe test (h), 2026-12-17 (another follow-up docs PR):** `spotify-api-notes.md` §1.9 (test (h)), §5 items 17–18; `requirements.md` FR-PLAY-04 (marker no longer pending), SR-PLAY-09 (Jam facts); `project-definition.md` §14 items 20 and 22; this ADR §5 question 12 options and §8.1 item 14.
+
+**Applied with question 12, 2026-12-17 (same follow-up PR):** status Accepted; `requirements.md` SR-PLAY-09 (Jam decided, accepted cost), SR-PLAY-10 (button host only), §5 (a Jam row); `spotify-api-notes.md` §5 item 18 closed; `project-definition.md` §14 item 22 closed.
