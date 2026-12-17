@@ -1,7 +1,7 @@
 # ADR 0005: Session concurrency, the anchor transaction and the playlist-edit retry limit
 
-**Status:** Proposed (the project owner decides, CLAUDE.md rule 9). §8 is filled in once decided.
-**Date:** 2026-12-16
+**Status:** Proposed (the project owner decides, CLAUDE.md rule 9). §8 is filled in once all questions are answered and the result of probe test (g) is in.
+**Date:** 2026-12-16 (revised 2026-12-17: §2.8, the way a recalculation edits the playlist, and question 9)
 **Stage:** 3 (Architecture & data model), fifth ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-CONC-01, SR-START-01, FR-REV-01/02, FR-PLAY-04, SR-PLAY-01…03, SR-PLAY-06, SR-PLAY-07, SR-RECALC-01…04, FR-HOST-03…07, SR-HOST-09, FR-EXT-01, FR-EXT-02, FR-END-02/03, SR-LIFE-01…04, SR-DATA-01, SR-DATA-03, §2.2, §2.4, §5, §11 (Retries, Concurrency); [`project-definition.md`](../project-definition.md) D12, D16, D20…D23, §13, §14 item 8; [ADR 0001](0001-playback-mechanism.md) (§6, §8); [ADR 0002](0002-shared-clock-function.md) (§5 anchor, §6.2 `ClockAnchorRules`, §8); [ADR 0004](0004-server-side-spotify-connection.md) (§1.3 Edge Function limits, §2.3 lease + compare-and-swap, §6.1 `SpotifyRequester`, §8); [`spotify-api-notes.md`](../spotify-api-notes.md) §1.6 (`snapshot_id`, remove by URI), §1.9 (edits picked up within about 1 s), §1.10; [`architecture-principles.md`](../architecture-principles.md) §3–§5, §8; CLAUDE.md rules 2, 4, 5.
 
@@ -71,7 +71,7 @@ Examples of what goes wrong without a rule:
 
 ## 2. Options
 
-Seven sub-decisions; §3 collects the recommendations.
+Eight sub-decisions; §3 collects the recommendations.
 
 ### 2.1 How operations on one session are serialised (SR-CONC-01)
 
@@ -154,7 +154,7 @@ The anchor changes only after Spotify accepts a playback start (Start playing, t
 
 ### 2.7 The retry limit for a failing playlist edit, and what happens after it (§5)
 
-A recalculation replaces the upcoming tail: it deletes the old tail by URI, then appends the new one (§11 order). Each call already gets the `SpotifyRequester` retries (§1.3). The question is what happens when a call still fails, part-way through the edit, after those retries: the playlist then doesn't match the plan. Bringing it back means a **reconcile pass**: read the playlist (`GET /playlists/{id}/items`), compare the part after the current track with the plan, delete what shouldn't be there by URI, append what is missing.
+A recalculation replaces the upcoming tail, by one of the two edit methods of §2.8. Each call already gets the `SpotifyRequester` retries (§1.3). The question is what happens when a call still fails, part-way through the edit, after those retries: the playlist then doesn't match the plan. Bringing it back means a **reconcile pass**: read the playlist (`GET /playlists/{id}/items`), compare the part after the current track with the plan, and apply the same edit method as §2.8 to that difference.
 
 **Limit:**
 - **A. Up to 2 reconcile passes, right away, inside the same job (recommended).** Pro: a short Spotify hiccup is repaired within seconds, while the music is still on the tracks the plan expects; bounded quota cost (at most 2 × (1 read + 1 delete + 1 append) beyond the failed attempt, each call with the §11 retries). Con: a longer outage isn't ridden out.
@@ -165,6 +165,23 @@ A recalculation replaces the upcoming tail: it deletes the old tail by URI, then
 - **A. Mark the session "out of sync", log it, and reconcile first in the next playlist job; the host sees a short notice (recommended).** For example "The playlist couldn't be fully updated. We'll try again with the next change." (wording in stage 4). Pro: the host knows why the music may differ from the app; the next recalculation, Extend or transfer repairs it at no extra cost; no new button. Con: if nothing triggers another job, the playlist stays wrong until End (End saves as it is, FR-END-03).
 - **B. Same, but silent (log only).** Pro: no message for something the host can't act on. Con: the host sees tracks in the app that don't play, with no explanation.
 - **C. Same as A, plus a "Try again" button for the host** that queues a reconcile job. Pro: the host can repair it without waiting for a trigger. Con: one more action and job kind; tapping it during a real outage only spends quota.
+
+### 2.8 How a recalculation edits the upcoming part *(added 2026-12-17)*
+
+Both options change only the part after the current track (SR-RECALC-03), and both rely on remove-by-URI (notes §1.6). The difference is the order of the calls. That order decides whether the playlist is ever briefly left with no upcoming tracks.
+
+**A. Delete, then append.** Delete the whole old upcoming part by URI (batches of 100), then append the new part without `position` (batches of 100). §11's order (a repeated `DELETE` runs before the `POST`) comes from this method.
+- Pros: two calls for a typical recalculation (four past 100 tracks), whatever the new order; no positions to compute, because appends go at the end; inserts and deletes on a playing playlist were already observed to work (notes §1.9 T1a, T1b).
+- Cons: **for a moment between the two calls the playlist has no upcoming tracks**, well under a second and not measured. If a track ends just then, Spotify may stop or play Autoplay (accepted risk in §5's derived points). Tracks that stay in the plan are deleted and added again, because a delete by URI removes every copy. If the append fails after the delete, the playlist has no upcoming part until a reconcile pass repairs it.
+
+**B. Insert, delete, reorder (the project owner's proposal, 2026-12-17).** A pure function compares the old and the new upcoming part and returns a list of operations:
+1. **Insert** the tracks that are new to the plan right after the current track, in plan order, in one `POST /playlists/{id}/items` with `position` (batches of 100).
+2. **Delete** the tracks that left the plan, by URI, in one `DELETE` (batches of 100). None of them is in the new plan, so the remove-every-copy behaviour does no harm.
+3. **Reorder** the tracks that stay into the plan's order with `PUT /playlists/{id}/items` (`range_start`, `insert_before`, `range_length`; one call per contiguous block moved). Tracks that stay are moved, never deleted and added again.
+- Pros: the upcoming part is **never empty**, so the accepted risk of A goes away; if any step fails midway, the playlist is still playable, only with extra tracks or the wrong order, and the reconcile pass (§2.7) finishes the job with the same function; tracks that stay are never touched by a delete; the diff (old part + new part → operations) is a pure function, easy to unit-test with invented labels, and reconcile reuses it (old part = what Spotify has).
+- Cons: **the reorder call on a playing playlist hasn't been tested**: whether the Spotify app picks up a move as fast as an insert or delete is unknown. Probe test (g) answers it (PR 32). More calls when the order changes a lot: one reorder per block moved. Minimising moves keeps it small (§5 derived point), but a recalculation that reshuffles 15 upcoming tracks can still cost up to about 15 calls, compared with A's 2, each counting against the quota and the §11 `429` limits. Positions matter (the insert position and every reorder), so the editor must know the playlist's exact order; a track the host added by hand shifts positions (§5 derived point on `snapshot_id`).
+
+**The project owner's direction (2026-12-17):** B, **if** probe test (g) shows that a reorder on a playing playlist is picked up in time; otherwise A with its accepted risk. Recorded here as direction, not yet as the decision (§8 stays empty until all questions are answered and the probe result is in).
 
 ---
 
@@ -177,6 +194,7 @@ A recalculation replaces the upcoming tail: it deletes the old tail by URI, then
 - **2.5 A:** End is a job and cancels pending playlist jobs.
 - **2.6 A:** one SQL function per anchor event, with the ownership check.
 - **2.7 A + A:** up to 2 immediate reconcile passes; then "out of sync", a host notice, and repair in the next job.
+- **2.8 B if probe test (g) passes, A otherwise:** your direction of 2026-12-17. B removes the only accepted risk in this ADR at the cost of more calls when the order changes a lot.
 
 ---
 
@@ -199,6 +217,7 @@ A recalculation replaces the upcoming tail: it deletes the old tail by URI, then
 - 2.5 B: End outside the queue; the saved playlist can differ from the plan.
 - 2.6 B: a Postgres driver dependency in the functions (needs approval).
 - 2.7 B: passes scheduled by the sweeper. C: no reconcile code; §5 rewritten. After-limit B: no notice. C: a "Try again" action for the host.
+- 2.8 B: SR-PLAY-06 and §11 describe the edit as insert, delete, reorder; §11's "a repeated `DELETE` must run before the recalculation's `POST`" is replaced by the order of §2.8 B; notes §1.9 gets the test (g) result; the accepted risk line in §5 is dropped. 2.8 A: notes §1.9 gets the test (g) result as background, nothing else changes.
 
 ---
 
@@ -214,6 +233,7 @@ Each question first checks whether an existing decision already answers it.
 6. **The anchor transaction (§2.6):** A, B or C? ADR 0002 decided the transaction must exist, not how. **Recommendation: A.**
 7. **Retry limit for a failing edit (§2.7):** A, B or C? §5 asks for a limit and leaves the number here. **Recommendation: A (2 immediate reconcile passes).**
 8. **After the limit (§2.7):** A, B or C? §5 leaves it here. **Recommendation: A (out of sync, host notice, repair in the next job).**
+9. **How a recalculation edits the upcoming part (§2.8):** A or B? *Your direction (2026-12-17): B if probe test (g) passes, otherwise A.* Open until the probe result is in. What "in time" means for the probe: my suggestion is the same as T1a, a move shown as next within about 1 s, and the moved track playing at the next track change. Please confirm or give your own threshold.
 
 **Points I derived myself, for your review (one line each):**
 
@@ -228,8 +248,11 @@ Each question first checks whether an existing decision already answers it.
 - The runner releases the lease only through "take the next pending job, or release if there is none" in one SQL function, so a job inserted while the runner finishes is never stranded.
 - A job found `running` with an expired lease is run again from the start **once**; if that also dies, it is marked `failed` and logged, and the host's next view shows a generic error with Retry (no endless re-runs).
 - A re-run of a start uses §11's rule (one `GET /me/player` first; the intended track already playing counts as accepted), so a crash after Spotify accepted but before the anchor was written repairs itself with an anchor a little late (accepted).
-- The recalculation edit is: delete the whole old upcoming tail by URI (batches of 100), then append the new tail without `position` (batches of 100); no `snapshot_id`, since we are the only writer and remove by URI.
-- **Accepted risk:** between that delete and that append there is a moment (well under a second, not measured) with no upcoming tracks; if a track ends exactly then, Spotify may stop or play Autoplay. Rare; checked in the implementation tests or a probe if you want it measured.
+- *(With §2.8 A)* The recalculation edit is: delete the whole old upcoming tail by URI (batches of 100), then append the new tail without `position` (batches of 100); no `snapshot_id`, since we are the only writer and remove by URI.
+- *(With §2.8 A)* **Accepted risk:** between that delete and that append there is a moment (well under a second, not measured) with no upcoming tracks; if a track ends exactly then, Spotify may stop or play Autoplay. Rare. §2.8 B removes it.
+- *(With §2.8 B, added 2026-12-17)* The diff function returns the fewest reorder calls: tracks that stay keep the longest run already in plan order (a longest increasing subsequence) and only the rest move, adjacent ones together as one block.
+- *(With §2.8 B)* Each reorder call sends the `snapshot_id` returned by the call before it, so a position computed for our last version still lands right if something else changed the playlist in between (Spotify merges up to 20 changes, notes §1.6).
+- *(With §2.8 B)* The diff function's input is labels/URIs and the current track's position only; its tests use invented labels, never Spotify IDs (CLAUDE.md rule 2).
 - A reconcile pass reads the playlist only after a call that failed or lost its response, never after a successful edit (quota).
 - The plan in the database is the source of truth; reconcile changes Spotify to match it, never the plan to match Spotify.
 - Reconcile makes the part **after the current track** exactly the plan; a track the host added there by hand in Spotify is removed. Tracks up to and including the current one are never touched (SR-RECALC-03).
@@ -252,6 +275,7 @@ Working names; `docs/design.md` brings them together (principles §8). Shown for
 - **`BuildInputs`**: `read(sessionId) → Snapshot` (the one `REPEATABLE READ` function).
 - **`SessionEvents`** (Unit of Work): one method per SQL event function, e.g. `recordPlaybackStarted`, `recordPlanReplaced`, `recordExtended`, `recordTransferred`, `recordEnded`; each fenced by job ID and returns `Recorded | NotOwner`.
 - **`PlaylistEditor`**: `replaceUpcoming(playlist, currentIndex, newTail)`, `append(playlist, tracks)`, `reconcile(playlist, currentIndex, plan) → InSync | StillOutOfSync`. Uses ADR 0004's `SpotifyRequester`; owns the reconcile limit.
+- **`planUpcomingEdit(oldUpcoming, newUpcoming) → EditStep[]`** *(with §2.8 B)*: pure, no I/O. `EditStep = Insert(position, uris) | Delete(uris) | Move(rangeStart, rangeLength, insertBefore)`. Used by `replaceUpcoming` and by `reconcile`. Unit-tested with invented labels, including the property that applying the steps to the old part always gives the new part.
 - **`ClockAnchorRules`** (ADR 0002 §6.2) computes anchors; `PlaybackStarter` (ADR 0001) starts playback with SR-PLAY-07.
 - **`sweep-sessions`** function (JWT off, authenticated by the secret key sent by `pg_cron`, as in Supabase's scheduling guide): finds sessions with pending jobs and no live lease and starts a runner for each.
 - `Clock`, the request-ID check and logging injected where used. Every interface above has a real implementation and a fake that can produce every listed result (principles §3.2).
@@ -366,7 +390,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A[Delete old tail by URI, then append new tail] --> B{Every call succeeded?}
+    A[Apply the edit of section 2.8: A delete then append, or B insert, delete, reorder] --> B{Every call succeeded?}
     B -- yes --> Z[recordPlanReplaced, clear out of sync]
     B -- no, after SpotifyRequester retries --> C[Reconcile pass: read playlist, compare after current track, delete extras, append missing]
     C --> D{In sync?}
@@ -404,7 +428,7 @@ stateDiagram-v2
 
 - **Positive:** one writer per session, so extensions and recalculations can't overwrite each other and nothing runs twice (SR-CONC-01); every event's database writes are all-or-nothing, so the anchor always matches the state (ADR 0002); a failing edit is repaired within seconds or clearly marked; no new dependency.
 - **Negative:** a job table, a sweeper function and about ten small SQL functions to write and test; operations on one session wait for each other; a crashed runner delays that session's playlist operations by up to about 3½ minutes (lease plus sweeper tick); the host's actions have a second return path (`StillWorking`).
-- **Follow-ups:** ADR 0006 (the fields in §6.4, RLS for jobs, deleting jobs at session end); ADR 0007 (pushing job results and `plan_version` changes; until then the app reads); time-based events (takeover deadline, the clock passing the end) need a trigger when nobody calls the server: the sweeper is a candidate, to be decided in ADR 0007 or 0008; definition §14 item 8 (`pg_cron` and `pg_net` on Free) before implementation; stage 4 (the out-of-sync notice and the `StillWorking` state on host actions).
+- **Follow-ups:** ADR 0006 (the fields in §6.4, RLS for jobs, deleting jobs at session end); ADR 0007 (pushing job results and `plan_version` changes; until then the app reads); time-based events (takeover deadline, the clock passing the end) need a trigger when nobody calls the server: the sweeper is a candidate, to be decided in ADR 0007 or 0008; definition §14 item 8 (`pg_cron` and `pg_net` on Free) before implementation; probe test (g) (PR 32), whose result settles §2.8 and goes into notes §1.9; stage 4 (the out-of-sync notice and the `StillWorking` state on host actions).
 
 ## 10. Principles applied
 
