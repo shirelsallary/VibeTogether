@@ -31,6 +31,8 @@ These rules apply **from 2026-12-15**, not only from 2027-01-07, when the new De
 7. **Model training is turned off** in the AI accounts used for this project. (Terms IV.4.2; the project owner checks her own account settings.)
 8. **The app never feeds Spotify Content to an AI or ML model.** (Developer Policy §III.14, Terms IV.2.1.1)
 
+- **Rule 10. Don't re-open a decided topic.** *(Added 2026-12-17 by the project owner.)* Don't re-open a topic the project owner already decided (check the ADRs' §8, the requirements and the definition's decision log first). Raise it again only for a genuinely new edge case in that topic, and say exactly what is new. This applies to every question brought to the project owner.
+
 ## AI tools used (record for Terms IV.4.3)
 
 | Tool | Used for |
