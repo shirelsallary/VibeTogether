@@ -28,9 +28,12 @@ const _accountsHost = 'accounts.spotify.com';
 const _apiBase = 'https://api.spotify.com/v1';
 const _resultsFile = 'results.txt';
 
-/// Requested by default. playlist-read-private is deliberately absent, so
-/// `read-playlist` (test (a)) runs on the default set.
+/// Requested by default. Since 2026-12-17 this includes
+/// playlist-read-private, which the app now requests too (ADR 0005 §8.1
+/// item 10) and which `GET /me/playlists` in test (h) needs. To re-run
+/// test (a), set SPOTIFY_PROBE_SCOPES to a list without it.
 const _defaultScopes = [
+  'playlist-read-private',
   'user-top-read',
   'playlist-modify-private',
   'playlist-modify-public',
@@ -498,6 +501,12 @@ class Probe {
   final _order = <Track>[];
   final _unusedReplacements = <Track>[];
   final _unusedExtensions = <Track>[];
+
+  /// Labels for tracks the probe didn't pick (queued by hand, Jam guests,
+  /// Autoplay): X1, X2... in the order first seen. The URI stays in memory.
+  final _foreign = <String, String>{};
+  String? _markerPlaylistId;
+  String? _marker;
   String? _playlistId;
   String? _playlistUri;
   String? _deviceId;
@@ -512,6 +521,15 @@ Commands (each Spotify call is counted):
   replace <labels...>   remove these tracks, insert the next R tracks in their place (2 calls)
   replace-current       status, then replace the playing track (3 calls)
   append                add the next E track at the end (1 call)
+  queue                 test (h): GET /me/player/queue; logs labels of the
+                        playing item and every queue item, and the count (1 call)
+  playlist-order        test (h): GET /playlists/{id}; logs the playlist's
+                        order as labels and whether it matches the probe's (1 call)
+  marker-test           test (h6): new playlist with a random marker in its
+                        description, plus A1; GET /playlists/{id} and
+                        GET /me/playlists (paged); logs only "marker
+                        returned: yes/no" for each (3 calls + 1 per page)
+  marker-recheck        test (h6): the two reads again, e.g. minutes later
   move <label> <after>  test (g1): reorder call, move one track to right
                         after another (1 call)
   plan-edit <labels...> test (g2): make the part after the playing track
@@ -597,6 +615,14 @@ Commands (each Spotify call is counted):
         await _replace([current]);
       case 'append':
         await _append();
+      case 'queue':
+        await _queue();
+      case 'playlist-order':
+        await _playlistOrder();
+      case 'marker-test':
+        await _markerTest();
+      case 'marker-recheck':
+        await _markerReads();
       case 'move':
         if (args.length != 2) {
           throw ProbeException('move takes a label and the label to follow.');
@@ -772,7 +798,7 @@ Commands (each Spotify call is counted):
     final device = json['device'] as Map<String, dynamic>?;
     final progress = json['progress_ms'] as int? ?? 0;
     final track = item == null ? null : _byUri(item['uri'] as String?);
-    final itemLabel = item == null ? 'none' : (track?.label ?? 'foreign');
+    final itemLabel = item == null ? 'none' : _labelFor(item['uri'] as String?);
     final duration = item?['duration_ms'] as int?;
     final contextLabel = context == null
         ? 'none'
@@ -1221,6 +1247,162 @@ Commands (each Spotify call is counted):
     _log.write(
       '  account_id present: ${has('account_id')}, id present: ${has('id')}',
     );
+  }
+
+  /// A probe label for any URI: A1-A6, R1-R8, E1-E2, or X1, X2... for a
+  /// track the probe didn't pick. Never logs the URI itself.
+  String _labelFor(String? uri) {
+    if (uri == null) return 'none';
+    final known = _byUri(uri);
+    if (known != null) return known.label;
+    return _foreign.putIfAbsent(uri, () => 'X${_foreign.length + 1}');
+  }
+
+  /// Test (h): what the play queue holds. Logs labels and the count only.
+  Future<void> _queue() async {
+    final result = await api.call(
+      'GET',
+      '/me/player/queue',
+      template: 'GET /me/player/queue',
+    );
+    if (!result.ok || result.json == null) return;
+    final json = result.json!;
+    final playing = json['currently_playing'] as Map<String, dynamic>?;
+    final queue = (json['queue'] as List? ?? []).cast<Map<String, dynamic>?>();
+    _log.write(
+      '  queue: currently_playing=${_labelFor(playing?['uri'] as String?)} '
+      'items=${queue.length}: '
+      '${queue.map((t) => _labelFor(t?['uri'] as String?)).join(' ')}',
+    );
+    _log.write(
+      '  playlist order (probe): ${_order.map((t) => t.label).join(' ')}',
+    );
+  }
+
+  /// Test (h): the playlist's real order, as labels. Up to 100 items, which
+  /// is enough for the probe's playlist.
+  Future<void> _playlistOrder() async {
+    _requirePlaylist();
+    final result = await api.call(
+      'GET',
+      '/playlists/$_playlistId',
+      template: 'GET /playlists/{id} (test playlist order)',
+    );
+    if (!result.ok) return;
+    final page = result.json?['items'];
+    final entries = page is Map<String, dynamic>
+        ? (page['items'] as List? ?? [])
+        : const <Object?>[];
+    final labels = <String>[];
+    for (final entry in entries.cast<Map<String, dynamic>?>()) {
+      final item = (entry?['item'] ?? entry?['track']) as Map<String, dynamic>?;
+      labels.add(item == null ? 'null' : _labelFor(item['uri'] as String?));
+    }
+    final expected = _order.map((t) => t.label).toList();
+    final same =
+        labels.length == expected.length &&
+        Iterable<int>.generate(
+          labels.length,
+        ).every((i) => labels[i] == expected[i]);
+    _log.write(
+      '  playlist (Spotify): ${labels.length} entries: ${labels.join(' ')} '
+      '(matches probe order: ${same ? 'yes' : 'no'})',
+    );
+  }
+
+  /// Test (h6), ADR 0005 question 11: is a marker in our own new
+  /// playlist's description returned? Creates a playlist named
+  /// "VibeTogether probe (test h)" with a random marker, adds A1 (as the
+  /// app adds tracks right after creating), then reads it back.
+  Future<void> _markerTest() async {
+    final a1 = _tracks['A1'];
+    if (a1 == null) throw ProbeException('Run setup first (test h adds A1).');
+    if (_markerPlaylistId != null) {
+      throw ProbeException('marker-test already ran; use marker-recheck.');
+    }
+    final random = Random.secure();
+    final marker =
+        'vtp${List.generate(12, (_) => random.nextInt(16).toRadixString(16)).join()}';
+    final created = await api.call(
+      'POST',
+      '/me/playlists',
+      template:
+          'POST /me/playlists (public: false, description with marker) '
+          '(test h)',
+      body: {
+        'name': 'VibeTogether probe (test h)',
+        'public': false,
+        'description': 'Behaviour probe. Safe to remove. $marker',
+      },
+    );
+    if (!created.ok) return;
+    _markerPlaylistId = created.json!['id'] as String;
+    _marker = marker;
+    _log.write(
+      '  marker returned in create response: '
+      '${_has(created.json!['description'])}',
+    );
+    await api.call(
+      'POST',
+      '/playlists/$_markerPlaylistId/items',
+      template: 'POST /playlists/{id}/items (A1) (test h)',
+      body: {
+        'uris': [a1.uri],
+      },
+    );
+    await _markerReads();
+  }
+
+  /// The two reads of test (h6). Logs only whether the marker came back
+  /// and, for the list, whether the playlist was listed at all.
+  Future<void> _markerReads() async {
+    final id = _markerPlaylistId;
+    if (id == null) throw ProbeException('Run marker-test first.');
+    final one = await api.call(
+      'GET',
+      '/playlists/$id',
+      template: 'GET /playlists/{id} (test h)',
+    );
+    if (one.ok) {
+      _log.write(
+        '  GET /playlists/{id}: marker returned: '
+        '${_has(one.json?['description'])}',
+      );
+    }
+    var listed = false;
+    for (var page = 0; page < 5 && !listed; page++) {
+      final list = await api.call(
+        'GET',
+        '/me/playlists',
+        template: 'GET /me/playlists (limit 50, offset ${page * 50})',
+        query: {'limit': '50', 'offset': '${page * 50}'},
+      );
+      if (!list.ok) return;
+      final items = (list.json?['items'] as List? ?? [])
+          .cast<Map<String, dynamic>?>();
+      for (final playlist in items) {
+        if (playlist?['id'] == id) {
+          listed = true;
+          _log.write(
+            '  GET /me/playlists: listed: yes (page ${page + 1}), '
+            'marker returned: ${_has(playlist?['description'])}',
+          );
+        }
+      }
+      if (list.json?['next'] == null) break;
+    }
+    if (!listed) _log.write('  GET /me/playlists: listed: no');
+  }
+
+  /// "yes" if [description] contains this run's marker. The description
+  /// itself is never logged.
+  String _has(Object? description) {
+    final marker = _marker;
+    if (description == null) return 'no (description null)';
+    if (marker == null) return 'not checked (no marker yet)';
+    return description is String && description.contains(marker)
+        ? 'yes'
+        : 'no (description present, marker missing)';
   }
 
   Track _inPlaylist(String label) {
