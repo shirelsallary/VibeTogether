@@ -361,7 +361,7 @@ The app makes a new `RequestId` per tap and reuses it only when the user taps Re
 - ~~**Plan:** the ordered track list with track URI and `duration_ms`.~~ *(Replaced 2026-12-17, §8.3:)*
 - **Session track** (one row per track in the session playlist): `session_id`, `track_uri`, `position` (zero-based, from the start of the playlist, played tracks included), `duration_ms` (ADR 0002's clock needs it), `pinned`, `added_by_server`. Rewritten from the real playlist at every read, in one transaction. No track names.
 - **Blocked track** (tracks the host deleted): `session_id`, `track_uri`. Never added again in this session.
-- **Session, added 2026-12-17:** `auto_repair_at` (3 minutes after `out_of_sync_since`, empty once run), `repair_backoff_s` (60, doubling to 600), `next_repair_allowed_at`; `create_marker` (the random description marker, §8 item 10, pending question 11).
+- **Session, added 2026-12-17:** `auto_repair_at` (3 minutes after `out_of_sync_since`, empty once run), `repair_backoff_s` (60, doubling to 600), `next_repair_allowed_at`; `create_marker` (the random description marker, §8.1 item 10; question 11 closed 2026-12-17 by probe test (h), §8.1 item 14: the marker search stands).
 - **Session job kinds, added 2026-12-17:** `queue_changed`, `repair`.
 - All of these are deleted with the session (SR-DATA-01).
 - **RLS input:** clients may read the status and result of jobs in their own session; only Edge Functions insert or change jobs, leases, session tracks, blocked tracks and the anchor.
