@@ -1,7 +1,7 @@
 # ADR 0005: Session concurrency, the anchor transaction and the playlist-edit retry limit
 
-**Status:** Proposed (the project owner decides, CLAUDE.md rule 9). §8 is filled in once all questions are answered and the result of probe test (g) is in.
-**Date:** 2026-12-16 (revised 2026-12-17: §2.8, the way a recalculation edits the playlist, and question 9)
+**Status:** Proposed (the project owner decides, CLAUDE.md rule 9). §8 records the project owner's decisions of 2026-12-17 on questions 1–9 and on host edits, storage and scopes. Question 10 (and question 11, found while applying them) are still open, so the ADR stays Proposed until they are answered.
+**Date:** 2026-12-16 (revised 2026-12-17: §2.8 and question 9; then the decisions in §8, the after-limit option D in §2.7, questions 10 and 11, and the derived points in §5 changed as §8 item 11 says)
 **Stage:** 3 (Architecture & data model), fifth ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-CONC-01, SR-START-01, FR-REV-01/02, FR-PLAY-04, SR-PLAY-01…03, SR-PLAY-06, SR-PLAY-07, SR-RECALC-01…04, FR-HOST-03…07, SR-HOST-09, FR-EXT-01, FR-EXT-02, FR-END-02/03, SR-LIFE-01…04, SR-DATA-01, SR-DATA-03, §2.2, §2.4, §5, §11 (Retries, Concurrency); [`project-definition.md`](../project-definition.md) D12, D16, D20…D23, §13, §14 item 8; [ADR 0001](0001-playback-mechanism.md) (§6, §8); [ADR 0002](0002-shared-clock-function.md) (§5 anchor, §6.2 `ClockAnchorRules`, §8); [ADR 0004](0004-server-side-spotify-connection.md) (§1.3 Edge Function limits, §2.3 lease + compare-and-swap, §6.1 `SpotifyRequester`, §8); [`spotify-api-notes.md`](../spotify-api-notes.md) §1.6 (`snapshot_id`, remove by URI), §1.9 (edits picked up within about 1 s), §1.10; [`architecture-principles.md`](../architecture-principles.md) §3–§5, §8; CLAUDE.md rules 2, 4, 5.
 
@@ -165,6 +165,7 @@ A recalculation replaces the upcoming tail, by one of the two edit methods of §
 - **A. Mark the session "out of sync", log it, and reconcile first in the next playlist job; the host sees a short notice (recommended).** For example "The playlist couldn't be fully updated. We'll try again with the next change." (wording in stage 4). Pro: the host knows why the music may differ from the app; the next recalculation, Extend or transfer repairs it at no extra cost; no new button. Con: if nothing triggers another job, the playlist stays wrong until End (End saves as it is, FR-END-03).
 - **B. Same, but silent (log only).** Pro: no message for something the host can't act on. Con: the host sees tracks in the app that don't play, with no explanation.
 - **C. Same as A, plus a "Try again" button for the host** that queues a reconcile job. Pro: the host can repair it without waiting for a trigger. Con: one more action and job kind; tapping it during a real outage only spends quota.
+- **D. Escalation (the project owner's option, 2026-12-17; chosen, §8 item 8).** Mark the session out of sync and show the host a short notice; after 3 minutes the sweeper runs **one** automatic repair; if that fails, the host gets a "Try again" button whose wait between taps starts at 1 minute, doubles with each tap and is capped at 10 minutes (reset by a successful repair), enforced on the server, disabled while the app-wide flag is on, hidden while a repair runs, one tap = one pass. Throughout, every later playlist job repairs first. Pro: repairs itself after a short outage without anyone acting; the host keeps a way to act, which can't burn quota during a long outage. Con: the most code of the four (a scheduled repair, a backoff on the server, button states).
 
 ### 2.8 How a recalculation edits the upcoming part *(added 2026-12-17)*
 
@@ -181,7 +182,7 @@ Both options change only the part after the current track (SR-RECALC-03), and bo
 - Pros: the upcoming part is **never empty**, so the accepted risk of A goes away; if any step fails midway, the playlist is still playable, only with extra tracks or the wrong order, and the reconcile pass (§2.7) finishes the job with the same function; tracks that stay are never touched by a delete; the diff (old part + new part → operations) is a pure function, easy to unit-test with invented labels, and reconcile reuses it (old part = what Spotify has).
 - Cons: **the reorder call on a playing playlist hasn't been tested**: whether the Spotify app picks up a move as fast as an insert or delete is unknown. Probe test (g) answers it (PR 32). More calls when the order changes a lot: one reorder per block moved. Minimising moves keeps it small (§5 derived point), but a recalculation that reshuffles 15 upcoming tracks can still cost up to about 15 calls, compared with A's 2, each counting against the quota and the §11 `429` limits. Positions matter (the insert position and every reorder), so the editor must know the playlist's exact order; a track the host added by hand shifts positions (§5 derived point on `snapshot_id`).
 
-**The project owner's direction (2026-12-17):** B, **if** probe test (g) shows that a reorder on a playing playlist is picked up in time; otherwise A with its accepted risk. Recorded here as direction, not yet as the decision (§8 stays empty until all questions are answered and the probe result is in).
+**The project owner's direction (2026-12-17):** B, **if** probe test (g) shows that a reorder on a playing playlist is picked up in time; otherwise A with its accepted risk. **Probe test (g) ran on 2026-12-17** (notes §1.9): reorder `PUT` `200`, the moved track shown as next after about 1.5 s (timed by hand) and played at the track change; the full insert, delete, reorder sequence played exactly as planned. **Decided: B** (§8 item 9).
 
 ---
 
@@ -233,7 +234,22 @@ Each question first checks whether an existing decision already answers it.
 6. **The anchor transaction (§2.6):** A, B or C? ADR 0002 decided the transaction must exist, not how. **Recommendation: A.**
 7. **Retry limit for a failing edit (§2.7):** A, B or C? §5 asks for a limit and leaves the number here. **Recommendation: A (2 immediate reconcile passes).**
 8. **After the limit (§2.7):** A, B or C? §5 leaves it here. **Recommendation: A (out of sync, host notice, repair in the next job).**
-9. **How a recalculation edits the upcoming part (§2.8):** A or B? *Your direction (2026-12-17): B if probe test (g) passes, otherwise A.* Open until the probe result is in. What "in time" means for the probe: my suggestion is the same as T1a, a move shown as next within about 1 s, and the moved track playing at the next track change. Please confirm or give your own threshold.
+9. **How a recalculation edits the upcoming part (§2.8):** A or B? *Your direction (2026-12-17): B if probe test (g) passes, otherwise A.* Open until the probe result is in. What "in time" means for the probe: my suggestion is the same as T1a, a move shown as next within about 1 s, and the moved track playing at the next track change. Please confirm or give your own threshold. *(Answered 2026-12-17, §8 item 9.)*
+10. **Removing only our copy of a track (added 2026-12-17, open).**
+    - **The problem.** The only removal the Personal spec offers is `DELETE /playlists/{id}/items` with `items: [{uri}]`, where each object has one property, `uri` (S55 and the Remove Playlist Items reference, read 2026-12-17). Neither page says what happens when the playlist holds the same URI more than once. "A delete by URI removes every copy" is what we have assumed so far; it is **not a documented fact**. If it holds, three things break when a URI appears twice: the host added a copy of a track the app wants to remove (our delete removes the host's copy too, against "the host's edits win", §8.2); a copy that already played (history changes); the playing track itself (SR-RECALC-03; T2 showed the music keeps playing, but the track leaves the playlist and the positions after it move). Spotify's playlist concepts page (S22) mentions removal by `positions`, but only for local files ("Removing by URI doesn't work"), and the Personal spec's request body has no `positions` property, so CLAUDE.md rule 4 rules it out.
+    - **A. Delete every copy, then re-insert the copies that must stay** at their positions (the host's copy, played copies). Pro: uses only documented calls. Con: if the playing track is one of the copies, it is removed mid-play, and whether re-inserting it is safe is untested; extra calls. **Needs a probe** (delete a URI that appears twice, one copy playing, then re-insert) before we rely on it.
+    - **B. Park our copy instead of deleting it:** move it with the reorder call to just before the playing track, into the played part, where it never plays. Pro: nothing is deleted, so no other copy is touched; the reorder call itself is tested (g). Con: the saved playlist shows a track among the played ones that never played; moving an item across the playing position shifts the playing index, and **whether the client keeps playing the same track then is untested: needs a probe.**
+    - **C. Never delete a URI that has another copy; keep our copy (recommended).** Every app edit starts with a read (§8.2), so the job knows the copies. A URI with more than one copy is not deleted; our copy stays and is treated as an ordinary upcoming track (counted in the time to fill, §8.2). Pro: relies on nothing untested; the host's copy and the history are never touched; rare (the host copies a track the app chose, and a later recalculation drops that track). Con: that track may play twice, against SR-PLAY-01 for this case only (the host created the duplicate).
+    - *Rejected:* a `positions` field (not in the Personal spec, CLAUDE.md rule 4); overwriting the whole playlist with `PUT …/items` and `uris` (replaces the playing track, at most 100 items).
+    - **Recommendation: C now**, because it relies on nothing untested; B can replace it later if a probe shows that a move across the playing position doesn't disturb playback. Whatever you choose, a small probe test should confirm whether a delete by URI really removes every copy, since this question rests on it.
+    - **The question:** A, B or C?
+11. **Finding the session playlist after a lost create response (added 2026-12-17 while applying §8 item 10, open).**
+    - **The problem.** Your decision puts a random marker in the playlist description and, after a lost create response, lists the host's playlists (`GET /me/playlists`, paged) to find it. Spotify's reference for both `GET /me/playlists` and `GET /playlists/{id}` describes `description` as "Only returned for modified, verified playlists, otherwise `null`." (read 2026-12-17). It doesn't define "modified, verified", so the marker may come back as `null` for our new playlist, and the search would then never find it.
+    - **A. Probe first, keep the marker if it works (recommended).** A probe test creates a playlist with a marker description and reads it back with `GET /me/playlists` and `GET /playlists/{id}`, logging only "marker found: yes/no". Pro: we rely on it only once seen. Con: one more probe run.
+    - **B. Match by exact name among the host's own playlists instead.** Pro: `name` is always returned. Con: a host who reuses a name could match an older playlist.
+    - **C. Keep the 2026-12-15 rule** (don't search; tell the host an extra playlist may exist). Pro: no wrong match. Con: an extra playlist on the host's profile in that rare case.
+    - **Recommendation: A, with C as the fallback** if the marker isn't returned.
+    - **The question:** A (with C as the fallback), B or C?
 
 **Points I derived myself, for your review (one line each):**
 
@@ -248,14 +264,19 @@ Each question first checks whether an existing decision already answers it.
 - The runner releases the lease only through "take the next pending job, or release if there is none" in one SQL function, so a job inserted while the runner finishes is never stranded.
 - A job found `running` with an expired lease is run again from the start **once**; if that also dies, it is marked `failed` and logged, and the host's next view shows a generic error with Retry (no endless re-runs).
 - A re-run of a start uses §11's rule (one `GET /me/player` first; the intended track already playing counts as accepted), so a crash after Spotify accepted but before the anchor was written repairs itself with an anchor a little late (accepted).
-- *(With §2.8 A)* The recalculation edit is: delete the whole old upcoming tail by URI (batches of 100), then append the new tail without `position` (batches of 100); no `snapshot_id`, since we are the only writer and remove by URI.
-- *(With §2.8 A)* **Accepted risk:** between that delete and that append there is a moment (well under a second, not measured) with no upcoming tracks; if a track ends exactly then, Spotify may stop or play Autoplay. Rare. §2.8 B removes it.
-- *(With §2.8 B, added 2026-12-17)* The diff function returns the fewest reorder calls: tracks that stay keep the longest run already in plan order (a longest increasing subsequence) and only the rest move, adjacent ones together as one block.
-- *(With §2.8 B)* Each reorder call sends the `snapshot_id` returned by the call before it, so a position computed for our last version still lands right if something else changed the playlist in between (Spotify merges up to 20 changes, notes §1.6).
-- *(With §2.8 B)* The diff function's input is labels/URIs and the current track's position only; its tests use invented labels, never Spotify IDs (CLAUDE.md rule 2).
-- A reconcile pass reads the playlist only after a call that failed or lost its response, never after a successful edit (quota).
-- The plan in the database is the source of truth; reconcile changes Spotify to match it, never the plan to match Spotify.
-- Reconcile makes the part **after the current track** exactly the plan; a track the host added there by hand in Spotify is removed. Tracks up to and including the current one are never touched (SR-RECALC-03).
+- ~~*(With §2.8 A)* The recalculation edit is: delete the whole old upcoming tail by URI, then append the new tail.~~ *(Replaced 2026-12-17, §8 item 11:)* every playlist edit, recalculation and repair alike, uses the insert-first method (§2.8 B): insert, then remove the tracks that left, then reorder. Delete-then-append is not a fallback.
+- ~~*(With §2.8 A)* **Accepted risk:** a moment with no upcoming tracks between the delete and the append.~~ *(Removed 2026-12-17 with §2.8 A.)*
+- The diff function returns the fewest reorder calls: tracks that stay keep the longest run already in plan order (a longest increasing subsequence) and only the rest move, adjacent ones together as one block. *(2026-12-17:)* the same longest-increasing-subsequence rule detects which tracks the host moved (§8.2).
+- Each reorder call sends the `snapshot_id` returned by the call before it, so a position computed for our last version still lands right if something else changed the playlist in between (Spotify merges up to 20 changes, notes §1.6).
+- The diff function's input is URIs and positions only; its tests use invented labels, never Spotify IDs (CLAUDE.md rule 2).
+- ~~A reconcile pass reads the playlist only after a call that failed or lost its response.~~ *(Changed 2026-12-17:)* every app edit (§8.2 table) and the "I changed something in the queue" button start with a read of the playlist.
+- ~~The plan in the database is the source of truth; reconcile changes Spotify to match it.~~ *(Changed 2026-12-17:)* for tracks the host touched, the real playlist decides and the session track table follows it; for the app's own tracks, the plan decides.
+- ~~Reconcile removes a track the host added by hand.~~ *(Changed 2026-12-17:)* a track the host added is adopted and pinned, never removed. Reconcile changes only the app's own tracks after the current one; tracks up to and including the current one are never touched (SR-RECALC-03).
+- *(Added 2026-12-17)* The "I changed something in the queue" button and the "Try again" repair are jobs in the queue, so they never run alongside a recalculation.
+- *(Added 2026-12-17)* Before every app edit, the job reads the playlist, records the host's edits, updates the session track table and the clock, and only then computes.
+- *(New 2026-12-17, derived while applying §8, for review)* The "I changed something in the queue" button is on the host's screen only, since only the host can edit their playlist in Spotify.
+- *(New 2026-12-17, for review)* "Updates the clock" means: when the host's edits add, remove or move tracks **before** the playing track, `anchor_position_ms` is shifted by the change in duration before that point, so `currentTrackAt` (ADR 0002) still returns the same track and offset; edits after the playing track only change the durations it reads.
+- *(New 2026-12-17, for review)* A host transfer after a definitive token failure can't read the old playlist (no token); it uses the session track table as last recorded, with the SR-HOST-09 estimate.
 - The out-of-sync mark is cleared by the next successful edit or reconcile; End does not reconcile (FR-END-03, "saved as it is").
 - The cleanup job's inactivity end (SR-END-04) inserts an End job and starts a runner like any caller, so the toggle is applied the same way (SR-LIFE-04).
 - Job rows hold only kinds, request IDs, minutes, user IDs and result codes; no Spotify content beyond what the plan already stores (CLAUDE.md rule 2 is about the repository; this keeps the database lean too). They are deleted with the session data (SR-DATA-01).
@@ -277,7 +298,11 @@ Working names; `docs/design.md` brings them together (principles §8). Shown for
 - **`PlaylistEditor`**: `replaceUpcoming(playlist, currentIndex, newTail)`, `append(playlist, tracks)`, `reconcile(playlist, currentIndex, plan) → InSync | StillOutOfSync`. Uses ADR 0004's `SpotifyRequester`; owns the reconcile limit.
 - **`planUpcomingEdit(oldUpcoming, newUpcoming) → EditStep[]`** *(with §2.8 B)*: pure, no I/O. `EditStep = Insert(position, uris) | Delete(uris) | Move(rangeStart, rangeLength, insertBefore)`. Used by `replaceUpcoming` and by `reconcile`. Unit-tested with invented labels, including the property that applying the steps to the old part always gives the new part.
 - **`ClockAnchorRules`** (ADR 0002 §6.2) computes anchors; `PlaybackStarter` (ADR 0001) starts playback with SR-PLAY-07.
+- *(Added 2026-12-17, §8.2)* **`HostEditRecorder`**: `record(sessionId, playlistItems) → HostEdits(added, moved, deleted)`. Compares the real playlist (read at the start of every app edit and on the button) with the session track table: a URI the server never added is host-added; tracks outside the longest increasing subsequence of the old order are host-moved; a track that disappeared is host-deleted (blocked). Writes the new positions, pins and blocked tracks in one SQL function (one transaction).
+- *(Added 2026-12-17)* **`fillHoles(upcoming, queueB) → upcoming'`**: pure, no I/O. `upcoming` is the list of upcoming slots, each pinned (with its track) or a hole; it returns the new upcoming order by the hole-filling rules of §8.2. Unit-tested with invented labels, including the §8.2 example and the "B too short" case.
+- *(Added 2026-12-17)* **`RepairPolicy`**: pure. From the session's out-of-sync fields and the server's `Clock`, says whether an automatic repair is due (3 minutes after the mark, once) and when "Try again" may next run (1, 2, 4, 8, then 10 minutes), and whether the app-wide flag blocks it.
 - **`sweep-sessions`** function (JWT off, authenticated by the secret key sent by `pg_cron`, as in Supabase's scheduling guide): finds sessions with pending jobs and no live lease and starts a runner for each.
+- *(2026-12-17)* The sweeper also queues the one automatic repair job when `RepairPolicy` says it is due.
 - `Clock`, the request-ID check and logging injected where used. Every interface above has a real implementation and a fake that can produce every listed result (principles §3.2).
 
 ### 6.2 App (Flutter, Dart)
@@ -287,10 +312,12 @@ abstract interface class SessionActionsGateway {
   Future<ActionResult> extend(SessionId id, int minutes, RequestId requestId);
   Future<ActionResult> startPlaying(SessionId id, RequestId requestId);
   // rebuild, transferHost, takeOver, endSession: same shape
+  // 2026-12-17: queueChanged ("I changed something in the queue") and
+  // tryRepair ("Try again" after the limit): same shape
   Future<void> doneVoting(SessionId id);   // returns once queued
 }
 // ActionResult: Done(details) | StillWorking | RateLimited(retryAfter) | NeedsActivePhone
-//             | PremiumRequired | AppUnavailable | SessionEnded | Failed
+//             | PremiumRequired | AppUnavailable | SessionEnded | TooSoon(retryAfter) | Failed
 ```
 
 The app makes a new `RequestId` per tap and reuses it only when the user taps Retry on the same action after a network failure. `FakeSessionActionsGateway` lives in test code.
@@ -307,8 +334,13 @@ The app makes a new `RequestId` per tap and reuses it only when the user taps Re
 
 - **Session:** `runner_job_id`, `runner_lease_until`; the anchor from ADR 0002 (`anchored_at_ms`, `anchor_position_ms`, empty before the first accepted start); `plan_version` (increased by every committed job, also useful to ADR 0007); `out_of_sync_since` (empty when in sync).
 - **Session job:** `id`, `session_id`, `kind`, `request_id` (unique per session), `requested_by` (user ID, or empty for system jobs), `payload` (minutes, successor), `status` (`pending`, `running`, `done`, `failed`, `cancelled`), `attempts`, `created_at`, `started_at`, `finished_at`, `result` (typed code and small details such as minutes added). Uniqueness rules: one pending recalculation per session; one pending or running first build per session.
-- **Plan:** the ordered track list with track URI and `duration_ms` (also needed by ADR 0002), so a reconcile can compare by URI.
-- **RLS input:** clients may read the status and result of jobs in their own session; only Edge Functions insert or change jobs, leases, the plan and the anchor.
+- ~~**Plan:** the ordered track list with track URI and `duration_ms`.~~ *(Replaced 2026-12-17, §8.3:)*
+- **Session track** (one row per track in the session playlist): `session_id`, `track_uri`, `position` (zero-based, from the start of the playlist, played tracks included), `duration_ms` (ADR 0002's clock needs it), `pinned`, `added_by_server`. Rewritten from the real playlist at every read, in one transaction. No track names.
+- **Blocked track** (tracks the host deleted): `session_id`, `track_uri`. Never added again in this session.
+- **Session, added 2026-12-17:** `auto_repair_at` (3 minutes after `out_of_sync_since`, empty once run), `repair_backoff_s` (60, doubling to 600), `next_repair_allowed_at`; `create_marker` (the random description marker, §8 item 10, pending question 11).
+- **Session job kinds, added 2026-12-17:** `queue_changed`, `repair`.
+- All of these are deleted with the session (SR-DATA-01).
+- **RLS input:** clients may read the status and result of jobs in their own session; only Edge Functions insert or change jobs, leases, session tracks, blocked tracks and the anchor.
 
 ### 6.5 Packages (principles §4.2)
 
@@ -386,19 +418,42 @@ sequenceDiagram
     R2->>DB: nextOrRelease
 ```
 
-### 7.3 A failing edit and the retry limit
+### 7.3 A failing edit and the retry limit *(as decided 2026-12-17)*
 
 ```mermaid
 flowchart TD
-    A[Apply the edit of section 2.8: A delete then append, or B insert, delete, reorder] --> B{Every call succeeded?}
-    B -- yes --> Z[recordPlanReplaced, clear out of sync]
-    B -- no, after SpotifyRequester retries --> C[Reconcile pass: read playlist, compare after current track, delete extras, append missing]
+    A["Read playlist, record host edits, then insert, delete, reorder"] --> B{Every call succeeded?}
+    B -- yes --> Z[Commit, clear out of sync]
+    B -- "no, after SpotifyRequester retries" --> C["Repair pass: read, compare, add, remove, reorder"]
     C --> D{In sync?}
     D -- yes --> Z
-    D -- no --> E{Passes so far less than 2?}
+    D -- no --> E{Fewer than 2 passes so far?}
     E -- yes --> C
     E -- no --> F[Mark out of sync, log, host notice]
-    F --> G[Next playlist job reconciles first]
+    F --> G["After 3 minutes the sweeper queues one repair"]
+    G --> H{Repaired?}
+    H -- yes --> Z
+    H -- no --> I["Host sees Try again: 1, 2, 4, 8, then 10 min between taps"]
+    I --> J{Tap, wait over, app-wide flag off?}
+    J -- yes --> K[One repair pass as a job]
+    K --> H
+    F -.-> L[Every later playlist job repairs first]
+```
+
+### 7.5 A recalculation with pinned tracks (hole filling)
+
+```mermaid
+flowchart TD
+    A[Read the playlist] --> B[Record host edits: adopt and pin added or moved tracks, block deleted ones]
+    B --> C[Holes = upcoming positions that are not pinned]
+    C --> D[Time to fill = remaining time minus upcoming pinned durations]
+    D --> E[Build queue B for that time with the normal rules]
+    E --> F[Put B into the holes in order, leftovers after the last pinned track]
+    F --> G{B ran out before a pinned track?}
+    G -- yes --> H[Close the remaining holes, pinned tracks move up in their order]
+    G -- no --> I[Diff old and new upcoming part]
+    H --> I
+    I --> J[Insert, then remove, then reorder]
 ```
 
 ### 7.4 A job's states
@@ -420,20 +475,96 @@ stateDiagram-v2
 
 ## 8. Decision
 
-*To be filled in once the project owner decides.*
+Decided by the project owner on 2026-12-17. Questions 10 and 11 in §5 are still open, so the status stays **Proposed**.
+
+### 8.1 Decisions
+
+1. **Serialisation: option A (§2.1).** A per-session job queue with one runner at a time.
+2. **Lease: option A (§2.2).** 150 s, the Free plan's wall-clock limit, as a named constant (400 s if the project moves to Pro).
+3. **Orphaned jobs: option A (§2.3).** A `pg_cron` sweeper every minute. The project owner confirmed `pg_cron` 1.6.4 and `pg_net` 0.20.4 on the Free plan, so definition §14 item 8 is closed.
+4. **Results: option A (§2.4).** Host actions wait up to 25 s for their own job, then `StillWorking`; triggers return at once.
+5. **End session: option A (§2.5).** End is a job; it cancels pending playlist jobs.
+6. **Anchor transaction: option A (§2.6).** One SQL function per anchor event, with the ownership check.
+7. **Retry limit (question 7): option A, with the decided edit method.** Up to 2 repair passes, right away. A repair pass uses the same method as a normal edit (read, compare, add, remove, reorder), never a delete-first path.
+8. **After the limit (question 8): option D (§2.7), escalation.** (1) Mark the session out of sync and show the host a short notice. (2) After 3 minutes the sweeper runs one automatic repair. (3) If that fails, the host gets a "Try again" button: the wait between taps starts at 1 minute, doubles with each tap, is capped at 10 minutes and resets when a repair succeeds; enforced on the server; disabled while the app-wide 5-minute flag is on; hidden while a repair runs; one tap = one pass. (4) Throughout, every later playlist job repairs first.
+9. **Edit method (question 9): option B (§2.8), insert-first.** Insert new tracks, then remove the tracks that left the plan, then reorder. Never delete first.
+   - *Rejected:* delete-then-append (§2.8 A). It would delete and re-add the host's pinned tracks (§8.2) and can't keep positions.
+   - *Probe test (g), 2026-12-17* (notes §1.9): g1 reorder `PUT` `200`, A3 shown as next after 1.5 s (timed by hand), A3 played at the track change; g2 `POST` `201`, `DELETE` `200`, reorder `PUT` `200`, playback order R1, A5, A2 exactly as planned. The phone's queue screen updated the next track quickly but showed neither the delete nor the reorder further down, although playback followed the new order: the queue screen can lag beyond the next track. This doesn't affect us, because participants see the playlist in our app.
+   - *Threshold, set before the run:* shown as next within about 1 s and played at the next change; a borderline result comes back to the owner. The result, 1.5 s hand-timed, was judged by the owner to be most likely under 1 s in reality, within hand-timing error. **Accepted cost:** if a recalculation lands within about 1.5 s of a track change, one wrong track may play.
+10. **Scope `playlist-read-private` is requested from every user** at the first Spotify connection, with the other six (7 in total). This amends ADR 0001 §8 item 2 and the 2026-12-15 scope decision (research note §3).
+    - *Why:* every app edit now starts with a read of the playlist (§8.2). `GET /playlists/{id}` returns at most 100 items without this scope, so a long session with extensions could hide the end of the playlist and break hole filling. With the scope, longer playlists are read page by page with `GET /playlists/{id}/items` (up to 100 per page, `next` for the rest; reference read 2026-12-17). Notes §5 item 15 is closed. No 100-track cap on Extend.
+    - *Why everyone:* any participant can become host (transfer, take over), and the server must read the session playlist with the host's token. Asking only hosts would add a second consent screen in the middle of a host transfer, against ADR 0001's "all scopes up front".
+    - *Rejected:* capping the playlist at 100 tracks through the Extend picker (kept the old privacy decision but limited long sessions); reading only the first 100 (a silent bug).
+    - *Lost create response:* the 2026-12-15 "don't search" rule (FR-PLAY-04) is replaced. At creation, a short random per-session marker goes into the playlist description (replaced at session end anyway, D23). If the create response is lost, the server lists the host's playlists (`GET /me/playlists`, paged) and looks for the marker: found, it uses that playlist; not found, it creates again. Nothing from other playlists is stored or logged. **Depends on question 11:** Spotify's reference says `description` is returned only for "modified, verified" playlists.
+    - *Privacy policy:* states that this access is used only to find and read the session playlist, never to read or store anything from other playlists.
+    - *Developer Policy check (2026-12-17):* §I.1.1 says "Only request and process the data that is needed to operate your SDA" (S16); S42 says to request only the scopes the app needs. Our justification: the scope is needed to read the session playlist past 100 items before every app edit and after a lost create response, and it must be granted up front because any participant can become host; its data is used only for those reads and nothing from other playlists is kept (notes §4.1).
+11. **Derived points in §5:** kept, except the ones changed or added on 2026-12-17 (marked there).
+12. **The host's manual edits win** (§8.2). **Storage and the stateless principle** (§8.3). **Track sources for a host-added track** shows only the label "Added by the host" instead of the two groups; wording and design in stage 4 (requirements FR-SRC-08).
+
+### 8.2 The host's manual edits, pinned tracks and hole filling
+
+If the host adds, moves or deletes tracks in the Spotify app, the app never undoes it. The build rules (§4.6 duration rule, SR-RECALC-04 artist rule, SR-PLAY-01 no duplicates) apply only to tracks the app chooses.
+
+**Pinned tracks.**
+- A track the host added or moved is **pinned**. Pins are per session.
+- Positions count from the start of the playlist, played tracks included (Spotify's own indexing).
+- Pins are stored by **which track**, and the pinned position is taken from the real playlist at every read, never computed by shifting numbers. Reason: the server sees host edits only at a read, possibly several at once, in an unknown order. *Rejected:* updating stored indices arithmetically after each edit.
+- A track the server never added in this session is host-added: it joins the plan at its position with its duration, which keeps the clock right. The server keeps a per-session list of the tracks it added.
+- "Moved" is detected by **relative order, not by index**: the fewest tracks whose order changed (the tracks outside the longest increasing subsequence), so a delete that shifts later tracks up doesn't mark them as moved.
+- A track the host deleted never returns in this session (a per-session blocked list). Its old slot is not locked.
+- Moving a pinned track again simply gives it its new position at the next read.
+
+**Recalculation with pins ("hole filling").**
+1. Find the holes: upcoming positions (after the playing track) that are not pinned.
+2. Time to fill = remaining time minus the durations of upcoming pinned tracks, under §4.6 (overrun up to `MAX_OVERRUN_MINUTES`).
+3. Build queue B for that time with the normal rules.
+4. Put B's tracks into the holes in order: the first B track into the first hole, and so on. B tracks left after the last hole go after the last pinned track.
+5. If B is too short to fill the holes before a pinned track, the remaining holes close and the pinned tracks move up, keeping their order among themselves. A pinned track is never deleted and never moves later.
+6. Old tracks in holes that weren't chosen again are removed (after adding, §8.1 item 9).
+
+*Example:* `1 2 3 4` with 1 and 3 pinned, B = `[x, y, z]` → `1 x 3 y z`.
+*Accepted costs:* a pinned track plays at the same position, not at the same time; the app's rules aren't checked across a pinned track's boundaries.
+*Rejected:* "freeze everything up to the last host edit" (locks most of the playlist, so votes lose their effect); "move all pinned tracks to the front at each recalculation" (the host puts "Happy Birthday" at position 20 for the end of the evening, and the next recalculation plays it now; it also undoes a host's "later" move and delays the effect of new votes).
+
+**Detecting host edits.**
+- A button **"I changed something in the queue"**, visible throughout playback. Tapping it queues a job that reads the playlist, compares it with the session track table, records the manual edits (what changed, tap time), and updates the plan and the clock.
+- Safety net: the read before every app edit records manual edits too, so a forgotten tap never loses them (only the display lags).
+- No automatic read when the host returns to the app (a possible post-MVP idea). Reads happen only before an app edit or on the button, to avoid wasted Spotify calls.
+
+**App edits** (referenced from requirements SR-PLAY-08):
+
+| Operation | When | Read before? |
+|---|---|---|
+| Start playing | host, once | No (the playlist is new) |
+| Recalculation | "Done voting", right after Start playing with pending changes, every host transfer | Yes |
+| Extend | host | Yes |
+| Host transfer | transfer, take over, the host leaves or disconnects | Yes (read the old playlist so the host's edits carry over) |
+| Repair | after a failed edit | Already starts with a read |
+
+Not app edits (they never cause a read): votes before "Done voting", opening screens, "Now playing" and the clock, End session (it changes the name and public/private, not tracks).
+
+### 8.3 Storage and the stateless principle
+
+- Session track state lives in the database, never in Edge Function memory: one row per session track (session, track URI, position, pinned, added by server; plus `duration_ms` for ADR 0002's clock) and a separate blocked-tracks table. Positions are rewritten from the real playlist at every read, in one transaction. All of it is deleted when the session ends. Tracks are identified by URI only; no track names are stored. The fields go to ADR 0006 (§6.4).
+- *Reasons:* Edge Functions are stateless (an invocation lives seconds, may stop at any time, and several may run in parallel with separate memory), while a session lasts an hour or more across hundreds of invocations; playlists are small, so rewriting O(n) rows is negligible next to the Spotify call; `ORDER BY position` is the standard approach.
+- *Rejected:* an in-memory `LinkedHashMap` (memory doesn't survive between invocations or across parallel ones; fine as a helper inside one invocation); a linked list in the database (recursive queries, and one bad row breaks the chain).
+- A general principle is added to `architecture-principles.md` (§2 and the §6 checklist): **the server side is stateless**; any state that must outlive one invocation lives in Postgres, and memory is used only within one invocation. ADR 0004's flag table and this ADR are its examples. One line about it goes into the README when the README is written (roadmap input, definition §13).
+
+**Applied in this PR:** `requirements.md` (SR-CONC-01, SR-PLAY-06, new SR-PLAY-08…10, SR-RECALC-06, FR-PLAY-04, FR-ACC-02, new FR-SRC-08, SR-DATA-01, §5, §11); `spotify-api-notes.md` (§1.6, §1.8, §1.9 probe test (g), §4.1, §5 items 15 and 17); `research/spotify-client-review.md` §3; ADR 0001 (a dated amendment note on scopes); `project-definition.md` (§14 items 6, 8, 20; §13 roadmap inputs); `architecture-principles.md` (§2 stateless principle, §5, §6 checklist).
 
 ## 9. Consequences
 
-*For the options as recommended.*
+*For the options as decided (questions 10 and 11 open).*
 
-- **Positive:** one writer per session, so extensions and recalculations can't overwrite each other and nothing runs twice (SR-CONC-01); every event's database writes are all-or-nothing, so the anchor always matches the state (ADR 0002); a failing edit is repaired within seconds or clearly marked; no new dependency.
-- **Negative:** a job table, a sweeper function and about ten small SQL functions to write and test; operations on one session wait for each other; a crashed runner delays that session's playlist operations by up to about 3½ minutes (lease plus sweeper tick); the host's actions have a second return path (`StillWorking`).
-- **Follow-ups:** ADR 0006 (the fields in §6.4, RLS for jobs, deleting jobs at session end); ADR 0007 (pushing job results and `plan_version` changes; until then the app reads); time-based events (takeover deadline, the clock passing the end) need a trigger when nobody calls the server: the sweeper is a candidate, to be decided in ADR 0007 or 0008; definition §14 item 8 (`pg_cron` and `pg_net` on Free) before implementation; probe test (g) (PR 32), whose result settles §2.8 and goes into notes §1.9; stage 4 (the out-of-sync notice and the `StillWorking` state on host actions).
+- **Positive:** one writer per session, so extensions and recalculations can't overwrite each other and nothing runs twice (SR-CONC-01); every event's database writes are all-or-nothing, so the anchor always matches the state (ADR 0002); the upcoming part is never empty during an edit; the host's own edits are respected and survive recalculations; a failing edit repairs itself or gives the host a bounded way to retry; no new dependency.
+- **Negative:** a job table, a sweeper, the session track and blocked tables and about a dozen small SQL functions to write and test; one or more extra `GET` calls before every app edit; more Spotify calls when the order changes a lot (one reorder per block moved); a seventh scope that reads all of the user's private playlists, used only for the session playlist; operations on one session wait for each other; a crashed runner delays that session's playlist operations by up to about 3½ minutes; the host's actions have a second return path (`StillWorking`).
+- **Follow-ups:** questions 10 and 11 (and the probe tests they may need); ADR 0006 (the fields in §6.4, RLS for jobs and track tables, deleting them at session end); ADR 0007 (pushing job results and `plan_version` changes; until then the app reads); time-based events (takeover deadline, the clock passing the end) need a trigger when nobody calls the server: the sweeper is a candidate, to be decided in ADR 0007 or 0008; the privacy policy text for `playlist-read-private`; stage 4 (the out-of-sync notice, "Try again" with its wait, the "I changed something in the queue" button, "Added by the host", and the `StillWorking` state on host actions).
 
 ## 10. Principles applied
 
-- **SRP:** queueing (`SessionJobs`), running (`SessionRunner`), each operation (`JobHandler`s), playlist editing (`PlaylistEditor`), anchor rules (`ClockAnchorRules`) and event writes (`SessionEvents`) each have one reason to change.
-- **OCP:** a new operation is a new handler and job kind; the runner, lease and sweeper don't change.
+- **Stateless server** (new, principles §2): session track state, pins, blocked tracks, leases and repair timing live in Postgres; memory is used only within one invocation.
+- **SRP:** queueing (`SessionJobs`), running (`SessionRunner`), each operation (`JobHandler`s), playlist editing (`PlaylistEditor`), host-edit detection (`HostEditRecorder`), hole filling (`fillHoles`), repair timing (`RepairPolicy`), anchor rules (`ClockAnchorRules`) and event writes (`SessionEvents`) each have one reason to change.
+- **OCP:** a new operation is a new handler and job kind; the runner, lease and sweeper don't change (the button and the repair were added this way).
 - **DIP / Abstract Server:** handlers depend on `PlaylistEditor`, `SpotifyPlayback` and `SessionEvents` interfaces they own; Postgres, PostgREST and HTTP are details.
 - **LSP:** the fakes of `SessionJobs` and `PlaylistEditor` produce every listed result (including `Busy`, `NotOwner`, `StillOutOfSync`) and pass the same contract tests as the real implementations (principles §3.2).
 - **ADP:** `_shared/session` depends on `_shared/playlist` and `_shared/spotify` interfaces, never the other way.
@@ -443,4 +574,7 @@ stateDiagram-v2
 - **Coarse serialisation per session over finer locks:** an Extend may wait a few seconds behind a recalculation, in exchange for one simple rule that can't be got wrong (YAGNI on finer-grained locking until waiting shows up as a problem).
 - **A long lease over a renewed short one:** a rare crash blocks a session for up to 150 s, in exchange for making two runners impossible rather than unlikely.
 - **Our own small job table over `pgmq`:** a little more SQL to write, in exchange for per-session order without a second mechanism and nothing new to learn or operate.
-- **A bounded, immediate repair over persistence:** after 2 passes the playlist may stay wrong until the next change, in exchange for a hard cap on quota spent during a Spotify outage.
+- **A bounded repair with a server-enforced backoff over unlimited retries:** the playlist may stay wrong for a while during a long Spotify outage, in exchange for a hard cap on quota spent.
+- **More calls for a never-empty playlist:** insert-first can cost one reorder per block moved, in exchange for no silent gap and no deleting the host's tracks.
+- **Positions over times for pinned tracks:** a pinned track keeps its place, not its clock time, in exchange for a simple rule the host can predict.
+- **A wider scope for correctness:** `playlist-read-private` reads more than we need, in exchange for reading long session playlists fully; its use is limited by our own code and stated in the privacy policy.
