@@ -1,7 +1,7 @@
 # ADR 0006: Data model and RLS
 
 **Status:** Proposed (waiting for the project owner's decisions, CLAUDE.md rule 9). §8 is left empty for them.
-**Date:** 2026-12-17
+**Date:** 2026-12-17 (revised 2026-12-20 after the project owner's review: the grant plan, the grants for `my_session_id()`, the restore window, question 8, the wording of question 4)
 **Stage:** 3 (Architecture & data model), sixth ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-DATA-01…05, NFR-SEC-01…03, NFR-PRIV-01/02, FR-ACC-01…07, SR-TOKEN-01…03, SR-SPOT-01/02, FR-SES-01…08, SR-FETCH-01, SR-POOL-01, SR-LANG-01/02, FR-LANG-04/05, FR-VOTE-01/02, SR-START-01/02, FR-START-04, FR-REV-01/02, SR-PLAY-01…10, SR-RECALC-01…06, FR-HOST-01…08, SR-HOST-09, FR-EXT-01/02, SR-CONC-01, FR-END-01…03, SR-END-04, SR-LIFE-01…04, FR-MYPL-01/02, FR-SRC-01…08, SR-BUILD-42, NFR-SCALE-01, §2, §5; [`project-definition.md`](../project-definition.md) D11, D13, D15–D17, D19, D22–D25, §9, §13; [ADR 0002](0002-shared-clock-function.md) (anchor); [ADR 0003](0003-app-sign-in-method.md) §5, §8 items 5–6; [ADR 0004](0004-server-side-spotify-connection.md) §5, §6.3, §8; [ADR 0005](0005-session-concurrency.md) §5, §6.4, §8; [`architecture-principles.md`](../architecture-principles.md) §2, §3, §6, §8; CLAUDE.md rules 1, 2, 3, 10.
 
@@ -17,6 +17,7 @@ Decision 10 on ADR 0004 put the data model and RLS here, collecting the fields A
 2. **Which rows are deleted when:** session end, Disconnect, Delete account, the cleanup job (§6.6).
 3. **RLS policies for every table** (NFR-SEC-03), and **which role writes what**: the app (Supabase role `authenticated`) or the Edge Functions with the secret key (role `service_role`) (§6.7).
 4. Two gaps found in ADR 0005: where the host's manual edits are recorded (question 6), and the stale "pending question 11" wording on `create_marker` (fixed in this PR, §4.1).
+5. *(2026-12-20)* A gap found in review: how the host still gets the End job's message (SR-LIFE-02) once the session is deleted (question 8).
 
 Not covered (written as inputs for those ADRs, §9): what Realtime pushes and on which channels (ADR 0007); folder layout, repositories in code and DI (ADR 0008); RLS tests and CI (ADR 0009). The trigger for time-based events (the takeover countdown, the clock passing the end) also stays where ADR 0005 §9 put it; this ADR only stores the fields they need.
 
@@ -42,12 +43,14 @@ All read on Supabase's own documentation on 2026-12-17.
 | Views bypass RLS by default (they run as their creator); with `security_invoker = true` (Postgres 15+) they obey the underlying tables' policies. | [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security) |
 | **Secret keys** (`sb_secret_…`) give "full access to your project's data, bypassing Row Level Security": they act as the `service_role` role, which has the `BYPASSRLS` attribute. Only for backend components such as Edge Functions. The publishable key with a signed-in user maps to the role `authenticated`. | [API keys](https://supabase.com/docs/guides/getting-started/api-keys) |
 | **Grants and RLS are two layers:** grants decide whether a role reaches a table or function through the Data API at all, RLS decides which rows. RLS does **not** apply to functions; access to a function is controlled by `EXECUTE` grants. On existing projects, new tables and functions in `public` are **automatically granted** to `anon`, `authenticated` and `service_role`; Supabase is moving the default to revoke, and an existing project can opt in with `alter default privileges … revoke …`. A dedicated schema can be exposed instead of `public`. | [Securing your API](https://supabase.com/docs/guides/api/securing-your-api) |
+| *(Read again 2026-12-20.)* **New functions are executable by `PUBLIC`** (every role) through a Postgres-wide default, and a revoke limited to one schema can't remove it: the page's revoke of `EXECUTE` from `PUBLIC` is global (`alter default privileges for role postgres revoke execute on functions from public`, with no `in schema`). That global revoke also covers functions `postgres` creates in other schemas, such as helpers that RLS policies call, so each of those needs an explicit `EXECUTE` grant to the roles that call it, or the policies fail. The page's three other default-privilege revokes (tables, sequences, functions) are scoped to `public` and revoke from `anon`, `authenticated` **and** `service_role`, so even `service_role` then needs explicit grants. The Data API settings have an **"Automatically expose new tables"** switch; turned off, new tables don't get the Data API's privileges (existing tables keep theirs). | [Securing your API](https://supabase.com/docs/guides/api/securing-your-api) |
+| Supabase's Security Advisor lint 0029: a `security definer` function in `public` that `authenticated` can execute is callable by any signed-in user at `/rest/v1/rpc/<name>`; with open sign-up that means anyone. The fix is to revoke `EXECUTE` from `authenticated`, `anon` **and `public`** ("because Postgres' default-grant lives there"). | [Advisor lint 0029](https://supabase.com/docs/guides/observability/advisors?queryGroups=lint&lint=0029_authenticated_security_definer_function_executable) |
 | The Data API reaches only schemas listed as "Exposed schemas"; a schema not on that list (such as a `private` schema) "cannot be accessed over the API". | [Using custom schemas](https://supabase.com/docs/guides/api/using-custom-schemas), [Securing your API](https://supabase.com/docs/guides/api/securing-your-api) (rate-limit example) |
 | The `auth` schema is not exposed. Own user tables should reference `auth.users` with `on delete cascade`, and reference only its primary key. A trigger on `auth.users` that fails blocks sign-ups. Deleting an auth user doesn't sign them out: their JWT stays valid until it expires. | [User management](https://supabase.com/docs/guides/auth/managing-user-data) |
 | Column-level privileges exist but are "an advanced feature" Supabase does not recommend for most users; a role restricted that way can't use `select *`. | [Column level security](https://supabase.com/docs/guides/database/postgres/column-level-security) |
 | Realtime Postgres Changes: "RLS policies are not applied to `DELETE` statements"; with RLS on and `replica identity full`, the old record carries only the primary key. (Input for ADR 0007.) | [Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes) |
 | Free plan: the database goes **read-only** when the database size exceeds **500 MB**. | [Database size](https://supabase.com/docs/guides/platform/database-size) |
-| Free plan projects are **paused** after low "user database activity" over 7 days ("a few user requests to the database each day" is typically enough); a warning email comes about a week before; a paused project can be resumed from the Dashboard for up to 90 days. The page doesn't say whether scheduled jobs count as activity. | [Project pausing](https://supabase.com/docs/guides/platform/free-project-pausing) |
+| Free plan projects are **paused** after low "user database activity" over 7 days ("a few user requests to the database each day" is typically enough); a warning email comes about a week before. *(Corrected 2026-12-20:)* a paused project can be restored from the Dashboard for up to **1 year** (the page's text; only the heading's link anchor still says "90-day"). The page doesn't say whether scheduled jobs count as activity. | [Project pausing](https://supabase.com/docs/guides/platform/free-project-pausing) |
 | Already checked in ADR 0005 §1.4 and used here: one `rpc()` call is one transaction; `security definer` functions must set `search_path` (recommended `''`); Supabase Cron runs jobs from every second to yearly. | ADR 0005 §1.4 |
 
 **Key consequence.** Because the Edge Functions use the secret key, **RLS never protects anything the Edge Functions do.** RLS is the wall between the app and the database; the Edge Functions' own checks (the JWT user from `requireUser`, membership checks inside the SQL functions) are the wall between one user and another for everything they write. The design below keeps the first wall as simple as possible so it is easy to verify.
@@ -56,7 +59,7 @@ All read on Supabase's own documentation on 2026-12-17.
 
 ## 2. Options
 
-Seven questions are open; §5 asks them. This section explains the three structural ones in more depth.
+Eight questions are open; §5 asks them. This section explains the three structural ones in more depth.
 
 ### 2.1 Where the server-only tables live
 
@@ -99,10 +102,11 @@ Some tables must never be read by the app: the token record, OAuth states, the a
 1. **Server-only tables in a `private` schema** (§2.1 B), reached only through SQL functions executable by `service_role`.
 2. **The app only reads; all writes through Edge Functions** (§2.2 A). RLS on every table, `SELECT` policies only.
 3. **Votes and language selections are written when the participant taps "Done voting"**, all at once.
-4. **A track counts for its first-listed artist only**, and only that artist is stored.
+4. **A track counts for the artist listed first in Spotify's response**, whatever that artist's role, and only that artist is stored.
 5. **"My playlists" stores the name, date and participant count** at session end.
 6. **The host's manual edits are recorded in the job's result** (counts per kind and the tap time), with their effect in the session track and blocked-track tables; no separate history table.
 7. **Join code: 6 characters from an unambiguous 30-character alphabet**, generated by the server, unique among live sessions.
+8. **The End job's message for the host goes into a small per-user outcome row** (`pub.session_outcomes`) that outlives the session; the app reads it and the server deletes it once shown.
 
 ---
 
@@ -113,7 +117,7 @@ Some tables must never be read by the app: the token record, OAuth states, the a
 - **In this PR, already (not waiting for decisions):**
   - ADR 0005 §6.4: `create_marker` no longer says "pending question 11" (question 11 closed 2026-12-17 by probe test (h), §8.1 item 14).
   - `project-definition.md` §13 "Work breakdown" row: roadmap input that the Supabase Free project pauses after 7 days of low user database activity; check that it is active before an interview or demo, and don't rely on the `pg_cron` sweeper to keep it awake (the project owner's input, §1.3).
-- **After the decisions, in this PR:** `requirements.md` NFR-SEC-03 (the write path and the `private` schema in one line), FR-VOTE-02 (when votes are stored), SR-DATA-01 (the tables in this ADR's names), SR-DATA-03 (the cleanup steps' exact conditions, §6.6), FR-MYPL-01 (what is stored), SR-PLAY-10 (where manual edits are recorded), §4 or a new SR-BUILD line (which artist a track counts for); `project-definition.md` D24 and §13 (the "My playlists" row resolved), §9 (retention table in the new names); `architecture-principles.md` §6 checklist (one line: no write policy for `authenticated`, no server-only table in `public`).
+- **After the decisions, in this PR:** `requirements.md` NFR-SEC-03 (the write path and the `private` schema in one line), FR-VOTE-02 (when votes are stored), SR-DATA-01 (the tables in this ADR's names), SR-DATA-03 (the cleanup steps' exact conditions, §6.6), FR-MYPL-01 (what is stored), SR-LIFE-02 (where the host's message is kept until shown, question 8), SR-PLAY-10 (where manual edits are recorded), §4 or a new SR-BUILD line (which artist a track counts for); `project-definition.md` D24 and §13 (the "My playlists" row resolved), §9 (retention table in the new names); `architecture-principles.md` §6 checklist (one line: no write policy for `authenticated`, no server-only table in `public`).
 - No code, no migration. The migration is written in the implementation stage and needs the project owner's approval as a schema change (project rules).
 
 ### 4.2 With the other options
@@ -125,6 +129,7 @@ Some tables must never be read by the app: the token record, OAuth states, the a
 - **Question 4 B:** a `catalog_track_artists` table (track, artist, position) instead of one artist column, and the build rules must say how a track with two voted artists is counted (§5).
 - **Question 5 B or C:** `saved_playlists` loses `name` (and with B also `ended_on` and `participant_count`); the "My playlists" screen calls Spotify once per entry.
 - **Question 6 B:** a `host_edits` table (§5) and its deletion with the session.
+- **Question 8 B:** no outcome table; ADR 0007 must deliver the End result while the host's app is connected. **C:** sessions get an `ended` state and stay as a small row until a cleanup step deletes them (D16 gains a step). **D:** no table; SR-LIFE-02 changes so the message is shown only when End answers directly.
 
 ---
 
@@ -156,9 +161,9 @@ Each question first checks the ADRs' §8, the requirements and the definition's 
 
 4. **Which artist a track counts for.**
    - **The problem.** A Spotify track can list several artists. The requirements speak of "the artist" of a track everywhere (the shared artist list, votes "for an artist", weight and slots per artist, SR-BUILD-31; no artist twice in a row, SR-BUILD-80; "Voted for this artist" in Track sources), but no decision says which artist that is when there are several. The data model has to store either one artist or all of them. *What is new (rule 10):* no earlier decision mentions tracks with more than one artist.
-   - **A. The first-listed artist only (recommended).** Only that artist's URI and name are stored with the track. Pros: every rule above stays as written; one column; stores less Spotify data (Policy §I.1.1, "only request and process the data that is needed"). Cons: a featured artist who appears only on other people's tracks is not in the shared artist list and can't be voted for.
+   - **A. The artist listed first in the API response, whatever its role (recommended).** Only that artist's URI and name are stored with the track. Spotify's reference describes the track's `artists` field only as the artists who performed the track; it doesn't say that the first one is the main artist, or that the order means anything (CLAUDE.md rule 4: we don't imply it). So "first" is simply the order the response gives, which is **undocumented and accepted as is**: if Spotify lists a featured artist first, the track counts for that artist. Pros: every rule above stays as written; one column; deterministic; stores less Spotify data (Policy §I.1.1, "only request and process the data that is needed"). Cons: an artist who is never listed first on anyone's tracks is not in the shared artist list and can't be voted for; which artist that is depends on an order Spotify doesn't document.
    - **B. Every listed artist.** A track belongs to all its artists. Pros: featured artists can be voted for. Cons: a track can fill a slot for two artists, so slot allocation (SR-BUILD-30/31), "no artist twice in a row" and Track sources all need a new rule; an extra table.
-   - **Example.** A track lists "Artist A" and then "Artist B". Dana voted for Artist A, Noa for Artist B. With A, the track is one of Artist A's candidates, and in Track sources "Voted for this artist" shows Dana only. With B, it is a candidate for both artists' slots; whether it uses one slot or two, and whether the next track may be by Artist B, needs a rule.
+   - **Example.** A track's response lists "Artist A" and then "Artist B". Dana voted for Artist A, Noa for Artist B. With A, the track is one of Artist A's candidates (because A comes first in the response, not because A is known to be the main artist), and in Track sources "Voted for this artist" shows Dana only. With B, it is a candidate for both artists' slots; whether it uses one slot or two, and whether the next track may be by Artist B, needs a rule.
    - **Recommendation: A.** If B is chosen, the build rules for it are a requirements change, written before this ADR is accepted.
    - **The question:** A or B?
 
@@ -188,12 +193,22 @@ Each question first checks the ADRs' §8, the requirements and the definition's 
    - **Recommendation: A.** The exact presentation (groups of three, QR style) is stage 4.
    - **The question:** A, B or C?
 
+8. **The End job's message after `StillWorking`** *(added 2026-12-20 from the project owner's review)*.
+   - **The problem.** SR-LIFE-02 says that if the playlist can't be made public at session end, the host sees "We couldn't make the playlist public. You can do it in the Spotify app." The End job knows the outcome, but in this ADR the session row and its job rows are deleted in the same transaction (§6.6). If the host's End call returned `StillWorking` (ADR 0005 §8.1 item 4: it waited 25 s behind another job), the app later finds the session gone and can never read the result. Ends the host didn't wait for have the same gap: a lone host leaving (FR-HOST-07) and the cleanup job's 12-hour end (SR-END-04) also apply the toggle (SR-LIFE-04) with nobody waiting. So a requirement is not met. *What is new (rule 10):* ADR 0005 decided `StillWorking` and that End is a job; neither looked at where a result goes once its session is deleted.
+   - **A. A small per-user outcome row (recommended).** `pub.session_outcomes`: `user_id` (PK, FK `auth.users` cascade), `result_code` (`public_failed`, plus `saved` / `removed` if stage 4 wants a confirmation), `ended_on`, `created_at`. The End job writes it for the host, in the same transaction that deletes the session (`record_ended`). The app reads its own row (RLS: own row only) whenever it finds that its session is gone and on start; an Edge Function deletes the row once the app has shown the message. A newer end replaces the row (one per user); Delete account removes it by cascade. Pros: works for every end, including the ones nobody waited for; doesn't depend on ADR 0007; holds a code and a date, no Spotify data and nothing about other participants; no cleanup step (D16 unchanged). Cons: one more table and one more Edge Function call; a host who never opens the app again keeps a one-line row until their next session ends or they delete their account.
+   - **B. Delivery through Realtime only (an input for ADR 0007).** The End job's result is pushed to the host's app. Pros: no table. Cons: only reaches an app that is connected at that moment, so a closed app or a locked phone misses it, which is the common case for the 12-hour end; depends on an ADR not written yet.
+   - **C. Keep the ended session as a small tombstone.** The session row stays with state `ended` and the End result until a cleanup step deletes it after a fixed time (for example 24 hours). Pros: the app keeps reading the same row it already knows. Cons: SR-DATA-01 says the session's data is deleted at session end, so the tombstone must be trimmed to a few columns, and D16 gains a third cleanup step; every policy must also handle `ended`.
+   - **D. Keep the current behaviour and change SR-LIFE-02.** The message is shown only when End answers within 25 s; otherwise the outcome is only logged. Pros: nothing to build. Cons: the host may believe the playlist is public when it isn't, so friends' "My playlists" links don't work for them (D24), and nobody knows why.
+   - **Example.** In the §2.3 session, Dana taps End while a recalculation is running. After 25 s her app shows "Still working". The End job runs 10 s later: the `PUT` with `public: true` succeeds, but the `GET` still shows not public, the retried `PUT` and `GET` too, so SR-LIFE-02's message applies. `record_ended` writes the "My playlists" entry, writes Dana's outcome row with `public_failed`, and deletes the session. Dana's app finds the session gone, reads her outcome row, shows the message and calls the function that deletes the row. With D, she would see only that the session ended.
+   - **Recommendation: A.** It is the only option that also covers the ends nobody waited for, and it keeps SR-LIFE-02 as written.
+   - **The question:** A, B, C or D?
+
 **Points I derived myself, for your review (one line each):**
 
 - Every table has RLS enabled, including the `private` ones (no policies there), so NFR-SEC-03 holds literally.
-- The project opts in to Supabase's "revoke default grants" for `public` (§1.3), so a new table or function is reachable by nobody until a migration grants it; each migration grants exactly what §6.7 lists.
+- *(Revised 2026-12-20; the exact plan is §6.8.)* Nothing is executable or readable by default: "Automatically expose new tables" is turned off in the Data API settings; `alter default privileges for role postgres revoke execute on functions from public` runs **globally** (not `in schema`), because Postgres grants `EXECUTE` on every new function to `PUBLIC` and a schema-limited revoke can't remove that; the `public`-scoped revokes remove tables, sequences and functions from `anon`, `authenticated` and `service_role`; and every migration that creates a function also revokes it explicitly from `public`, `anon` and `authenticated` and grants `EXECUTE` to `service_role` only. Without this, any signed-in user could call `rpc('disconnect', {user: <someone else's id>})`, since the write functions take the user ID as a parameter.
 - The app reads only through `SELECT` policies written `TO authenticated` with `(select auth.uid())` or `(select private.my_session_id())`, and every column they filter on is indexed (§1.3).
-- `private.my_session_id()` (`security definer`, `search_path = ''`, in the unexposed schema) returns the one session the caller is an active participant of, or nothing; since a user is in at most one active session (FR-SES-05), every session policy compares with one value.
+- `private.my_session_id()` (`security definer`, `search_path = ''`, in the unexposed schema) returns the one session the caller is an active participant of, or nothing; since a user is in at most one active session (FR-SES-05), every session policy compares with one value. It is the one function `authenticated` may execute, with `USAGE` on schema `private` (§6.8).
 - A participant who left (FR-SES-07) or disconnected no longer reads the session; they rejoin to see it again (FR-ACC-03).
 - A participant row keeps a copy of the display name taken when they join; a later profile rename shows in sessions joined afterwards. Reason: co-participants never need to read anyone's profile row.
 - Votes and language selections point to the participant row, not the user, so on Delete account the participant row keeps its votes with `user_id` and `display_name` emptied, which is exactly "a former participant" (FR-SRC-06); those votes keep counting like a leaver's (D19).
@@ -207,7 +222,7 @@ Each question first checks the ADRs' §8, the requirements and the definition's 
 - In `review`, the session track table holds the draft (positions 0…n−1, no playlist yet); Start playing creates the playlist from it.
 - The build seed isn't stored: Rebuild draws a new one, and nothing needs to replay an old build (YAGNI).
 - New fields not in ADRs 0003–0005, each needed by a requirement: `updates_paused_since` on the session (§2.4, FR-HOST-08 banner); `takeover_requested_by` / `takeover_requested_at` on the session and `takeover_blocked_until` on the participant (FR-HOST-03/04); `draft_built_at` (FR-REV-02); `build_notice` (the group messages of SR-BUILD-61/62); `pool_fetched_at` (SR-POOL-01); `last_participated_at` on the token record (D15's 30 days); the previous host's saved playlist on the session's private part (SR-LIFE-02: "else the previous host's saved playlist").
-- The session row is deleted at session end (no `ended` row is kept); a missing session means "ended". **Cost:** a host whose End call returned `StillWorking` doesn't see the End job's result message (for example SR-LIFE-02's "couldn't make it public"); the outcome is still logged.
+- The session row is deleted at session end (no `ended` row is kept); a missing session means "ended". *(2026-12-20: the earlier "cost" here, the host missing the End message after `StillWorking`, is now question 8.)*
 - The End job writes the "My playlists" entry and its members, then deletes the session in one SQL function (one transaction), so an entry never exists without its session having ended.
 - Server-only parts of the session (runner lease, `create_marker`, repair timing, the previous host's saved playlist) are in a 1:1 private table, so the app can read the session row with `select *` and see nothing it doesn't need, without column privileges (§1.3).
 - At most one pending `repair` job per session (like recalculations): the automatic repair and a host tap can't queue two passes.
@@ -300,6 +315,12 @@ Writes stay on the gateways of ADRs 0003–0005 (`SessionActionsGateway` and fri
 | `pub.saved_playlists` | `id uuid`, `spotify_playlist_id text`, `owner_user_id uuid`, `name text`, `ended_on date`, `participant_count smallint`, `created_at` | PK `id`; FK owner → `auth.users` **cascade** (D24: gone for everyone) |
 | `pub.saved_playlist_members` | `saved_playlist_id`, `user_id` | PK both; FK entry cascade; FK `auth.users` cascade |
 
+**Session outcomes** *(question 8, as recommended)*
+
+| Table | Columns | Keys and rules |
+|---|---|---|
+| `pub.session_outcomes` | `user_id uuid`, `result_code text` (`public_failed`; `saved` / `removed` only if stage 4 wants them), `ended_on date`, `created_at` | PK `user_id` (one per user, replaced by a newer end); FK `auth.users` cascade |
+
 **Not stored anywhere:** the language bucket (SR-LANG-01), the ranking score and artist intensity (SR-BUILD-42), the build seed, the shared artist list, the Google email beyond `auth.users` (Supabase Auth keeps it), any playlist image URL (FR-NOW-01), any Spotify response body.
 
 ### 6.5 Indexes (beyond primary keys and unique constraints)
@@ -320,7 +341,7 @@ Writes stay on the gateways of ADRs 0003–0005 (`SessionActionsGateway` and fri
 
 | Event | What happens | How |
 |---|---|---|
-| **Session end** (End job: host's End, lone host leaving, cleanup step 1) | After the save toggle is applied in Spotify (SR-LIFE-04): if a playlist was saved (this host's, else `prev_saved_…`), one `saved_playlists` row plus a member row for each participant with a `user_id` whose `left_reason` isn't `disconnected`. Then the session row is deleted. | One SQL function (`record_ended`), fenced by the job ID (ADR 0005 §8.1 item 6). The delete **cascades** to the runtime row, participants, votes, language selections, catalog, pool entries and signals, session tracks, blocked tracks and jobs: everything in SR-DATA-01. |
+| **Session end** (End job: host's End, lone host leaving, cleanup step 1) | After the save toggle is applied in Spotify (SR-LIFE-04): if a playlist was saved (this host's, else `prev_saved_…`), one `saved_playlists` row plus a member row for each participant with a `user_id` whose `left_reason` isn't `disconnected`. Then, with question 8 A, the host's outcome row (replaced if one exists). Then the session row is deleted. | One SQL function (`record_ended`), fenced by the job ID (ADR 0005 §8.1 item 6). The delete **cascades** to the runtime row, participants, votes, language selections, catalog, pool entries and signals, session tracks, blocked tracks and jobs: everything in SR-DATA-01. |
 | **Leave** (FR-SES-07) | `left_at`, `left_reason = 'left'`. Nothing deleted (D19). | Edge Function → SQL function. |
 | **Disconnect Spotify** (FR-ACC-03, SR-DATA-02) | Token row deleted. If in an active session: `left_at`, `left_reason = 'disconnected'`; their pool entries (and signals, by cascade) deleted; catalog rows nothing else uses deleted; votes and language selections kept (FR-SRC-05). Their "My playlists" member rows deleted; playlists they own deleted for everyone (D24); a `prev_saved_…` they own cleared. Their OAuth state and 403 events deleted. A host first transfers or, alone, ends the session (FR-HOST-02, -07). | One SQL function (one transaction), so it is immediate and synchronous; never waits for a refresh (ADR 0004 §8 item 3). |
 | **Delete account** (FR-ACC-04, D17) | The Disconnect steps; then the participant row's `user_id` and `display_name` emptied ("a former participant", FR-SRC-06); then the auth user is deleted with the secret key. | SQL function, then Supabase's admin delete. **Cascades** from `auth.users`: profile, token row, OAuth state, 403 events, member rows, owned saved playlists; `set null` on the participant row. |
@@ -344,9 +365,43 @@ All policies are `TO authenticated`; `anon` gets nothing anywhere. "Mine" = `ses
 | `pub.catalog_tracks`, `pub.pool_entries`, `pub.session_tracks`, `pub.session_jobs` | mine | none | Edge Functions |
 | `pub.saved_playlists` | `id in (select saved_playlist_id from saved_playlist_members where user_id = (select auth.uid()))` | none | Edge Functions (End job) |
 | `pub.saved_playlist_members` | own rows only (nobody sees who else participated, D24) | none | Edge Functions |
+| `pub.session_outcomes` | own row only | none | Edge Functions (End job writes it; deleted once shown) |
 | every `priv.` table | no grant, no policy, schema not exposed | none | Edge Functions through SQL functions |
 
-`EXECUTE` on every SQL function goes to `service_role` only, except `private.my_session_id()`, which `authenticated` needs inside its own policies.
+`EXECUTE` on every SQL function goes to `service_role` only, except `private.my_session_id()`, which `authenticated` needs inside its own policies (§6.8).
+
+### 6.8 The grant plan *(added 2026-12-20)*
+
+RLS only filters rows of tables a role can already reach; who can reach a table or call a function at all is decided by grants (§1.3). The plan, in the order the first migration applies it:
+
+1. **Dashboard, once:** turn off "Automatically expose new tables" in the Data API settings, before any table exists. Recorded as a roadmap setup step.
+2. **Defaults, in the first migration:**
+   ```sql
+   -- Postgres-wide: no new function is executable by PUBLIC. Not "in schema": a
+   -- schema-limited revoke can't remove the global PUBLIC default.
+   alter default privileges for role postgres revoke execute on functions from public;
+   -- Supabase's automatic grants in public, removed for all three API roles.
+   alter default privileges for role postgres in schema public
+     revoke all on tables from anon, authenticated, service_role;
+   alter default privileges for role postgres in schema public
+     revoke all on sequences from anon, authenticated, service_role;
+   alter default privileges for role postgres in schema public
+     revoke all on functions from anon, authenticated, service_role;
+   ```
+3. **Every function, explicitly** (in the migration that creates it, even though the defaults already cover it, so the intent is visible and a function created before step 2 can't slip through):
+   ```sql
+   revoke all on function public.disconnect(uuid) from public, anon, authenticated;
+   grant execute on function public.disconnect(uuid) to service_role;
+   ```
+   The write functions are `security invoker`, run by `service_role`, so they don't escalate anyone's privileges; even so, only `service_role` may call them.
+4. **Tables:** `grant select` on the `pub.` tables of §6.7 to `authenticated` only; `grant select, insert, update, delete` on the `pub.` tables to `service_role`; `anon` gets nothing. For `private`: `grant usage on schema private to service_role` and the table privileges the SQL functions need, to `service_role` only.
+5. **The RLS helper**, the only exception for `authenticated`:
+   ```sql
+   grant usage on schema private to authenticated;
+   grant execute on function private.my_session_id() to authenticated;
+   ```
+   Both are needed: a policy runs with the caller's privileges, so `authenticated` must be able to look up the schema (`USAGE`) and call the function (`EXECUTE`); step 2's global revoke removed `EXECUTE` from `PUBLIC`, so without the explicit grant every session policy would fail. **This doesn't expose `private` through the Data API:** what the API can route to is the "Exposed schemas" setting, not grants, and `private` isn't on that list, so there is no `/rest/v1/rpc/my_session_id` and no endpoint for any private table. `USAGE` on a schema gives no rights on its tables: `authenticated` has no table privileges in `private`, and the function returns only the caller's own session ID (it reads `auth.uid()`, takes no argument).
+6. **Checked by tests** (ADR 0009 inputs, §9) and by Supabase's Security Advisor before each release.
 
 ---
 
@@ -365,6 +420,7 @@ erDiagram
     AUTH_USERS |o--o{ SESSION_PARTICIPANTS : "is (set null on delete)"
     AUTH_USERS ||--o{ SAVED_PLAYLISTS : "owns"
     AUTH_USERS ||--o{ SAVED_PLAYLIST_MEMBERS : "sees"
+    AUTH_USERS ||--o| SESSION_OUTCOMES : "last end result"
     SAVED_PLAYLISTS ||--|{ SAVED_PLAYLIST_MEMBERS : "visible to"
     SESSIONS ||--|| PRIV_SESSION_RUNTIME : "runner and repair"
     SESSIONS ||--|{ SESSION_PARTICIPANTS : "has"
@@ -497,10 +553,10 @@ sequenceDiagram
 *For the options as recommended.*
 
 - **Positive:** every table has RLS; the app can only read, and only its own session, its own profile and its own "My playlists" entries; tokens, ranks, leases and markers can't be reached through the Data API even by a misconfigured grant; one SQL function per event keeps every delete immediate and all-or-nothing; one `delete` ends a session and removes everything SR-DATA-01 lists; a session's data is about 2,000 rows, so the Free plan's 500 MB is no concern.
-- **Negative:** about 16 tables and two schemas; every write costs an Edge Function call; authorization for writes is in our SQL functions and code, not in RLS, so it needs its own tests; the `private` schema needs a SQL function for every server read.
-- **Inputs for ADR 0007 (Realtime):** Realtime applies RLS to `INSERT` and `UPDATE` changes but not to `DELETE` events (§1.3), so a session's deletion should be pushed some other way, or the app should treat "row gone" as "ended"; `plan_version` and job rows are the natural change signals; `private` tables can't be subscribed to, so the app-wide flag (ADR 0004 §8 item 5) needs a public signal if it is pushed.
+- **Negative:** about 17 tables and two schemas; every write costs an Edge Function call; authorization for writes is in our SQL functions and code, not in RLS, so it needs its own tests; the `private` schema needs a SQL function for every server read.
+- **Inputs for ADR 0007 (Realtime):** Realtime applies RLS to `INSERT` and `UPDATE` changes but not to `DELETE` events (§1.3), so a session's deletion should be pushed some other way, or the app should treat "row gone" as "ended"; `plan_version` and job rows are the natural change signals; `private` tables can't be subscribed to, so the app-wide flag (ADR 0004 §8 item 5) needs a public signal if it is pushed. *(2026-12-20:)* With question 8 A, an insert into the host's own `session_outcomes` row is a natural push (own row, so RLS applies); with question 8 B, delivering the End result is ADR 0007's job.
 - **Inputs for ADR 0008 (code structure):** where the app gets the language buckets of its own pool without a second implementation (SR-LANG-02); the repositories of §6.1–§6.2 and how they are injected; whether the SQL lives in migrations only or also in generated types.
-- **Inputs for ADR 0009 (tests and CI):** RLS tests per table (a member, a non-member, a leaver, a signed-out caller), tests that no `private` table is reachable through the Data API, tests that each SQL write function refuses non-members, and the cascade tests for §6.6; where they run (principles §7 item 6).
+- **Inputs for ADR 0009 (tests and CI):** RLS tests per table (a member, a non-member, a leaver, a signed-out caller), tests that no `private` table is reachable through the Data API, tests that each SQL write function refuses non-members, and the cascade tests for §6.6; where they run (principles §7 item 6). *(2026-12-20:)* Also: a test that `authenticated` and `anon` can't call **any** write function (each gets a permission error, not a refused result); a test that **no** function in `public` or `private` is executable by `PUBLIC` (a catalog query over `pg_proc` access lists, so a new function without the explicit revoke fails CI); a test that `authenticated` can execute `private.my_session_id()` and nothing else in `private`.
 - **Follow-ups:** the privacy policy's retention text uses the table names in plain words (§9 of the definition); the roadmap's project-pausing check (§4.1).
 
 ## 10. Principles applied
