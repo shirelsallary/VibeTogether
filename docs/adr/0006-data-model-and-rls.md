@@ -1,7 +1,7 @@
 # ADR 0006: Data model and RLS
 
-**Status:** Proposed (waiting for the project owner's decisions, CLAUDE.md rule 9). §8 is left empty for them.
-**Date:** 2026-12-17 (revised 2026-12-20 after the project owner's review: the grant plan, the grants for `my_session_id()`, the restore window, question 8, the wording of question 4)
+**Status:** Accepted (decided by the project owner on 2026-12-21, CLAUDE.md rule 9). §8 records the decisions; §2–§5 are kept as they were proposed, so the reasoning stays visible.
+**Date:** 2026-12-17 (revised 2026-12-20 after the project owner's review: the grant plan, the grants for `my_session_id()`, the restore window, question 8, the wording of question 4; accepted 2026-12-21: §8 filled in, `participant_count` removed from "My playlists" (question 5), follow-ups of §4.1 applied)
 **Stage:** 3 (Architecture & data model), sixth ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-DATA-01…05, NFR-SEC-01…03, NFR-PRIV-01/02, FR-ACC-01…07, SR-TOKEN-01…03, SR-SPOT-01/02, FR-SES-01…08, SR-FETCH-01, SR-POOL-01, SR-LANG-01/02, FR-LANG-04/05, FR-VOTE-01/02, SR-START-01/02, FR-START-04, FR-REV-01/02, SR-PLAY-01…10, SR-RECALC-01…06, FR-HOST-01…08, SR-HOST-09, FR-EXT-01/02, SR-CONC-01, FR-END-01…03, SR-END-04, SR-LIFE-01…04, FR-MYPL-01/02, FR-SRC-01…08, SR-BUILD-42, NFR-SCALE-01, §2, §5; [`project-definition.md`](../project-definition.md) D11, D13, D15–D17, D19, D22–D25, §9, §13; [ADR 0002](0002-shared-clock-function.md) (anchor); [ADR 0003](0003-app-sign-in-method.md) §5, §8 items 5–6; [ADR 0004](0004-server-side-spotify-connection.md) §5, §6.3, §8; [ADR 0005](0005-session-concurrency.md) §5, §6.4, §8; [`architecture-principles.md`](../architecture-principles.md) §2, §3, §6, §8; CLAUDE.md rules 1, 2, 3, 10.
 
@@ -236,7 +236,7 @@ Each question first checks the ADRs' §8, the requirements and the definition's 
 
 ## 6. Interfaces, tables and policies assumed
 
-Shown for the recommended options. Working names; ADR 0008 and `docs/design.md` decide where the code lives.
+Shown for the options as decided (§8). Working names; ADR 0008 and `docs/design.md` decide where the code lives.
 
 ### 6.1 Server (Edge Functions, TypeScript)
 
@@ -287,7 +287,7 @@ Writes stay on the gateways of ADRs 0003–0005 (`SessionActionsGateway` and fri
 | Table | Columns | Keys and rules |
 |---|---|---|
 | `pub.sessions` | `id uuid`, `state text` (`collecting`, `review`, `playing`, `playback_blocked`, `finished_playback`), `join_code text`, `playlist_name text not null`, `save_playlist boolean`, `duration_minutes int` (≥ 15; Extend adds), `spotify_playlist_id text null`, `anchored_at_ms bigint null`, `anchor_position_ms bigint null`, `plan_version bigint`, `draft_built_at timestamptz null`, `build_notice text null` (`language_split_changed` / `thin_pool`), `out_of_sync_since timestamptz null`, `next_repair_allowed_at timestamptz null`, `updates_paused_since timestamptz null`, `takeover_requested_by uuid null`, `takeover_requested_at timestamptz null`, `last_activity_at timestamptz`, `created_at` | PK `id`; UQ `join_code`; FK `takeover_requested_by` → participant, set null; check: both anchor fields empty or both set |
-| `priv.session_runtime` (1:1) | `session_id uuid`, `runner_job_id uuid null`, `runner_lease_until timestamptz null`, `create_marker text`, `auto_repair_at timestamptz null`, `repair_backoff_s int` (60 doubling to 600), `prev_saved_playlist_id text null`, `prev_saved_owner uuid null`, `prev_saved_name text null`, `prev_saved_count smallint null` | PK/FK `session_id` cascade; FK `prev_saved_owner` → `auth.users` set null |
+| `priv.session_runtime` (1:1) | `session_id uuid`, `runner_job_id uuid null`, `runner_lease_until timestamptz null`, `create_marker text`, `auto_repair_at timestamptz null`, `repair_backoff_s int` (60 doubling to 600), `prev_saved_playlist_id text null`, `prev_saved_owner uuid null`, `prev_saved_name text null` | PK/FK `session_id` cascade; FK `prev_saved_owner` → `auth.users` set null |
 | `pub.session_participants` | `id uuid`, `session_id uuid`, `user_id uuid null`, `display_name text null`, `is_host boolean`, `joined_at`, `pool_fetched_at null`, `done_at null`, `left_at null`, `left_reason text null` (`left` / `disconnected`), `takeover_blocked_until null` | PK `id`; FK session cascade; FK `auth.users` **set null**; UQ (`session_id`, `user_id`); UQ `user_id` where `left_at is null` (one active session, FR-SES-05); UQ `session_id` where `is_host` (one host) |
 | `pub.votes` | `session_id`, `participant_id`, `artist_uri text` | PK (`participant_id`, `artist_uri`); FK participant cascade |
 | `pub.language_selections` | `session_id`, `participant_id`, `bucket text` (`hebrew`, `arabic`, `cyrillic`, `latin`, `other`) | PK (`participant_id`, `bucket`); FK participant cascade |
@@ -312,10 +312,10 @@ Writes stay on the gateways of ADRs 0003–0005 (`SessionActionsGateway` and fri
 
 | Table | Columns | Keys and rules |
 |---|---|---|
-| `pub.saved_playlists` | `id uuid`, `spotify_playlist_id text`, `owner_user_id uuid`, `name text`, `ended_on date`, `participant_count smallint`, `created_at` | PK `id`; FK owner → `auth.users` **cascade** (D24: gone for everyone) |
+| `pub.saved_playlists` | `id uuid`, `spotify_playlist_id text`, `owner_user_id uuid`, `name text`, `ended_on date`, `created_at` (no participant count, §8.1 item 5) | PK `id`; FK owner → `auth.users` **cascade** (D24: gone for everyone) |
 | `pub.saved_playlist_members` | `saved_playlist_id`, `user_id` | PK both; FK entry cascade; FK `auth.users` cascade |
 
-**Session outcomes** *(question 8, as recommended)*
+**Session outcomes** *(question 8, decided A)*
 
 | Table | Columns | Keys and rules |
 |---|---|---|
@@ -480,7 +480,6 @@ erDiagram
         uuid owner_user_id FK
         text name
         date ended_on
-        smallint participant_count
     }
 ```
 
@@ -537,6 +536,7 @@ sequenceDiagram
     R->>DB: record_ended(session, job, saved playlist or none)
     DB->>DB: check the runner is still this job
     DB->>DB: insert saved_playlists row and member rows, if saved
+    DB->>DB: insert or replace the host's session_outcomes row
     DB->>DB: delete the session row
     Note over DB: cascade deletes participants, votes, languages, catalog, pool, tracks, blocked, jobs, runtime
     DB-->>R: Recorded
@@ -546,11 +546,36 @@ sequenceDiagram
 
 ## 8. Decision
 
-*To be filled in by the project owner (CLAUDE.md rule 9).*
+*Decided by the project owner on 2026-12-21 (CLAUDE.md rule 9). §2–§5 are kept as they were proposed, so the reasoning stays visible; where a decision differs from the recommendation, this section wins.*
+
+### 8.1 Decisions
+
+1. **Server-only tables: B.** A `private` schema that the Data API can't reach (§2.1 B), with the grant plan of §6.8.
+2. **How the app writes: A.** The app only reads; every write goes through an Edge Function. RLS has `SELECT` policies only (§2.2 A, §6.7).
+3. **When votes and language selections are stored: A.** Only when "Done voting" is tapped, replacing the participant's rows in one transaction. Nothing unsubmitted goes to the database. **Input for stage 4 and ADR 0008:** choices that haven't been submitted yet are kept in local storage on the phone, so they survive the app being closed or killed by Android before the tap. This removes the first "Con" of option A in §5 (choices are no longer lost when the app closes); the server still can't see them.
+4. **Tracks with several artists: A.** A track counts for the artist listed first in Spotify's response, whatever its role. The order is undocumented and accepted as is. Only that artist is stored with the track (`catalog_tracks.artist_uri`). Recorded in requirements SR-BUILD-05.
+   - **Rejected option C** (suggested by the project owner): treat a combination of artists ("A + B") as its own category in the shared artist list. Rejected because collaboration tracks would almost never be played (few people vote for a combination, and a vote for Artist A would no longer reach A's collaborations); the shared list would grow with many one-track categories; and it would still need new rules ("A" then "A + B" in a row; whether [A, B] and [B, A] are the same).
+5. **"My playlists": A, stored at session end, but name and date only.** No participant count: `participant_count` is removed from `pub.saved_playlists` and from the tab, and `prev_saved_count` from `priv.session_runtime` (it only carried the count for the previous host's playlist). D24 and FR-MYPL-01 get a dated note: each entry shows the playlist name and date. The playlist description in Spotify does **not** change: it keeps "Created with VibeTogether · <date> · <N> participants" (D23, SR-LIFE-02 unchanged).
+6. **The host's manual edits: A.** The counts `{added, moved, deleted}` go in the job's result; the job's `created_at` is the tap time. No `host_edits` table. SR-PLAY-10 updated.
+7. **Join code: A.** 6 characters from the 30-character unambiguous alphabet (A–Z and 2–9, without O, I, L and S), generated by the server, unique among live sessions, plus a QR code that holds the same 6 characters (FR-SES-04). Presentation is stage 4.
+8. **The End result after `StillWorking`: A.** The per-user `pub.session_outcomes` row, written by `record_ended` in the same transaction that deletes the session, read by the app (own row only) and deleted by an Edge Function once shown. SR-LIFE-02 updated with where the message is kept until shown.
+9. **Derived points (§5): accepted as written.**
+
+### 8.2 Applied in this PR
+
+- **This ADR:** status Accepted; §6.4 and the §7.1 diagram without `participant_count` and `prev_saved_count`; §6 and §9 now describe the options as decided; §7.4 shows the outcome row; §11 says two values.
+- **[`requirements.md`](../requirements.md):** NFR-SEC-03, FR-SES-04, FR-VOTE-02, SR-PLAY-10, SR-LIFE-02, FR-MYPL-01, SR-DATA-01, SR-DATA-03, new SR-BUILD-05.
+- **[`project-definition.md`](../project-definition.md):** D24, §9 (retention table), §13 ("My playlists" row resolved, data model row, the UI/UX row's stage 4 reminders, a setup task on the "Work breakdown" row).
+- **[`architecture-principles.md`](../architecture-principles.md):** §6 checklist item 10.
+- **Earlier in this PR (not waiting for decisions):** ADR 0005 §6.4 `create_marker` wording; the definition §13 note on Free project pausing.
+
+### 8.3 Reminders for stage 4 (UI/UX)
+
+Recorded on the definition §13 UI/UX row: the join QR code (same 6 characters as the typed code); keeping unsubmitted votes and language selections in local storage on the phone (decision 3, with ADR 0008 for where the code lives); the screen or message that shows the End outcome from `pub.session_outcomes` (decision 8).
 
 ## 9. Consequences
 
-*For the options as recommended.*
+*For the options as decided (§8).*
 
 - **Positive:** every table has RLS; the app can only read, and only its own session, its own profile and its own "My playlists" entries; tokens, ranks, leases and markers can't be reached through the Data API even by a misconfigured grant; one SQL function per event keeps every delete immediate and all-or-nothing; one `delete` ends a session and removes everything SR-DATA-01 lists; a session's data is about 2,000 rows, so the Free plan's 500 MB is no concern.
 - **Negative:** about 17 tables and two schemas; every write costs an Edge Function call; authorization for writes is in our SQL functions and code, not in RLS, so it needs its own tests; the `private` schema needs a SQL function for every server read.
@@ -572,5 +597,5 @@ sequenceDiagram
 - **Two schemas for two walls** instead of one schema with RLS alone: a few more SQL functions, in exchange for server-only data that a single migration mistake can't expose.
 - **Read-only app** over direct writes: an Edge Function call per write, in exchange for one place where every write rule lives.
 - **Copies over joins:** the display name is copied to the participant row and `duration_ms` to the track row, in exchange for policies and reads that need no other user's profile and a clock that reads one table.
-- **Storing three small values for "My playlists"** over reading them live: a renamed playlist shows its old name, in exchange for a tab that needs no Spotify call and keeps working when the playlist doesn't.
+- **Storing two small values for "My playlists"** (name and date; no participant count, §8.1 item 5) over reading them live: a renamed playlist shows its old name, in exchange for a tab that needs no Spotify call and keeps working when the playlist doesn't.
 - **YAGNI on history:** no host-edit history table and no stored seed until something needs them.
