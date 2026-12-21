@@ -2,7 +2,7 @@
 
 **Stage:** 3 of 6 (Architecture & data model), first document
 **Status:** Draft for approval
-**Date:** 2026-12-07 (updated 2026-12-15: ADR 0001 applied in §3.1, §3.3, §5 Adapter row and §7 item 4; 2026-12-16: Demo Mode postponed to after the MVP (definition §10): Demo Mode examples replaced in §1–§5, §2 fakes moved to the test code (owner's decision), §7 item 1 narrowed to the clock function; 2026-12-16: ADR 0002 applied in §4.2 and §7 item 1; 2026-12-16: ADR 0004 applied in §5 (Circuit Breaker, Retry, Optimistic Locking); 2026-12-17: §2 stateless server, §5 patterns and §6 checklist item 9 from ADR 0005)
+**Date:** 2026-12-07 (updated 2026-12-15: ADR 0001 applied in §3.1, §3.3, §5 Adapter row and §7 item 4; 2026-12-16: Demo Mode postponed to after the MVP (definition §10): Demo Mode examples replaced in §1–§5, §2 fakes moved to the test code (owner's decision), §7 item 1 narrowed to the clock function; 2026-12-16: ADR 0002 applied in §4.2 and §7 item 1; 2026-12-16: ADR 0004 applied in §5 (Circuit Breaker, Retry, Optimistic Locking); 2026-12-17: §2 stateless server, §5 patterns and §6 checklist item 9 from ADR 0005; 2026-12-21: §6 checklist item 10 from ADR 0006)
 **Source:** Robert C. Martin, *Design Principles and Design Patterns* (2000). The paper is kept in the project's private files, not in this repo. Everything below is our own summary and adaptation; no text is copied from it.
 **Inputs:** [`project-definition.md`](project-definition.md) (D1–D25), [`requirements.md`](requirements.md) (§11 lists the stage 3 ADR inputs), [`spotify-api-notes.md`](spotify-api-notes.md).
 
@@ -147,6 +147,7 @@ For every implementation PR, the author (and reviewer) answers these. They are s
 7. **Abstraction earned:** does every new interface have two implementations today, or a requirement that names the variation? If not, why is it there?
 8. **Secrets and data:** nothing secret in client code; no listening data in logs (NFR-SEC-01, NFR-PRIV-02).
 9. **Stateless server** *(2026-12-17)*: does any Edge Function keep state in memory (a module-level variable, a cache) that a later or parallel invocation would need? If so, it belongs in Postgres (§2).
+10. **Database access** *(2026-12-21, [ADR 0006](adr/0006-data-model-and-rls.md))*: does any migration add an `INSERT`, `UPDATE` or `DELETE` policy for `authenticated`, or put a server-only table in `public`? Does every new function get revoked from `public`, `anon` and `authenticated`, with `EXECUTE` granted to `service_role` only (ADR 0006 §6.8)?
 
 ## 7. Open points for the stage 3 ADRs
 
