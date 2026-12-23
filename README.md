@@ -1,6 +1,6 @@
 # VibeTogether
 
-VibeTogether is an Android app for a small group of friends who are together, for example on a road trip or at a party. Each person connects their own Spotify account, the group picks languages and votes on artists, and the app builds a playlist from the tracks they actually listen to. It plays live on the host's phone, and the part that hasn't played yet is rebuilt when someone joins or changes their votes.
+VibeTogether is an Android app for a small group of friends who are together, for example on a road trip or at a party. Each person connects their own Spotify account, the group picks languages and votes on artists, and the app builds a playlist from the tracks they actually listen to. It plays live on the host's phone, and the part that hasn't played yet is rebuilt when someone finishes voting or changes their votes.
 
 > **Current state:** in the architecture stage. The design is documented in detail, and there is **no app code yet**. This page describes the planned MVP.
 
@@ -41,8 +41,6 @@ VibeTogether is an Android app for a small group of friends who are together, fo
 - **It is transparent.** "Track sources" shows who voted for the artist and whose music a track comes from. People are told this when they join.
 - **Listening data is temporary.** It is deleted when the session ends.
 
-The definition compares this with Spotify's own Blend and Jam in [§5](docs/project-definition.md#5-differentiation-policy-iii11-independent-value).
-
 ## How it works
 
 1. The host creates a session and sets how long the playlist should be.
@@ -50,7 +48,7 @@ The definition compares this with Spotify's own Blend and Jam in [§5](docs/proj
 3. The server builds a shared artist list from everyone's top and recent tracks.
 4. Each person selects languages, votes for artists and taps "Done voting".
 5. The host reviews the playlist, rebuilds it if needed, and starts playing.
-6. New people and changed votes reshape the part that hasn't played yet. Played tracks never change.
+6. When someone taps "Done voting" during playback, for the first time or after changing their choices, the part that hasn't played yet is rebuilt. Joining alone changes nothing, and played tracks never change.
 7. At the end, the playlist is saved for everyone or removed, as the host chose.
 
 The full flow is in [definition §7](docs/project-definition.md#7-core-flow-mvp).
