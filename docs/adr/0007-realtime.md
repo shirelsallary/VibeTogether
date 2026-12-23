@@ -1,7 +1,7 @@
 # ADR 0007: Realtime (what the app learns without asking)
 
-**Status:** Proposed (waiting for the project owner's decisions, CLAUDE.md rule 9). §8 is left empty for them.
-**Date:** 2026-12-21 (revised the same day after the project owner's review: a failed signal never undoes a write, RLS on `realtime.messages` as a fact and a migration rule, late signals ignored, lock order)
+**Status:** Accepted (decided by the project owner on 2026-12-23, CLAUDE.md rule 9). §8 records the decisions; §2–§5 are kept as they were proposed, so the reasoning stays visible.
+**Date:** 2026-12-21 (revised the same day after the project owner's review: a failed signal never undoes a write, RLS on `realtime.messages` as a fact and a migration rule, late signals ignored, lock order; accepted 2026-12-23: §8 filled in, the check interval set to 15 s, the data budget in §6.8, follow-ups of §4.1 applied)
 **Stage:** 3 (Architecture & data model), seventh ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-FETCH-03, FR-START-04, FR-REV-01/02, FR-HOST-03/04/06/08, SR-HOST-09, FR-NOW-01, FR-EXT-01, FR-END-01/02, SR-LIFE-02, SR-SPOT-02, SR-DATA-01, NFR-SEC-03, NFR-PERF-01, §2, §2.4, §5 (network loss rows); [`project-definition.md`](../project-definition.md) §7 step 10, §9, §11 (MVP feature list: "live updates (Supabase Realtime)"), §13; [ADR 0002](0002-shared-clock-function.md) §8 items 2–3; [ADR 0004](0004-server-side-spotify-connection.md) §8 item 5; [ADR 0005](0005-session-concurrency.md) §8.1 item 4, §9; [ADR 0006](0006-data-model-and-rls.md) §6.4, §6.7, §6.8, §8, §9; [`architecture-principles.md`](../architecture-principles.md) §2, §3, §5 (Observer), §6, §7 item 5, §8; CLAUDE.md rules 1, 2, 9, 10.
 
@@ -50,6 +50,7 @@ Read on Supabase's own documentation (and, for the Flutter client's behaviour, i
 | **Authorization is cached:** "Client access policies are cached for the duration of the connection." They are evaluated again when a client connects and subscribes, and when it sends a new JWT (`access_token` message); without a new JWT the client is disconnected when the JWT expires. | [Realtime Authorization](https://supabase.com/docs/guides/realtime/authorization) (Updating RLS policies) |
 | **Free plan limits:** 200 concurrent connections, **100 messages per second** (above it, connections may be disconnected with `tenant_events`; "an event is a WebSocket message delivered to, or sent from a client"), 100 channel joins per second, 100 channels per connection, 20 Presence messages per second, Broadcast payload 256 KB. | [Realtime Limits](https://supabase.com/docs/guides/realtime/limits) |
 | **Free plan quota:** 2 million Realtime messages and 200 peak connections per month, no over-usage price listed for Free. A database change counts "one message per client that listens"; a Broadcast counts one sent plus one per receiving client. | [Realtime Pricing](https://supabase.com/docs/guides/realtime/pricing), [Manage Realtime Messages usage](https://supabase.com/docs/guides/platform/manage-your-usage/realtime-messages) |
+| *(Added 2026-12-23.)* **Free plan egress:** 5 GB uncached per month for the whole organization, counting "data sent to the client when retrieving data stored in your database" (PostgREST reads) as well as Realtime pushes and Edge Function responses. | [Manage Egress usage](https://supabase.com/docs/guides/platform/manage-your-usage/egress) |
 | **Presence** shares "a small piece of state" per connected client (online status, current page), synced through the server, with `sync`, `join` and `leave` events; not for high-frequency updates. | [Presence](https://supabase.com/docs/guides/realtime/presence) |
 | **Connection and reconnection:** a heartbeat at least every 25 s keeps the socket open; an unexpected channel termination (`phx_error`) should trigger a rejoin with exponential backoff (the JS client uses 1, 2, 5, 10 s); a refused join carries an error code (an expired token: refresh and rejoin; rate limits: back off). With `ack` off (the default) failed client sends are dropped silently, and RLS denials are always silent. | [Realtime Protocol](https://supabase.com/docs/guides/realtime/protocol) |
 | **The Flutter client follows the app lifecycle:** by default `supabase_flutter` disconnects the Realtime socket as soon as the app is paused (sent to the background) and, when the app is resumed, reconnects and rejoins every channel. `RealtimeLifecycleOptions(disconnectAfterPause: …)` keeps the socket through short pauses; `.manual()` leaves it to the operating system. Channel status is one of `subscribed`, `channelError`, `closed`, `timedOut`. The client passes each refreshed session token to Realtime (`setAuth` on `tokenRefreshed`). | [`supabase_flutter` 2.18.5](https://pub.dev/packages/supabase_flutter) (`lib/src/realtime_lifecycle_options.dart`, `lib/src/supabase.dart`); [`supabase` 2.16.6](https://pub.dev/packages/supabase) (`supabase_client.dart`); [`realtime_client` 2.13.2](https://pub.dev/packages/realtime_client) (`types.dart`) |
@@ -229,7 +230,7 @@ Each question first checks the ADRs' §8, the requirements and the definition's 
 
 ## 6. Interfaces, signals and policies assumed
 
-Shown for the options as recommended. Working names; ADR 0008 and `docs/design.md` decide where the code lives.
+Shown for the options as decided (§8). Working names; ADR 0008 and `docs/design.md` decide where the code lives.
 
 ### 6.1 Server (SQL and Edge Functions)
 
@@ -259,7 +260,7 @@ abstract interface class SessionSignals {               // Observer: the subject
 ```
 
 - **`SupabaseSessionSignals`** (Adapter): wraps the Realtime channel (`private: true`, event names `changed` and `ended`) and maps the channel status to `Subscribed` / `Interrupted`. Nothing from `supabase_flutter` leaks past it.
-- **`SessionSync`** (app service, one per open session): listens to `SessionSignals`, uses `SessionReader` (ADR 0006 §6.2) to read the parts, keeps the last revision, runs the 30-second check with an injected ticker, and exposes `Stream<SessionSnapshot>` to the view models. Rules: `Subscribed`, or a check that finds a different revision → read everything; `Changed` with revision = last read + 1 → read the parts named; `Changed` with revision ≤ last read → ignore (it arrived late, after a full read); `Changed` with revision > last read + 1 → read everything (a signal was missed); `Ended` or no session found → the "ended / not a member" path (the host also reads `pub.session_outcomes`).
+- **`SessionSync`** (app service, one per open session): listens to `SessionSignals`, uses `SessionReader` (ADR 0006 §6.2) to read the parts, keeps the last revision, runs the 15-second check (`RESYNC_CHECK_SECONDS = 15`, §8.1 item 5) with an injected ticker, and exposes `Stream<SessionSnapshot>` to the view models. Rules: `Subscribed`, or a check that finds a different revision → read everything; `Changed` with revision = last read + 1 → read the parts named; `Changed` with revision ≤ last read → ignore (it arrived late, after a full read); `Changed` with revision > last read + 1 → read everything (a signal was missed); `Ended` → "the session has ended" (the host also reads `pub.session_outcomes`); no session found, and the user didn't leave by their own tap → call `spotify-status` (ADR 0004): Spotify disconnected → "your Spotify connection ended, reconnect and rejoin", otherwise → "the session has ended" (§8.1 item 7). While a full read runs, the snapshot it replaces stays on screen (§8.1 item 4). A full read reads our database only, never Spotify.
 - **`FakeSessionSignals`** in test code: emits every variant, including gaps, `Interrupted` and `Ended`, so `SessionSync` is tested without Supabase (principles §3.2).
 
 ### 6.3 Patterns
@@ -310,8 +311,9 @@ using (
 - `private.my_session_id()` is already executable by `authenticated` with `USAGE` on `private` (ADR 0006 §6.8 step 5), so the policy needs **no new grant**. For a user in no session it returns `null`, the comparison is `null`, and the join is refused.
 - **Dashboard, once:** turn off "Allow public access" in the Realtime settings, so no public channel can be opened in the project (a roadmap setup step next to ADR 0006's "Automatically expose new tables" step).
 - **Publication:** no table of ours is added to `supabase_realtime`.
+- **Automated checks (ADR 0009, §8.1 item 3):** joining a public channel is refused (so a Dashboard change of "Allow public access" is caught); an active participant can join their session's topic, and a user who isn't in the session or has left is refused (which also catches a change on Supabase's side to `realtime.messages`, which we don't own).
 - **First real setup, checked once:** whether `service_role` may execute `realtime.send` (grant it to `service_role` only if not); that a write on a day with no connected client still commits (the exception block of §6.1).
-- **New column** (with question 5 A): `pub.sessions.rev bigint not null default 0`, readable under the existing "mine" policy.
+- **New column** (question 5 A, decided): `pub.sessions.rev bigint not null default 0`, readable under the existing "mine" policy.
 - `anon` gets nothing; `authenticated` gets one `SELECT` policy and no write policy; the grant plan of ADR 0006 §6.8 is otherwise unchanged.
 
 ### 6.6 Rules for code review
@@ -326,6 +328,24 @@ using (
 ### 6.7 Message budget (Free plan: 2 million per month, 100 per second)
 
 For the §2.4 session, roughly: 4 joins, 8 "Done voting" taps, about 12 jobs (first build, Start playing, about 8 recalculations, an Extend, a transfer) with 3 status changes each, 2 takeover events, a few banners, and the end: about **60 signals**. Each costs 1 sent plus 4 received, so about **300 messages per session**; the monthly quota covers several thousand such evenings. Peak rate: one signal per event, a handful per second at most. With option A of question 1, a single join is about 1,080 messages within a second.
+
+### 6.8 Data budget (Free plan: 5 GB egress per month) *(added 2026-12-23, §8.1 item 4)*
+
+The project owner's estimate was about 100 KB per full read, mostly the catalog of about 500 tracks. Checked against the columns of ADR 0006 §6.4, as JSON from PostgREST (column names repeat in every row):
+
+| What a full read returns (§2.4 session) | Rows | About |
+|---|---|---|
+| The shared artist list, if read as `artist_uri` and `artist_name` from `catalog_tracks` without de-duplication | ~500 | 45 KB (25 KB if a view returns each artist once, about 250 artists) |
+| The user's own pool with title and artist name, for the language buckets (FR-LANG-04) | ~150 | 18 KB |
+| Session tracks with their catalog rows (title, artist, duration, cover URL; about 320 bytes each) | 30 (60 after an Extend) | 10 KB (20 KB) |
+| The session's jobs | ~12 | 4 KB |
+| Session row, participants, own votes and languages | ~15 | 3 KB |
+| HTTP headers, about 0.7 KB per request | 6 requests | 4 KB |
+| **Total** | | **about 85 KB, at most about 95 KB** |
+
+So the whole catalog isn't read (Track sources reads its pool rows when it opens), but the estimate holds: about 0.1 MB. With about 50 returns per phone per evening and 6 phones, that is about **25–30 MB per session**. The 15-second check adds about **3 MB** in the worst case (6 phones with the session screen open for 3 hours: 4,320 small requests of about 0.7 KB, mostly headers), and the reads after each signal about 1 MB (about 60 signals, 5 phones, 1–2 small reads). **Total about 30–35 MB per session, so the 5 GB covers roughly 150 sessions a month**, far more than the owner plus 5 friends will hold. Responses may be smaller if they are compressed in transit; that isn't relied on.
+
+**Fallback if it ever matters** (the project owner's): after a return, read only what the current screen needs, and the rest when its screen opens.
 
 ---
 
@@ -385,7 +405,7 @@ sequenceDiagram
     DB->>DB: takeover request, rev 41
     DB-->>RT: changed rev 41 (session, participants)
     RT--xD: lost while rejoining
-    Note over D: at most 30 s later
+    Note over D: at most 15 s later
     D->>DB: read rev
     DB-->>D: 41, Dana has 40
     D->>DB: read everything
@@ -408,17 +428,43 @@ flowchart LR
 
 ## 8. Decision
 
-*To be filled in by the project owner (CLAUDE.md rule 9).*
+*Decided by the project owner on 2026-12-23 (CLAUDE.md rule 9). §2–§5 are kept as they were proposed, so the reasoning stays visible; where a decision differs from the recommendation, this section wins.*
+
+### 8.1 Decisions
+
+1. **How the app learns about a change: B.** Broadcast signals from our SQL functions (§2.1 B). No Postgres Changes, no Presence.
+2. **What a push carries: A.** A signal only (the changed parts, `rev`, a job ID), never data.
+3. **Channels: A.** One private topic per session, `session:<session id>`, receive-only through the `SELECT` policy on `realtime.messages` (§6.5); "Allow public access" off. **Addition:** because "Allow public access" is a manual Dashboard setting outside the repository, two automated tests are ADR 0009 inputs: (a) joining a public channel is refused; (b) an active participant can join their session's topic, and a user who isn't in the session, or has left, is refused. (b) also catches a change on Supabase's side to `realtime.messages`, which we don't own.
+4. **Recovery: A.** A full read after every (re)subscription. **Additions:**
+   - (a) The data cost is recorded in §6.8: about 85–95 KB per full read and about 30–35 MB per session, so the Free plan's 5 GB egress covers roughly 150 sessions a month. This is the owner's estimate (about 100 KB and 160 sessions), checked against the columns. Fallback if it ever matters: after a return, read only what the current screen needs.
+   - (b) **Stage 4 rule:** while the full read runs, the app keeps showing the data it had; no blank loading screen.
+   - (c) **The full read reads our database only.** It never triggers a Spotify playlist read: ADR 0005 §8.2 ("no automatic read when the host returns to the app") stays as decided.
+5. **Missed pushes: A, with `RESYNC_CHECK_SECONDS = 15`** (not 30). `rev` in every signal plus a light check of it every 15 s while a session screen is visible. *Reason:* the takeover countdown is 60 s (FR-HOST-03); with 30 s a host whose signal was lost might see the request with only 30 s left, with 15 s at least 45 s. The check reads one number (about 3 MB per session in the worst case, §6.8).
+6. **App-wide flag: A, no push** (ADR 0004 unchanged). **Addition:** job rows are readable by every member (ADR 0006), so when a job fails because of the app-wide flag, **every participant's app in that session** shows an "app unavailable" banner after the normal `jobs` signal, not only the host's. Wording in stage 4. Recorded in requirements SR-SPOT-02.
+7. **Session end: A.** An `ended` signal in the same transaction as the delete, with "no session" as the fallback. **Addition:** "no session" doesn't always mean the session ended: a participant whose Spotify token failed definitively (SR-TOKEN-01) is removed while the session goes on, and RLS then hides the session from them, so both cases look the same to the app. When the app finds no session (and the user didn't leave by their own tap), it calls `spotify-status` (ADR 0004): if Spotify is disconnected, it says the Spotify connection ended and they can reconnect and rejoin; otherwise it says the session has ended. Wording in stage 4. Recorded in requirements §5.
+8. **Derived points (§5): accepted as written**, including the two added on 2026-12-21 (a failed signal never undoes the write; the session row locked first).
+
+### 8.2 Applied in this PR
+
+- **This ADR:** status Accepted; §1.3 (the egress fact); §6 and §9 describe the options as decided (15-second check, the "no session" path, the full read keeping old data on screen and never reading Spotify, the automated channel tests); new §6.8 data budget; §7.3 note; §11 interval.
+- **[`requirements.md`](../requirements.md):** SR-FETCH-03, SR-SPOT-02, FR-HOST-03, NFR-PERF-01, §5 (the network-loss row and a new "the app finds no session" row).
+- **[`project-definition.md`](../project-definition.md):** §9 (Realtime signals in `realtime.messages` for about 3 days), §13 (Realtime channels resolved on the data model row; stage 4 reminders on the UI/UX row; a setup task on the "Work breakdown" row).
+- **[`architecture-principles.md`](../architecture-principles.md):** §5 Observer row ("Use"), §7 item 5 resolved, §6 checklist item 11.
+- **[ADR 0006](0006-data-model-and-rls.md) §6.4:** a dated note adding `pub.sessions.rev` and pointing to the `realtime.messages` policy.
+
+### 8.3 Reminders for stage 4 (UI/UX)
+
+Recorded on the definition §13 UI/UX row: while a full read runs, the app keeps showing the data it had (no blank loading screen); the "app unavailable" banner for every participant when a session job fails because of the app-wide flag; the two "no session" messages ("the session has ended" and "your Spotify connection ended, reconnect and rejoin"). Also open for stage 4: the exact wording of "The session has ended" and how the app shows that it is reconnecting, if at all.
 
 ## 9. Consequences
 
-*For the options as recommended.*
+*For the options as decided (§8).*
 
 - **Positive:** other phones see a change within about the time of one push and one read; one push per event keeps the Free plan's message rate and quota far away; data reaches the app only through the RLS reads of ADR 0006, so the cached authorization and the 3-day storage of `realtime.messages` expose nothing; the session's end is signalled in the same transaction as the delete; every way of falling behind (background, network loss, a lost push, Realtime down) ends in the same full read; no new dependency (`supabase_flutter` is already the client).
-- **Negative:** a policy in Supabase's `realtime` schema and a project setting to keep; one more column written by every event; every write function must remember the helper; a few extra reads after each push and at each return to the app; a small read every 30 s per open phone.
+- **Negative:** a policy in Supabase's `realtime` schema and a project setting to keep; one more column written by every event; every write function must remember the helper; a few extra reads after each push and at each return to the app; a small read every 15 s per open phone; about 30–35 MB of egress per session (§6.8).
 - **Inputs for ADR 0008 (code structure and the time-based trigger):** where `SessionSignals`, its adapter and `SessionSync` live and how they are injected; the time-based trigger's SQL functions (takeover deadline, the clock passing the end) call `private.signal_session` like every other write function.
-- **Inputs for ADR 0009 (tests and CI):** a test per SQL write function that it sends exactly one signal with the right parts and an increased `rev`; a test that a rolled-back transaction sends nothing (the §1.3 inference); a test that a write on a day with no connected Realtime client (no partition for today) still commits, with `rev` increased; a test that a non-member and a signed-out user can't join a session topic and that nobody can send on it; a test that no table of ours is in `supabase_realtime`; `SessionSync` tests with `FakeSessionSignals` for gaps, `Interrupted`, `Ended` and the 30-second check; where they run (principles §7 item 6).
-- **Follow-ups:** the definition's §9 retention table (signals in `realtime.messages` for about 3 days); the roadmap setup step ("Allow public access" off); stage 4 (wording of "The session has ended", how the app shows that it is reconnecting, if at all).
+- **Inputs for ADR 0009 (tests and CI):** a test per SQL write function that it sends exactly one signal with the right parts and an increased `rev`; a test that a rolled-back transaction sends nothing (the §1.3 inference); a test that a write on a day with no connected Realtime client (no partition for today) still commits, with `rev` increased; a test that a non-member and a signed-out user can't join a session topic and that nobody can send on it; a test that no table of ours is in `supabase_realtime`; `SessionSync` tests with `FakeSessionSignals` for gaps, late signals, `Interrupted`, `Ended`, the 15-second check and the two "no session" paths; *(2026-12-23, §8.1 item 3)* an automated test that joining a public channel is refused, and one that an active participant can join their session's topic while a non-member or a leaver is refused; where they run (principles §7 item 6).
+- **Follow-ups:** applied in this PR (§8.2): the definition's §9 retention table, the roadmap setup step ("Allow public access" off), the stage 4 reminders (§8.3).
 
 ## 10. Principles applied
 
@@ -433,5 +479,5 @@ flowchart LR
 
 - **Notify, then pull, over carrying data:** an extra read after each push, in exchange for one read path, nothing personal in Realtime's storage and nothing for a leaver to receive.
 - **A full read after every reconnection over replay:** a few reads more after a short trip to the Spotify app, in exchange for one rule that covers every way of falling behind.
-- **A light periodic check, although Supabase advises against polling:** one number every 30 s per open phone, in exchange for an upper bound on how long a lost push or a Realtime outage can keep a screen wrong.
+- **A light periodic check, although Supabase advises against polling:** one number every 15 s per open phone, in exchange for an upper bound on how long a lost push or a Realtime outage can keep a screen wrong.
 - **YAGNI on Presence, a per-user topic and a flag push:** nothing decided needs them; each can be added later as a new part, topic or event without changing the rest.
