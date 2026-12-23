@@ -48,7 +48,7 @@ VibeTogether is an Android app for a small group of friends who are together, fo
 3. The server builds a shared artist list from everyone's top and recent tracks.
 4. Each person selects languages, votes for artists and taps "Done voting".
 5. The host reviews the playlist, rebuilds it if needed, and starts playing.
-6. When someone taps "Done voting" during playback, for the first time or after changing their choices, the part that hasn't played yet is rebuilt. Joining alone changes nothing, and played tracks never change.
+6. When someone taps "Done voting" during playback, for the first time or after changing their choices, the part that hasn't played yet is rebuilt. Joining alone doesn't trigger a rebuild, and played tracks never change.
 7. At the end, the playlist is saved for everyone or removed, as the host chose.
 
 The full flow is in [definition §7](docs/project-definition.md#7-core-flow-mvp).
