@@ -1,11 +1,11 @@
 # ADR 0008: Code structure, dependency injection and the time-based trigger
 
-**Status:** Proposed. §8 is empty until the project owner decides (CLAUDE.md rule 9).
-**Date:** 2026-12-23
+**Status:** Accepted (decided by the project owner on 2026-12-23, CLAUDE.md rule 9). §8 records the decisions; §2, §4 and §5.2 are kept as they were proposed, so the reasoning stays visible.
+**Date:** 2026-12-23 (accepted the same day: §8 filled in, points 2 and 4 updated and point 22 added in §5.1, §6, §7 and §9–§11 rewritten for the options as decided, the Riverpod pausing check in §6.5)
 **Stage:** 3 (Architecture & data model), eighth ADR
 **Inputs:** [`requirements.md`](../requirements.md) SR-LANG-01/02, FR-LANG-04, FR-VOTE-02, FR-HOST-03/04, SR-PLAY-02, FR-END-01, SR-DATA-01/03, §2.2, §11, NFR-SEC-01/03, NFR-PORT-01, NFR-PERF-01; [`project-definition.md`](../project-definition.md) D10, D13, D16, §9, §13; [ADR 0001](0001-playback-mechanism.md) §6; [ADR 0002](0002-shared-clock-function.md) §6, §8; [ADR 0003](0003-app-sign-in-method.md) §6; [ADR 0004](0004-server-side-spotify-connection.md) §6; [ADR 0005](0005-session-concurrency.md) §6, §9; [ADR 0006](0006-data-model-and-rls.md) §6, §8.1 item 3, §9; [ADR 0007](0007-realtime.md) §6, §9; [`architecture-principles.md`](../architecture-principles.md) §2–§8; CLAUDE.md rules 1–5, 9–12.
 
-This is the first ADR in the format of CLAUDE.md rule 12: there is no §3, and each question in §5 ends with its recommendation on a line of its own. Nothing else in the document depends on the four questions; where an answer changes something, the text says so for every option.
+This is the first ADR in the format of CLAUDE.md rule 12: there is no §3, and each question in §5 ends with its recommendation on a line of its own.
 
 ---
 
@@ -109,9 +109,9 @@ Not decided until the project owner approves them and they are recorded in §8. 
 **Structure**
 
 1. **Top-level folders:** `app/` (Flutter), `supabase/` (functions, migrations, config), `contracts/`, `docs/`, `tools/`. The Supabase CLI expects `supabase/`, and `contracts/` is already decided (ADR 0002 §8 item 4).
-2. **Inside the app:** UI by feature, adapters by the thing they wrap, shared types and interfaces in `domain/`. This is Flutter's own layout (§1.3) and keeps what changes together in one place (principles §4.1, CCP).
+2. **Inside the app** *(updated with decision 1)*: UI by feature and adapters by the thing they wrap, in the app package; shared types, interfaces and `currentTrackAt` in the separate `core` package, so there is no `domain/` folder. Otherwise this is Flutter's own layout (§1.3), and it keeps what changes together in one place (principles §4.1, CCP).
 3. **Server folders** follow ADR 0004 §6.4 and ADR 0005 §6.5 (`_shared/core`, `spotify`, `tokens`, `playlist`, `session`), plus `_shared/account` and `_shared/db`; only `_shared/db` imports the Supabase client (DIP, principles §3.3).
-4. **Import tests on both sides:** a Dart test and a Deno test read the source files and fail on an import that breaks §6.1 or §6.2, because the compiler doesn't catch it (§1.3; principles §3.3, §4.2).
+4. **Import tests on both sides:** a Dart test and a Deno test read the source files and fail on an import that breaks §6.1 or §6.2, because the compiler doesn't catch it (§1.3; principles §3.3, §4.2). *(Updated with decision 1:)* the separate `core` package doesn't replace the Dart test: it is still needed for the rules inside the app, and for `dart:io` in `core`, which the lint can't see because it isn't a package.
 5. **Server wiring is plain code:** each function's `index.ts` is its composition root and passes dependencies through constructors, with no DI library (principles §2, YAGNI).
 6. **Nothing that belongs to a user or a session is kept in a module-level variable** in a function, since a worker can serve several requests (§1.3; stateless server, principles §2).
 7. **One `SessionSync` per open session,** created when the user enters it and disposed when they leave it, so no session data outlives the session in memory (ADR 0007 §6.2, SR-DATA-01).
@@ -138,6 +138,7 @@ Not decided until the project owner approves them and they are recorded in §8. 
 19. **The move to `finished_playback` waits while a playlist job is pending or running,** so it can't overtake an Extend that is about to add tracks (SR-CONC-01). Joining and voting still close on time, because each write checks the clock itself (FR-SES-04).
 20. **Neither event counts as activity** for the 12-hour limit, since nobody did anything (D13, SR-END-04).
 21. **The hourly cleanup job also trims `cron.job_run_details` to 7 days.** The one-minute sweeper alone adds 1,440 rows a day that nothing deletes (§1.3; new fact, SR-DATA-03).
+22. *(Added 2026-12-23 by the project owner.)* **When `DueEvents` answers `nothingDue` with `nextInMs`, the phone calls again after that time;** otherwise a call that arrives slightly early would fall back to the sweeper (question 4 B). This isn't an automatic retry in the sense of requirements §11: see §6.3.
 
 ### 5.2 Questions
 
@@ -219,21 +220,40 @@ Each question says why existing decisions don't settle it (CLAUDE.md rule 10). T
 
 ## 6. Interfaces and modules assumed
 
-Working names; `docs/design.md` brings them together. Everything here holds for every answer in §5.2.
+*For the options as decided (§8).* Working names; `docs/design.md` brings them together.
 
 ### 6.1 The app
 
+```
+app/                     the Flutter app, and the root of the pub workspace
+  pubspec.yaml           workspace: [packages/core]
+  lib/main.dart          composition root
+  lib/providers/         Riverpod declarations, typed by core's interfaces
+  lib/session/  lib/data/  lib/ui/
+  packages/core/         the pure Dart package
+```
+
+The workspace root is `app/`, not the repository root, so the top-level folders of §5.1 point 1 stay as approved and `tools/spotify-probe` keeps its own setup. Tested on 2026-12-23 with Flutter 3.50.4: one lockfile, both packages' tests pass, and an undeclared import in `core` is an error from either folder.
+
 | Module | Holds | May import | Rough I |
 |---|---|---|---|
-| `domain` (the core) | `currentTrackAt`, our data types and typed results, the interfaces below, `Clock` | nothing of ours, no Flutter, no Supabase | 0 |
-| `data/supabase`, `data/auth`, `data/spotify_connect`, `data/local` | The real implementations: one folder per wrapped package (Adapter) | `domain` and the package it wraps | medium |
-| `session` (app logic) | `SessionSync`, server-time correction | `domain` | low |
-| `ui/<feature>` | Screens and view models | `domain`, `session`, `ui/core` | high |
-| Composition root (`main.dart` and one wiring file) | Chooses real implementations | everything | 1 |
+| `core` (package) | `currentTrackAt`, our data types and typed results, the interfaces below, `Clock` | nothing of ours; no Flutter, Riverpod, Supabase or `dart:io` | 0 |
+| `lib/data/supabase`, `auth`, `spotify_connect`, `local` | The real implementations: one folder per wrapped package (Adapter) | `core` and the package it wraps | medium |
+| `lib/session` (app logic) | `SessionSync`, `DueCaller` (§6.3), server-time correction | `core` | low |
+| `lib/providers` | One provider per interface, with no implementation until the root overrides it; the providers that build `lib/session` objects | `core`, `lib/session`, Riverpod | medium |
+| `lib/ui/<feature>` | Screens, view models and their providers | `core`, `lib/session`, `lib/providers`, `lib/ui/core`, Riverpod | high |
+| Composition root (`main.dart`) | Overrides each provider with its real implementation, turns retry off, holds the open session (§6.5) | everything | 1 |
 
-No feature imports another feature, and nothing imports the composition root. Fakes live in test code (principles §2).
+**What guards the rules:**
+- **`core`:** the lint `depend_on_referenced_packages`, set to error in `core/analysis_options.yaml`, reports a package that isn't declared. The import test covers `dart:io`.
+- **Inside the app:** the import test. No feature imports another feature, `lib/ui` never imports `lib/data`, only `lib/data` imports the wrapped packages, `lib/session` never imports Riverpod, and nothing imports the composition root.
 
-**Interfaces the app owns**, split by who uses them (ISP):
+**Riverpod rules:**
+- Our classes take their dependencies through constructors, and a provider only calls the constructor. So principles §2 holds, and most tests need no Riverpod at all.
+- Automatic retry is off on the root container (`retry: (_, _) => null`), and in tests that build a container (requirements §11).
+- Providers are written by hand, without `riverpod_generator` (§5.1 point 11).
+
+**Interfaces the app owns** (in `core`), split by who uses them (ISP):
 
 | Interface | From | Used for |
 |---|---|---|
@@ -241,7 +261,7 @@ No feature imports another feature, and nothing imports the composition root. Fa
 | `SpotifyConnectionGateway` | ADR 0004 | Connect, status, Disconnect |
 | `SessionReader`, `MyPlaylistsReader` | ADR 0006 | Reads under RLS |
 | `SessionSignals` | ADR 0007 | Pushes |
-| `SessionActionsGateway` | ADR 0005 | Host actions and "Done voting"; it absorbs ADR 0001's `PlaybackGateway`, whose operations are the same calls |
+| `SessionActionsGateway` | ADR 0005 | Host actions, "Done voting", and `resolveDue` (§6.3); it absorbs ADR 0001's `PlaybackGateway`, whose operations are the same calls |
 | `SessionMembershipGateway` (new) | this ADR | Create, join, leave, save settings, the languages of the user's own pool |
 | `AccountGateway` (new) | this ADR | Profile, delete account, mark the End message as shown |
 | `DraftChoicesStore` (new) | this ADR | Unsubmitted choices on the phone |
@@ -256,20 +276,24 @@ abstract interface class DraftChoicesStore {
 
 ### 6.2 The server
 
+**Five functions:** `account`, `spotify-connection`, `session` (with a JWT), `spotify-callback` and `sweep-sessions` (without a user's JWT).
+
+**Each `index.ts` holds wiring and routing only:** check the caller, build the objects, pick the route, turn the typed result into a response. Every rule and every decision is in `_shared`. No function folder imports another.
+
 | Folder under `supabase/functions/` | Holds | May import | Rough I |
 |---|---|---|---|
 | `_shared/core` | Build algorithm, `LanguageDetector`, `currentTrackAt`, `ClockAnchorRules`, `fillHoles`, `planUpcomingEdit`, `RepairPolicy`, `Clock`, result types | nothing | 0 |
 | `_shared/spotify` | `SpotifyRequester` and the Spotify interfaces with their HTTP implementations | `core` | low |
 | `_shared/tokens` | `AccessTokens`, `TokenCipher`, the `TokenStore` interface | `core`, `spotify` interfaces | medium |
 | `_shared/playlist` | `PlaylistEditor` | `core`, `spotify` interfaces | medium |
-| `_shared/session` | Jobs, runner, handlers, `DueEvents`, the storage interfaces they need | `core`, `playlist`, `spotify` interfaces | medium |
-| `_shared/account` | Profile, Disconnect and Delete account flows | `core`, `tokens`, `session` interfaces (a lone host's Disconnect ends the session, FR-HOST-07) | medium |
+| `_shared/session` | Jobs, runner, handlers, `DueEvents`, the storage interfaces they need | `core`, `playlist` and `spotify` interfaces | medium |
+| `_shared/account` | Profile, Disconnect and Delete account flows | `core`, `tokens`, one `session` interface (a lone host's Disconnect ends the session, FR-HOST-07) | medium |
 | `_shared/db` | Every storage interface implemented over SQL functions; the generated types | the interfaces it implements, the Supabase client | high |
-| Each function's `index.ts` | JWT check, wiring, mapping results to responses | everything | 1 |
+| Each function's `index.ts` | Wiring and routing | everything in `_shared` | 1 |
 
-`_shared/db` depends on the interfaces, never the other way round, so there is no loop (ADP).
+To keep the parts loosely connected, one part uses another only through an interface, and `index.ts` passes the implementation in. `_shared/db` depends on the interfaces, never the other way round, so there is no loop (ADP). The Deno import test checks all of this.
 
-### 6.3 `DueEvents`
+### 6.3 `DueEvents` and who calls it
 
 ```
 interface DueEvents {
@@ -280,11 +304,45 @@ interface DueEvents {
 }
 ```
 
-It reads the session, compares the takeover request time and the clock (`currentTrackAt`) with the server's `Clock`, and then either queues a transfer job (ADR 0005) or calls one SQL function that moves the session to `finished_playback`. Both writes lock the session row first and send one signal (ADR 0007 §6.6). Question 4 only decides who calls it.
+**On the server** it reads the session, compares the takeover request time and the clock (`currentTrackAt`) with the server's `Clock`, and then either queues a transfer job (ADR 0005) or calls one SQL function that moves the session to `finished_playback`. Both writes lock the session row first and send one signal (ADR 0007 §6.6). The `session` function offers it to members of the session (`resolveDue`), and `sweep-sessions` runs it every minute for sessions that are due.
+
+**On the phone,** `DueCaller` in `lib/session` plans one call at a time:
+- the phone that asked to take over calls when the countdown reaches zero; the host's phone calls when the clock passes the end;
+- a change to the request, the anchor or the playlist replaces the planned call, and leaving the session cancels it;
+- on `nothingDue` with `nextInMs`, it calls again after that time (§5.1 point 22);
+- on `nothingDue` without `nextInMs` (for example, a playlist job is still running, point 19), or if the call fails, it does nothing more, and the sweeper takes over.
+
+**Why calling again after `nextInMs` isn't an automatic retry.** Requirements §11 forbids the app to repeat a call **that failed**, because repeating it blindly could multiply Spotify calls or run an action twice. Here nothing failed: the server answered, and the answer was "not yet, come back in this many milliseconds". The next call is a new, planned question at a time the server chose. It is also bounded: one planned call at a time, only while an event is ahead, and a call that does fail is never repeated.
 
 ### 6.4 Patterns
 
-Composition Root and constructor injection, Adapter, Abstract Server, Repository, and Observer (`SessionSync`), all from principles §5 or earlier ADRs. No new pattern is introduced.
+Composition Root and constructor injection (the root's provider overrides choose the implementations), Adapter, Abstract Server, Repository, and Observer (`SessionSync`), all from principles §5 or earlier ADRs.
+
+### 6.5 Riverpod's pausing and `SessionSync` *(checked 2026-12-23 at the project owner's request)*
+
+**The question:** can Riverpod's pausing of hidden widgets stop `SessionSync`, its signals or the 15-second check while another screen covers the session screen?
+
+**The answer:** yes, if the signals or the timer run inside providers that only a widget listens to. Not with the structure below.
+
+**How it works** (source of `flutter_riverpod` and `riverpod` 3.5.0): a widget's `ref.watch` is paused when a full screen covers it. A provider whose listeners are all paused is paused too; it then pauses the stream it listens to and the providers it depends on. A plain Dart object that a provider created isn't touched, so its own timers and subscriptions go on.
+
+**Tested** with widget tests (Flutter 3.50.4, `flutter_riverpod` 3.5.0). The session screen was covered by a full-screen route for 60 seconds, which is four checks, and one or two signals were sent meanwhile:
+
+| Structure | Signals received while covered | Checks run while covered |
+|---|---|---|
+| Signals and the timer as `StreamProvider`s watched by the screen | **0 of 1** (delivered on return) | **0 of 4** |
+| A sync provider that listens to a signals provider | **0 of 1** | not tested |
+| `SessionSync` as a plain object with its own subscription and timer | 2 of 2 | 4 of 4 |
+| The same, also held from outside the widget tree | 1 of 1 | 4 of 4 |
+
+With the last structure, `SessionSync` kept running when no widget used it at all, and was disposed as soon as the hold was released. A dialog on top of the screen pauses nothing.
+
+**The rules that follow:**
+1. `SessionSync` and `DueCaller` are plain Dart classes that own their subscription to `SessionSignals` and their timers. Neither signals nor timers go through a provider on the way in.
+2. The composition root **holds** the open session with `ProviderContainer.listen`, from entering the session to leaving it, so its life doesn't depend on any screen.
+3. Screens watch the resulting `SessionSnapshot` through providers. Pausing those is harmless and saves redraws: when the screen returns, it shows the latest snapshot.
+
+This is about screens inside the app. When the whole app goes to the background, ADR 0007 §8.1 item 4 holds unchanged: the socket closes, and the app reads everything when it returns. A widget test with a covering screen goes to ADR 0009 (§9), so a later Riverpod version can't change this unnoticed.
 
 ---
 
@@ -294,13 +352,19 @@ Composition Root and constructor injection, Adapter, Abstract Server, Repository
 
 ```mermaid
 flowchart TD
-    ROOT["Composition root"] --> UI["ui: features"]
-    ROOT --> DATA["data: adapters"]
-    ROOT --> SES["session: SessionSync"]
-    UI --> SES
-    UI --> DOM["domain: rules, types, interfaces"]
-    SES --> DOM
-    DATA --> DOM
+    ROOT["main.dart: composition root"] --> UI["lib/ui: features"]
+    ROOT --> DATA["lib/data: adapters"]
+    ROOT --> PROV["lib/providers"]
+    UI --> PROV
+    UI --> SES["lib/session: SessionSync, DueCaller"]
+    PROV --> SES
+    subgraph PKG["package core (pure Dart)"]
+        CORE["currentTrackAt, types, interfaces"]
+    end
+    UI --> CORE
+    PROV --> CORE
+    SES --> CORE
+    DATA --> CORE
     DATA --> EXT["supabase_flutter, google_sign_in,<br/>flutter_web_auth_2, shared_preferences"]
 ```
 
@@ -308,14 +372,14 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    FN["Functions: index.ts"] --> SES["_shared/session"]
+    FN["Functions: index.ts<br/>wiring and routing only"] --> SES["_shared/session"]
     FN --> ACC["_shared/account"]
     FN --> DB["_shared/db"]
     SES --> PL["_shared/playlist"]
     PL --> SP["_shared/spotify"]
     SES --> SP
     ACC --> TOK["_shared/tokens"]
-    ACC --> SES
+    ACC -- "one interface" --> SES
     TOK --> SP
     DB -. "implements interfaces of" .-> SES
     DB -. "implements interfaces of" .-> TOK
@@ -331,54 +395,84 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant C as Caller (question 4)
+    participant A as Avi's phone (DueCaller)
+    participant SW as sweep-sessions
     participant DE as DueEvents
     participant DB as SQL functions
     participant RT as Realtime
-    C->>DE: resolve(session)
+    Note over A: countdown reaches zero
+    A->>DE: resolveDue
     DE->>DB: read request time, anchor, durations
-    alt 60 s not over by the server's clock
-        DE-->>C: nothingDue, nextInMs
-    else 60 s over
-        DE->>DB: queue transfer job, session row locked first
-        DB-->>RT: changed (jobs, session)
-        DE-->>C: transferQueued
-        Note over DE,DB: a second call finds the job and queues nothing
+    opt 60 s not over by the server's clock
+        DE-->>A: nothingDue, nextInMs 300
+        Note over A: waits 300 ms, as told
+        A->>DE: resolveDue
     end
+    DE->>DB: queue transfer job, session row locked first
+    DB-->>RT: changed (jobs, session)
+    DE-->>A: transferQueued
+    SW->>DE: resolve, every minute
+    Note over SW,DE: nothing left to do, or the first to act if Avi's phone was locked
 ```
 
 ---
 
 ## 8. Decision
 
-*Empty until the project owner decides (CLAUDE.md rule 9).*
+*Decided by the project owner on 2026-12-23 (CLAUDE.md rule 9). §2, §4 and §5.2 are kept as they were proposed; where a decision differs from the recommendation, this section wins.*
+
+### 8.1 Decisions
+
+1. **Dividing the app's code: B.** A pure Dart `core` package plus the app, in a pub workspace.
+2. **Wiring and screen updates: C, Riverpod,** with its automatic retry turned off (§4.2, §6.1). *The project owner's reason:* it is the successor of `provider` and does more by itself. `flutter_riverpod` is approved in principle and added in the implementation stage.
+3. **Edge Functions: B, one per area.** *The project owner's reason:* no repeated code, and no strong dependencies between the parts. **Addition:** each `index.ts` holds wiring and routing only; the logic is in `_shared` (§6.2).
+4. **Time-based events: B.** The phones call, with the sweeper behind them (§6.3).
+5. **Derived points (§5.1): 1–21 approved, with two changes.** Point 2 follows the separate `core` package (§6.1, §7.1). Point 4: the import tests are still needed for the rules inside the app. This includes `shared_preferences` as a direct dependency (point 14), approved in principle and added in the implementation stage.
+6. **New point 22, approved:** on `nothingDue` with `nextInMs`, the phone calls again after that time. §6.3 says why this isn't an automatic retry.
+7. **Riverpod's pausing must not stop `SessionSync`,** its signals or the 15-second check while another screen covers the session screen. Checked, with the rules in §6.5.
+
+### 8.2 Applied in this PR
+
+- **[`architecture-principles.md`](../architecture-principles.md):** §2 (the DI tool), §3.3 (the wrong "compiler enforces" sentence), §4 and §4.2 (the `core` package), §6 checklist items 1 and 12, §7 items 2 and 3 resolved.
+- **[`requirements.md`](../requirements.md):** §2.2, FR-LANG-04, FR-VOTE-02, FR-HOST-03, SR-DATA-01, SR-DATA-03, §11.
+- **[`project-definition.md`](../project-definition.md):** D16, §9 (unsubmitted choices on the phone), §13 (data model and UI/UX rows).
+- **Dated notes** in ADR 0004 §6.1 (its functions as routes) and ADR 0007 §8.1 item 5 (what "visible" means for the check).
+- **`README.md`:** Status and "What's next" (CLAUDE.md rule 11).
 
 ---
 
 ## 9. Consequences
 
-*For what holds in every option; completed after the decisions.*
+*For the options as decided (§8).*
 
-- **Positive:** each external package is imported in one folder, so replacing or upgrading it touches one place; every operation can be tested with fakes on both sides; a track's language has one implementation; unsubmitted choices survive the app being closed.
-- **Negative:** more interfaces and wiring than a small app strictly needs; Dart rows are mapped by hand, so a schema change means editing the adapter; a draft can stay on a phone where the app is never opened again; users sign in again on a new phone.
-- **Inputs for ADR 0009 (tests and CI):** the import tests on both sides; a check that the committed TypeScript types match the migrations; the `contracts/api/` tests; `DueEvents` tests (early, late, repeated, a late "Keep", a pending Extend); `DraftChoicesStore` contract tests, including every deletion case; whether lints count as errors.
-- **Inputs for `docs/design.md`:** the view model structure, navigation, naming, error handling, and the class diagrams of §6's interfaces.
-- **Inputs for stage 4:** what a screen shows between a countdown reaching zero and the transfer's result.
+- **Positive:** the core's boundary is visible in the folder tree and reported while typing; each external package is imported in one place; loading, data and error states come from Riverpod; every operation can be tested with fakes on both sides; a mistake in session code can't stop someone from disconnecting Spotify; a countdown ends on time when the person who asked is looking at it.
+- **Negative:** two packages to configure, and a lint that must stay on; Riverpod is the largest set of concepts to learn, and its pausing needs the rules of §6.5; a mistake in `session` can affect all session operations; two paths lead to each time-based event; with the phone locked, an event can be up to a minute late; users sign in again on a new phone.
+- **Inputs for ADR 0009 (tests and CI):**
+  - the import tests on both sides, and the analyzer on `core` with the lint as an error;
+  - a widget test that covers the session screen with another screen and checks that signals and the 15-second check go on (§6.5);
+  - a test that a failing provider isn't run again (retry off);
+  - `DueEvents` tests: early, late, repeated, a late "Keep", a pending Extend; `DueCaller` tests: `nextInMs`, a failed call isn't repeated, a replaced plan, leaving;
+  - `DraftChoicesStore` contract tests, including every deletion case; the `contracts/api/` tests; a check that the committed TypeScript types match the migrations;
+  - in a workspace, `core`'s tests need the Flutter SDK installed, because dependencies are resolved together (tested: `dart pub get` fails without it).
+- **Inputs for `docs/design.md`:** the view model structure with Riverpod, navigation, naming, error handling, and the class diagrams of §6's interfaces.
+- **Inputs for stage 4:** what a screen shows between a countdown reaching zero and the transfer's result, and when a "Keep" came too late.
 
 ## 10. Principles applied
 
-*For what holds in every option; completed after the decisions.*
-
-- **DIP / Abstract Server:** UI and session logic depend on interfaces in `domain`; the server's logic owns its storage interfaces and `_shared/db` implements them (principles §3.3).
+- **DIP / Abstract Server:** UI and session logic depend on interfaces in `core`; the server's logic owns its storage interfaces and `_shared/db` implements them (principles §3.3).
+- **Composition root:** real implementations are named only in `main.dart` and in each function's `index.ts` (§2).
 - **ISP:** the backend is split into gateways by who uses them (§3.4).
+- **SRP:** `index.ts` routes, `_shared` decides, `_shared/db` stores.
 - **ADP and SDP:** §6.1 and §6.2 have no loops, and dependencies point towards the most stable module (§4.2).
 - **OCP:** manual language corrections (requirements §10) mean a new `LanguageDetector` on the server and no change in the app (§3.1).
 - **Stateless server:** `DueEvents` keeps nothing between calls (§2).
 
 ## 11. Deliberate trade-offs
 
-*For what holds in every option; completed after the decisions.*
-
+- **A separate package for a small core:** more setup than folders, in exchange for a boundary that is visible and checked while typing.
+- **A larger library than the app strictly needs:** more to learn, in exchange for less state handling written by us.
+- **Our classes don't depend on Riverpod,** except view models and provider declarations: a little more wiring, in exchange for session logic that its life cycle can't pause.
+- **Two callers for one event over a frequent schedule:** more to test, in exchange for being on time without a check every few seconds all year.
 - **Interfaces for testing:** several have one real implementation and a fake. Principles §2 counts that as two.
 - **Hand-written mapping over code generation** in the app: some repetition, in exchange for no build step and no extra dependencies.
 - **A server call for the user's own languages** instead of a detector in the app: one more read when the app restarts, in exchange for one implementation.
