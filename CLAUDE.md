@@ -32,6 +32,7 @@ These rules apply **from 2026-12-15**, not only from 2027-01-07, when the new De
 8. **The app never feeds Spotify Content to an AI or ML model.** (Developer Policy §III.14, Terms IV.2.1.1)
 
 - **Rule 10. Don't re-open a decided topic.** *(Added 2026-12-17 by the project owner.)* Don't re-open a topic the project owner already decided (check the ADRs' §8, the requirements and the definition's decision log first). Raise it again only for a genuinely new edge case in that topic, and say exactly what is new. This applies to every question brought to the project owner.
+- **Rule 11. Keep the README's status current.** *(Added 2026-12-23 by the project owner.)* Every PR that changes the status of a stage or an ADR (a new ADR counts) also updates the Status section of `README.md` in the same PR.
 
 ## AI tools used (record for Terms IV.4.3)
 
