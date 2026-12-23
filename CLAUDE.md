@@ -32,6 +32,9 @@ These rules apply **from 2026-12-15**, not only from 2027-01-07, when the new De
 8. **The app never feeds Spotify Content to an AI or ML model.** (Developer Policy §III.14, Terms IV.2.1.1)
 
 - **Rule 10. Don't re-open a decided topic.** *(Added 2026-12-17 by the project owner.)* Don't re-open a topic the project owner already decided (check the ADRs' §8, the requirements and the definition's decision log first). Raise it again only for a genuinely new edge case in that topic, and say exactly what is new. This applies to every question brought to the project owner.
+- **Rule 12. Split an ADR's open points into two groups.** *(Added 2026-12-23 by the project owner; applies from ADR 0008.)* §5 of every ADR lists its open points under two headings:
+  1. **Points derived for review:** technical points with a clear best answer, where there is no real product or trade-off choice. One line each, with the reason and the requirement or ADR it rests on. The project owner reviews the list and may turn any line into a full question.
+  2. **Questions:** product or trade-off choices, meaning what users see or experience, costs the project owner accepts, and choices where reasonable people would pick differently. Each one is a full question: the problem, the options, the pros and cons of each, and a concrete example. The agent's recommendation stays in the ADR for the record, on its own last line of the question and nowhere earlier in it (no "(recommended)" next to an option), so it can be read separately.
 
 ## AI tools used (record for Terms IV.4.3)
 
