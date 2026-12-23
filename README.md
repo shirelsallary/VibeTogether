@@ -27,7 +27,7 @@ VibeTogether is an Android app for a small group of friends who are together, fo
 | [0004 Spotify connection](docs/adr/0004-server-side-spotify-connection.md) | Spotify tokens are encrypted and stay on the server, with one refresh at a time per user. | Accepted |
 | [0005 Session concurrency](docs/adr/0005-session-concurrency.md) | Changes to a session go through a job queue, one at a time, so they can't overwrite each other. | Accepted |
 | [0006 Data model and RLS](docs/adr/0006-data-model-and-rls.md) | The app only reads, limited by row-level security (RLS). Every write goes through an Edge Function. | Accepted |
-| [0007 Realtime](https://github.com/shirelsallary/vibetogether/pull/37) | How phones learn about changes. The proposal is a small "something changed" signal, after which the app reads the data. | Proposed, in review |
+| [0007 Realtime](docs/adr/0007-realtime.md) | The server sends phones a small "something changed" signal, never the data itself. The app then reads the data from the database. | Accepted |
 
 ## Why
 
@@ -85,7 +85,7 @@ The server side is stateless; all session state lives in Postgres.
 
 ## What's next
 
-1. **Finish stage 3:** decide ADR 0007, then write ADR 0008 (code structure and dependency injection), ADR 0009 (tests and CI) and `docs/design.md`.
+1. **Finish stage 3:** write ADR 0008 (code structure and dependency injection), ADR 0009 (tests and CI) and `docs/design.md`.
 2. **Stage 4, UI/UX:** screens, user flows and wording.
 3. **Stage 5, roadmap:** split the work into small tasks.
 4. **Stage 6, implementation:** build the MVP and record the demo video.
