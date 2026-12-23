@@ -321,6 +321,8 @@ Writes stay on the gateways of ADRs 0003–0005 (`SessionActionsGateway` and fri
 |---|---|---|
 | `pub.session_outcomes` | `user_id uuid`, `result_code text` (`public_failed`; `saved` / `removed` only if stage 4 wants them), `ended_on date`, `created_at` | PK `user_id` (one per user, replaced by a newer end); FK `auth.users` cascade |
 
+*(2026-12-23, [ADR 0007](adr/0007-realtime.md) §8.1 item 5:)* `pub.sessions` gains `rev bigint not null default 0`, increased by `private.signal_session` in every write function that changes a session, and read by the app under the existing "mine" policy. [ADR 0007](adr/0007-realtime.md) §6.5 also adds one `SELECT` policy on Supabase's `realtime.messages` (members receive their own session's signals), with no write policy and no new grant.
+
 **Not stored anywhere:** the language bucket (SR-LANG-01), the ranking score and artist intensity (SR-BUILD-42), the build seed, the shared artist list, the Google email beyond `auth.users` (Supabase Auth keeps it), any playlist image URL (FR-NOW-01), any Spotify response body.
 
 ### 6.5 Indexes (beyond primary keys and unique constraints)
