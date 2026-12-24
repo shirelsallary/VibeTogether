@@ -209,7 +209,7 @@ Working names; `docs/design.md` brings them together (principles §8). Shown for
 
 ### 6.1 Server (Edge Functions, TypeScript)
 
-Three functions are involved: `spotify-connect-start` (JWT on), `spotify-callback` (JWT off, `state` instead) and `spotify-status` (JWT on, used by the app after the way back and on resume). Disconnect already exists as a requirement (FR-ACC-03) and uses the same token store.
+Three functions are involved: `spotify-connect-start` (JWT on), `spotify-callback` (JWT off, `state` instead) and `spotify-status` (JWT on, used by the app after the way back and on resume). Disconnect already exists as a requirement (FR-ACC-03) and uses the same token store. *(2026-12-23, [ADR 0008](0008-code-structure-and-di.md) §8.1 item 3: `spotify-connect-start`, `spotify-status` and Disconnect are routes of one function, `spotify-connection`; `spotify-callback` stays separate.)*
 
 - **`SpotifyAccounts`** (Adapter around `accounts.spotify.com/api/token`): `exchangeCode(code)`, `refresh(refreshToken)`, `clientCredentials()` → `Tokens(access, refresh?, expiresIn, scope) | InvalidGrant | InvalidClient | RateLimited(retryAfter) | ServerError | ConnectionLost`. Branches on the `error` field only.
 - **`TokenCipher`**: `seal(plain) → {ciphertext, iv, keyVersion}`, `open(...)`. AES-GCM implementation and a fake for tests.
