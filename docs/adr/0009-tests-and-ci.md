@@ -1,7 +1,7 @@
 # ADR 0009: Tests and CI
 
-**Status:** Proposed (waiting for the project owner's decision, CLAUDE.md rule 9)
-**Date:** 2026-12-24
+**Status:** Accepted (decided by the project owner on 2026-12-29, CLAUDE.md rule 9). §8 records the decisions; §5.2 is kept as it was proposed, so the reasoning stays visible.
+**Date:** 2026-12-24 (accepted 2026-12-29: §8 filled in; §2, §4, §6, §7 and §9–§11 updated to the decisions, including the combinations that weren't among the options; points 4 and 10 changed and points 24–25 added in §5.1; five facts added in §1.3)
 **Stage:** 3 (Architecture & data model), ninth ADR
 **Inputs:** [`requirements.md`](../requirements.md) NFR-TEST-01, NFR-A11Y-01, NFR-SEC-01/03, NFR-PRIV-02, NFR-COST-01, §7 (TEST-01…03), SR-BUILD-42; [`project-definition.md`](../project-definition.md) §12, §13; [ADR 0002](0002-shared-clock-function.md) §6.3; [ADR 0004](0004-server-side-spotify-connection.md) §6; [ADR 0005](0005-session-concurrency.md) §6; [ADR 0006](0006-data-model-and-rls.md) §6.8, §9; [ADR 0007](0007-realtime.md) §6, §8.1 item 3, §9; [ADR 0008](0008-code-structure-and-di.md) §6.5, §9; [`architecture-principles.md`](../architecture-principles.md) §2, §3.2, §3.3, §6, §7 item 6; CLAUDE.md rules 1–5, 9–12.
 
@@ -33,7 +33,7 @@ Nothing below is asked again (CLAUDE.md rule 10).
 - **Two automated channel tests:** joining a public channel is refused; an active participant can join their session's topic, while someone who isn't in the session, or has left, is refused (ADR 0007 §8.1 item 3).
 - **No real Spotify data in AI tools or the repository, and invented fixtures** (CLAUDE.md rules 1 and 2).
 - **Free tiers only** (NFR-COST-01). CI changes and new dependencies need the project owner's approval (project rules).
-- **No app code before stages 1–5 are approved.** This ADR adds no workflow, no test and no dependency.
+- **No app code before stages 1–5 are approved.** Accepting this ADR adds no workflow, no test and no dependency.
 
 ### 1.3 Facts checked for this ADR (2026-12-24)
 
@@ -56,6 +56,11 @@ Nothing below is asked again (CLAUDE.md rule 10).
 | Since Android 14, users can scale text up to 200%. | [Android 14 features](https://developer.android.com/about/versions/14/features) |
 | An image made with real fonts on Windows will likely differ from one made on another system, so screenshot tests depend on the machine. | [matchesGoldenFile](https://api.flutter.dev/flutter/flutter_test/matchesGoldenFile.html) |
 | Android emulators can use hardware acceleration on GitHub's 2-vCPU Linux runners. | [GitHub changelog, April 2024](https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/) |
+| *(Added 2026-12-29.)* **A Supabase access token can be limited** to one project and to chosen permissions. Deploying functions needs "Edge Functions: read and write". `supabase link` also needs to read the API key secrets. | [Personal access tokens](https://supabase.com/docs/guides/platform/personal-access-tokens) |
+| *(Added 2026-12-29.)* **The database password is outside those limits:** a command that connects with it, such as `supabase db push`, isn't restricted by the token's permissions. A token can replace the password, but that feature is a public alpha. | same page; [Database token access](https://supabase.com/docs/guides/platform/database-token-access) |
+| *(Added 2026-12-29.)* "Require branches to be up to date" means that a PR must contain the newest `main` before it can merge, so more CI runs are needed. | [Ruleset rules](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets) |
+| *(Added 2026-12-29.)* GitHub's dependency graph reads `pubspec.lock` and `deno.lock`. | [Supported ecosystems](https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems) |
+| *(Added 2026-12-29.)* **Dependabot creates no alerts for actions pinned to a commit SHA.** | [Secure use](https://docs.github.com/en/actions/reference/security/secure-use) |
 
 **Tested for this ADR.** A throwaway local stack (Supabase CLI 3.8.0) in a cloud container with 4 cores, holding one table, one RLS policy, `my_session_id()` and the `realtime.messages` policy, all simplified from ADRs 0006 and 0007. Nothing of it is in the repository.
 
@@ -78,43 +83,41 @@ These times are from one container. GitHub's runners will differ, and we measure
 
 ## 2. Options
 
-The full options, with pros, cons and an example, are in §5.2. In short:
+The full options, with pros, cons and an example, are in §5.2. The last column was added on 2026-12-29. Where it isn't one of the three options, it is a combination chosen by the project owner (§8.1).
 
-| Question | A | B | C |
-|---|---|---|---|
-| 1. Tests against a real Supabase | Local stack, run by hand before a PR | Local stack, in CI on every PR | A second cloud project for tests |
-| 2. Checking the real project's settings | A weekly workflow | A script run by hand | A step in every deployment |
-| 3. What can block a merge | Nothing | Required checks, no bypass | Required checks, with a bypass for the owner |
-| 4. Tests of the whole app | Flows with fakes, plus a manual session script | The same, plus one emulator flow in CI | The same, plus one emulator flow run by hand |
-| 5. Coverage | Not measured | Reported | A minimum for the core code |
-| 6. Linking tests to requirements | IDs in test names, checked in review | IDs in test names, checked by a script | A table kept by hand |
-| 7. Deploying the server | Commands from the owner's computer | A workflow started by a button | Automatically on every merge |
+| Question | A | B | C | Decided |
+|---|---|---|---|---|
+| 1. Tests against a real Supabase | Local stack, run by hand before a PR | Local stack, in CI on every PR | A second cloud project for tests | **B**, and the agent also runs them locally before opening the PR |
+| 2. Checking the real project's settings | A weekly workflow | A script run by hand | A step in every deployment | **A and C** |
+| 3. What can block a merge | Nothing | Required checks, no bypass | Required checks, with a bypass for the owner | **B** |
+| 4. Tests of the whole app | Flows with fakes, plus a manual session script | The same, plus one emulator flow in CI | The same, plus one emulator flow run by hand | **A now, B after the MVP works,** and a manual test after each new connection |
+| 5. Coverage | Not measured | Reported | A minimum for the core code | **B**, and the PR lists the untested new lines |
+| 6. Linking tests to requirements | IDs in test names, checked in review | IDs in test names, checked by a script | A table kept by hand | **B on every PR,** and a reviewer agent when a feature is finished |
+| 7. Deploying the server | Commands from the owner's computer | A workflow started by a button | Automatically on every merge | **C during development, B after the MVP** |
 
 ---
 
-## 4. What changes with each option
+## 4. What changes
 
-### 4.1 In any case
+*(Updated 2026-12-29 to the decisions.)*
 
-- **In this PR:** this ADR and the README's Status section (CLAUDE.md rule 11). Nothing else changes before the decisions.
-- **After the decisions, in this PR:**
-  - `architecture-principles.md`: §7 item 6 (resolved), §3.2 (where contract tests run), §6 (checklist lines for tests).
-  - `requirements.md`: §7 (how TEST-01…03 are met), NFR-TEST-01, NFR-A11Y-01 (which parts are automated).
-  - `project-definition.md`: §13 (this ADR on the data model row; setup tasks on the "Work breakdown" row).
-  - A dated note in ADR 0007 §1.3 with the two `realtime.send` results above.
-- **Workflows, tests and dependencies** are added in the implementation stage, each in its own PR. Accepting this ADR approves what it describes. Anything beyond it is a new question.
+### 4.1 Now and later
+
+- **In this PR:** the documents listed in §8.2.
+- **In the implementation stage,** each in its own PR: the workflows, the scripts, the tests and the development dependencies. Accepting this ADR approves what it describes. Anything beyond it is a new question.
+- **Only the project owner can do:** the ruleset on `main` (§6.4), the Supabase token and the database password as GitHub secrets, and the Dashboard settings.
 
 ### 4.2 By question
 
-| Question | A | B | C |
-|---|---|---|---|
-| **1** | CI has no database job. The PR description includes the pasted summary of a local run. | CI has a database job. | A second project is created, and its keys become GitHub secrets. |
-| **2** | A second workflow with a schedule. | A script in `tools/` and a line in the release checklist. | A step in question 7's deployment. |
-| **3** | No repository setting changes. | A ruleset on `main`. | A ruleset on `main` with one bypass actor. |
-| **4** | A written session script in `docs/`. | The script, a test-only composition root, a password sign-in for the local stack, a stub Spotify server, an emulator job. | As B, without the emulator job. |
-| **5** | Nothing. | A summary step in CI. | A summary step and a check that can fail. |
-| **6** | A checklist line. | A small script and its CI step. | A Markdown table. |
-| **7** | A written deployment procedure. | A workflow, a GitHub environment, a Supabase access token and the database password as its secrets. | The same workflow triggered by a merge, or Supabase's GitHub integration. |
+| Question | During development | After the MVP works |
+|---|---|---|
+| **1** | A database job in CI; the same command run locally by the agent before a PR | The same |
+| **2** | A settings check that runs weekly, by button and after every deployment | The same |
+| **3** | A ruleset on `main`, nobody on the bypass list | The same |
+| **4** | Flow tests with fakes; a written session script; a manual test after each new connection | Also one emulator flow in CI, with a test-only composition root, a password sign-in for the local stack and a stub Spotify server |
+| **5** | A coverage summary in CI; a list of untested new lines in the PR description | The same |
+| **6** | A script that reports on every PR; a reviewer agent when a feature is finished | The script must be clean before the MVP counts as done |
+| **7** | A workflow that deploys after every merge, once the tests on `main` have passed | The same workflow, started by a button |
 
 ---
 
@@ -122,20 +125,20 @@ The full options, with pros, cons and an example, are in §5.2. In short:
 
 ### 5.1 Points derived for review
 
-Not decided until the project owner approves them and they are recorded in §8. Any line can become a full question.
+*Approved by the project owner on 2026-12-29 (§8.1 item 8), with the changes and additions marked below.*
 
 **Tools and kinds of tests**
 
 1. **Each language uses its usual test tool:** `package:test` in `core`, `flutter_test` in the app, Deno's built-in runner with `@std/assert` and `@std/testing` on the server, pgTAP for SQL (§1.3). New development dependencies, approved in principle here: `test`, `fake_async`, `@std/assert`, `@std/testing`.
 2. **No mocking library.** Fakes are written by hand and pass the contract tests, which a generated mock can't promise (principles §2, §3.2).
 3. **pgTAP or Deno for a database test:** pgTAP when one connection inside one transaction is enough (RLS, grants, cascades, each write function). Deno when it needs a commit or several connections (Realtime, two runners racing for a lease, the Data API), because each of our pgTAP files rolls back at the end, and a rolled-back signal is never sent (§1.3).
-4. **Security tests ask the database's catalog, not a list we keep.** "No function is executable by `PUBLIC`" and "no table without RLS" are queries, so a new function or table is covered the day it is added (ADR 0006 §9, NFR-SEC-03).
+4. **Security tests ask the database's catalog, not a list we keep.** "No function is executable by `PUBLIC`" and "no table without RLS" are queries, so a new function or table is covered the day it is added (ADR 0006 §9, NFR-SEC-03). *(Added 2026-12-29:)* this includes that **neither `anon` nor `authenticated` can call any write function.** The catalog query checks every function we own in `public` and `private`, with `my_session_id()` for `authenticated` as the only exception. A real call as each role also has to end in a permission error, not in a refusal by our own code.
 5. **A refusal test checks the reason.** "Unauthorized" or `PrivateOnly` passes. A timeout or a network error fails, because otherwise a server that is down would look like a secure one (ADR 0007 §8.1 item 3).
 6. **No test calls the real Spotify.** The real HTTP implementation is tested against a small local server that returns invented responses in the documented shapes. Checking Spotify itself stays with the probe tool, run by the project owner (CLAUDE.md rules 1–4).
 7. **Adapters we can't run automatically,** `google_sign_in` and `flutter_web_auth_2`, get a manual checklist for the first setup and for each version upgrade. Their fakes are still contract-tested (ADR 0003 §2, ADR 0004 §9).
 8. **The app's Supabase adapters are tested without Flutter's test binding,** since the binding blocks real HTTP (§1.3).
 9. **Tests don't wait for real time.** They use the injected `Clock`, `fake_async` or Deno's `FakeTime`. The exception is a test that waits for a real Realtime message (principles §3.1).
-10. **Accessibility in every screen's widget test:** the three Android checks of §1.3, and no overflow at 200% text. Icon contrast, reduce motion, "not by colour alone" and the reason on a disabled button need their own test or a review line, because Flutter's checks don't cover them (NFR-A11Y-01).
+10. **Accessibility in every screen's widget test:** the three Android checks of §1.3, and no overflow at 200% text. Icon contrast, reduce motion, "not by colour alone" and the reason on a disabled button need their own test or a review line, because Flutter's checks don't cover them (NFR-A11Y-01). *(Added 2026-12-29:)* **At most three flashes per second.** Any animation that repeats and changes brightness, colour or visibility gets a widget test: it moves test time forward by one second in small steps, counts how often the animated value goes there and back, and fails above three. A checklist line asks whether a PR adds such an animation, because the test can't find a new one by itself.
 11. **No screenshot comparison ("golden") tests in the MVP.** There is no visual design before stage 4, and the images depend on the machine (§1.3). It can be reconsidered after stage 4.
 12. **The simulation harness (TEST-02) has two uses.** Its fixed-seed scenarios run as normal tests that check only what requirements §4 guarantees. Its measurements are printed by a separate command for tuning, and never fail a build.
 13. **The score and the logs are tested directly.** A test checks that no column and no response type holds the score (TEST-03). Another runs the flows with a marker text as track and artist names, and fails if the marker reaches a log (NFR-PRIV-02).
@@ -152,6 +155,11 @@ Not decided until the project owner approves them and they are recorded in §8. 
 21. **A merged migration is never edited.** A check compares the PR with `main` and fails if an existing migration file changed, because the real database has already run it (ADR 0008 §5.1 point 10).
 22. **Secret scanning and push protection stay on.** They are a safety net and don't recognise every kind of secret, so CLAUDE.md rule 3 still applies.
 23. **CI is built early in implementation,** starting with the first code PR, and each part's job is added with that part (roadmap input).
+
+*Added 2026-12-29 by the project owner:*
+
+24. **"Require branches to be up to date before merging" stays on,** and a deployment starts only after the tests on `main` have passed. Two PRs can each be green and still break each other; this way the second one is tested together with the first.
+25. **The dependency graph and Dependabot alerts are on, without automatic update PRs.** The project owner has turned both on. They cover our Dart and Deno packages. They don't cover the actions of point 20, because GitHub creates no alerts for actions pinned to a SHA (§1.3), so those are looked at when a workflow is changed.
 
 ### 5.2 Questions
 
@@ -285,9 +293,9 @@ Each question says why existing decisions don't settle it (CLAUDE.md rule 10).
 
 ---
 
-## 6. Test structure assumed
+## 6. Test structure
 
-*Working names. The kinds of tests don't depend on §5.2; "stack" means a real Supabase, and where it runs is question 1.*
+*For the options as decided (§8). Working names. "Stack" means the local Supabase stack, in CI and on the agent's machine.*
 
 ### 6.1 Kinds of tests
 
@@ -298,8 +306,11 @@ Each question says why existing decisions don't settle it (CLAUDE.md rule 10).
 | Structure | nothing | Imports, `contracts/` against both languages, unchanged migrations | next to each suite |
 | Database | stack | RLS, grants, cascades, SQL write functions (pgTAP) | `supabase/tests` |
 | Integration | stack | Realtime, races, the server's storage and the app's Supabase adapters through their contract tests | `supabase/functions/tests`, `app/test_stack` |
-| Settings check | the real project | Dashboard settings (question 2) | `tools/` |
-| By hand | phones, real accounts | Google and Spotify sign-in, live playback, a full session | a checklist in `docs/` |
+| Settings check | the real project | Dashboard settings (§6.4) | `tools/` |
+| By hand | phones, real accounts | Google and Spotify sign-in, live playback, a full session | a script in `docs/` |
+| Emulator flow, **after the MVP works** | emulator, stack, stub Spotify | One flow through the app, the server and the database | `app/integration_test` |
+
+**When the manual test runs:** after each new connection during development, meaning each time a part first works with the real thing (for example Google sign-in, the Spotify connection, playback or Realtime), and with the full script before a release.
 
 ### 6.2 Tests handed over by earlier ADRs
 
@@ -308,7 +319,7 @@ Each question says why existing decisions don't settle it (CLAUDE.md rule 10).
 | ADR 0002 | Every vector in `contracts/clock/`, in both languages, with none skipped | Structure |
 | ADR 0004 | `TokenCipher` with a test key; every typed result of the Spotify interfaces; one refresh at a time; the retry rules of requirements §11 | Unit, Integration |
 | ADR 0005 | One runner per session with two competing; a dead runner's late write is refused; the edit planner and `RepairPolicy`; one test per event function | Integration, Unit, Database |
-| ADR 0006 | Each table as a member, a non-member, a leaver and signed out; `private` not reachable; no function open to `PUBLIC`; `authenticated` can execute only `my_session_id()` in `private`; each write function refuses non-members; the cascades | Database, Integration |
+| ADR 0006 | Each table as a member, a non-member, a leaver and signed out; `private` not reachable; no function open to `PUBLIC`; **neither `anon` nor `authenticated` can call any write function: each gets a permission error, not a refused result** *(added 2026-12-29)*; `authenticated` can execute only `my_session_id()` in `private`; each write function refuses non-members; the cascades | Database, Integration |
 | ADR 0007 | Exactly one signal per write, with the right parts and a higher `rev`; nothing sent after a rollback; a write without today's partition still commits; who can join a topic; nobody can send; none of our tables in `supabase_realtime`; `SessionSync` with gaps, late signals, interruptions, the end, the 15-second check and both "no session" paths | Database, Integration, Unit |
 | ADR 0007 | A public channel is refused | Settings check |
 | ADR 0008 | Import tests; result codes; committed TypeScript types match the migrations; no automatic provider retry; `DueEvents` and `DueCaller`; `DraftChoicesStore`, with every case that deletes a draft | Structure, Unit, Widget, Database |
@@ -324,44 +335,88 @@ void runDraftChoicesStoreContract(Future<DraftChoicesStore> Function() create) {
 
 It runs against the fake in every test run, and against the real implementation where a real one can run: `shared_preferences` with its test storage, the Supabase adapters against the stack, and the Spotify HTTP client against the local stub server.
 
+### 6.4 Workflows and the rule on `main`
+
+| Workflow | Runs | Does | Secrets |
+|---|---|---|---|
+| `ci.yml` | Every PR and every push to `main` | One job per part that changed; the database job when a PR touches the server, the database or the app's Supabase adapters | none |
+| `deploy.yml` | **During development:** after `ci.yml` succeeded on `main`. **After the MVP:** by button, and it still refuses a commit whose tests didn't pass | Brings the real project to the tested commit of `main`: migrations first, then functions. One deployment at a time | Supabase token, database password |
+| `settings-check.yml` | Weekly, by button, and after every deployment | Tries to join a public channel, to read the `private` schema and to read a table while signed out. Each must be refused for the right reason | none |
+
+- **Retries:** CI may start the local stack again when the start fails, a limited number of times. A failed test is never run again automatically (§5.1 point 14).
+- **A paused project** makes the settings check and a deployment fail with "couldn't reach the project", never pass. The project owner resumes it in the Dashboard.
+- **The ruleset on `main`:** changes only through a PR; every job of `ci.yml` must pass; the branch must be up to date; the bypass list is empty. The number of required approvals is 0, because PRs are opened through the project owner's account and GitHub doesn't accept an approval from a PR's own author. The merge itself stays the project owner's approval (CLAUDE.md rule 9). The checks can be marked as required once `ci.yml` exists.
+- **The Supabase token** is limited to this project and to what `deploy.yml` needs, starting from "Edge Functions: read and write". The workflow passes the project explicitly instead of using `supabase link`, which would also need to read the API key secrets (§1.3). The exact list is checked when the workflow is written.
+- **The database password** can't be narrowed: it gives access to the whole database of this project (§1.3). Both secrets sit in a GitHub environment that only `deploy.yml` uses and that only accepts `main`.
+
+### 6.5 What a PR and a finished feature must show
+
+**Every PR:**
+1. When it touches the server, the database or the Supabase adapters, the agent runs the database and integration tests locally before opening it, and pastes the summary lines.
+2. CI reports coverage per folder, with no minimum. The PR description lists the new lines that no test runs, with the reason for each.
+3. The requirements script compares the IDs in test names with `requirements.md` and lists the IDs without a test. During implementation it only reports; before the MVP counts as done, its list must be empty. IDs that can only be checked by hand are kept in a short list, each with its reason.
+
+**Every finished feature:** a reviewer agent compares each acceptance criterion with the tests, because the script sees only that a test names an ID. This step is mandatory, and the reviewer must be a different agent from the one that wrote the code.
+
 ---
 
 ## 7. Diagram
 
-The path of a change. Dashed parts depend on the question in brackets.
+The path of a change, as decided.
 
 ```mermaid
-flowchart LR
-    PR["Pull request"] --> CH["Which parts changed?"]
-    CH --> APP["App job<br/>format, analyze, test, debug APK"]
-    CH --> SRV["Server job<br/>format, lint, types, test"]
-    CH -.-> DB["Database tests on the local stack<br/>(question 1)"]
-    APP --> REV["Project owner's review"]
-    SRV --> REV
-    DB -.-> REV
-    REV --> MAIN["main"]
-    MAIN -.-> DEP["Deployment<br/>(question 7)"]
-    DEP -.-> REAL["Real Supabase project"]
-    SET["Settings check<br/>(question 2)"] -.-> REAL
+flowchart TD
+    LOC["Agent runs the tests locally,<br/>with the local stack when needed"] --> PR["Pull request"]
+    PR --> CI["ci.yml: app, server and database jobs<br/>reports: coverage, requirement IDs"]
+    CI -- "all jobs pass, branch up to date" --> REV["Project owner reviews and merges"]
+    REV --> MAIN["ci.yml again on main"]
+    MAIN -- "passed, during development" --> DEP["deploy.yml: migrations, then functions"]
+    MAIN -- "passed, after the MVP" --> BTN["Project owner presses the button"]
+    BTN --> DEP
+    DEP --> REAL["Real Supabase project"]
+    DEP -- "after every deployment" --> SET["settings-check.yml"]
+    WEEK["Weekly, or by button"] --> SET
+    SET -. "checks" .-> REAL
 ```
 
 ---
 
 ## 8. Decision
 
-*Empty until the project owner decides.*
+*Decided by the project owner on 2026-12-29 (CLAUDE.md rule 9). §5.2 is kept as it was proposed; where a decision differs from an option or a recommendation, this section wins.*
+
+### 8.1 Decisions
+
+1. **Tests against a real Supabase: B.** Database, Realtime and Edge Function tests run on the local stack in CI, on every PR that touches them. **Addition:** the agent also runs them locally before opening the PR. CI may automatically retry **starting the stack** only; a failed test is never re-run automatically.
+2. **Settings check: A and C combined.** It runs weekly, by button and after every deployment. The project owner also presses the button before a demo.
+3. **Blocking a merge: B.** A ruleset on `main`: changes only through a PR, all CI jobs must pass, nobody on the bypass list.
+4. **Tests of the whole app: a new combination.** First A: flow tests with fakes and a manual script. **After the MVP works,** one emulator flow in CI on every relevant PR (B), as a real roadmap task and not an optional idea. The project owner also tests by hand after each new connection during development, not only before a release.
+5. **Coverage: B.** Reported, with no minimum. **Addition:** the agent lists in the PR description which new lines are untested and why.
+6. **Tests per requirement: a new combination.** B's script runs on every PR; it only reports during implementation and must be clean before the MVP is done. **In addition,** a reviewer agent checks each acceptance criterion against the tests, as a mandatory step when a feature is finished. It must be a different agent from the one that wrote the code. This is an input for defining the subagents.
+7. **Deployment: a new combination.** C, automatic on merge, during development. After the MVP, a switch to B, a workflow the project owner starts with a button; the switch is a roadmap task. The Supabase access token is scoped to this project only, with only the permissions the deployment needs.
+8. **Derived points (§5.1): 1–23 approved, with two changes.** Point 4: the test that neither `anon` nor `authenticated` can call any write function. Point 10: at most three flashes per second, and how that is checked.
+9. **New points 24 and 25, approved:** branches must be up to date before merging, and a deployment waits for the tests on `main`; the dependency graph and Dependabot alerts are on, without automatic update PRs. The project owner has turned both on, and checked that secret protection and push protection are on (point 22).
+
+### 8.2 Applied in this PR
+
+- **[`architecture-principles.md`](../architecture-principles.md):** §3.2 (where contract tests run), §6 checklist item 13, §7 item 6 resolved.
+- **[`requirements.md`](../requirements.md):** NFR-TEST-01, NFR-A11Y-01, §7 (TEST-01…03).
+- **[`project-definition.md`](../project-definition.md):** §13, the data model row and the "Work breakdown" row (setup tasks, the two tasks after the MVP, the reviewer agent).
+- **[ADR 0007](0007-realtime.md) §1.3:** a dated note with the two `realtime.send` results of §1.3. Its decisions don't change.
+- **`README.md`:** Status and "What's next" (CLAUDE.md rule 11).
 
 ---
 
 ## 9. Consequences
 
-*True for every option; the rest is written after the decisions.*
+*For the options as decided (§8).*
 
-- **Positive:** the rules about other people's data are tested against a real Postgres, not only against fakes; a fake can't drift from the real implementation unnoticed; both languages are held to the same contracts.
-- **Negative:** four test tools to learn; a real part of the implementation time goes into tests and fakes; Google sign-in, Spotify's real behaviour and live playback still need checks by hand.
-- **Inputs for `docs/design.md`:** test naming and style, the folder for shared fakes, how a contract test is written.
-- **Inputs for the roadmap:** a first CI task together with the first code; the settings check when the real project exists; the repository settings only the project owner can change; the manual checklists.
-- **Inputs for stage 4:** screens must work at 200% text; whether to reconsider screenshot tests.
+- **Positive:** the rules about other people's data are tested against a real Postgres on every PR that could break them; a fake can't drift from the real implementation unnoticed; `main` always passes its tests, and only tested code is deployed; a wrong Dashboard setting is noticed within a week; a requirement without a test shows up by itself.
+- **Negative:** four test tools to learn, and a real part of the implementation time goes into tests and fakes; PRs wait for the database job, and again after another PR was merged; when CI is down for a reason outside our code, nobody can merge until it recovers or the ruleset is switched off; until the MVP is done, a merge changes the real project at once, also during a session; the database password in GitHub can't be narrowed; Google sign-in, Spotify's real behaviour and live playback still need checks by hand.
+- **Inputs for `docs/design.md`:** test naming and style (requirement IDs in names), the folder for shared fakes, how a contract test is written.
+- **Inputs for the roadmap** (recorded on definition §13, "Work breakdown"): CI together with the first code; the ruleset; the deployment and the settings check when the real project exists; the manual session script; **two tasks after the MVP works:** the emulator flow in CI, and the switch from automatic deployment to the button.
+- **Inputs for defining the subagents:** the reviewer agent of §6.5, separate from the author of the code; the agent's duties before a PR (local stack tests, the list of untested lines).
+- **Inputs for stage 4:** screens must work at 200% text; no animation above three flashes per second; whether to reconsider screenshot tests.
 
 ## 10. Principles applied
 
@@ -375,3 +430,6 @@ flowchart LR
 - **Hand-written fakes over a mocking library:** more code, in exchange for fakes that follow the contract.
 - **A stub instead of the real Spotify:** a change on Spotify's side isn't noticed by tests, in exchange for keeping Spotify data and tokens out of CI. The probe tool and the re-checks of the notes cover that part.
 - **No screenshot tests in the MVP (YAGNI):** a purely visual mistake is found by eye.
+- **No bypass, even for the owner:** a CI outage can delay a merge, in exchange for a rule that also holds on a red PR that looks harmless.
+- **Automatic deployment before the button:** a merge can disturb a running session during development, in exchange for a real project that always matches `main` while it changes every day.
+- **Actions pinned to a SHA get no Dependabot alerts:** we accept looking at them by hand, in exchange for a workflow whose code can't change without a PR.
