@@ -12,7 +12,7 @@ VibeTogether is an Android app for a small group of friends who are together, fo
 |---|---|---|
 | 1. Project definition | Done | [project-definition.md](docs/project-definition.md) |
 | 2. Requirements | Done | [requirements.md](docs/requirements.md) |
-| 3. Architecture | **In progress** | [architecture-principles.md](docs/architecture-principles.md), [ADRs](docs/adr/) |
+| 3. Architecture | **In progress** | [architecture-principles.md](docs/architecture-principles.md), [ADRs](docs/adr/), [design.md](docs/design.md) (proposed) |
 | 4. UI/UX | Next | |
 | 5. Roadmap | Not started | |
 | 6. Implementation | Not started | |
@@ -87,7 +87,7 @@ The server side is stateless; all session state lives in Postgres.
 
 ## What's next
 
-1. **Finish stage 3:** write `docs/design.md`, which brings the ADRs together.
+1. **Finish stage 3:** decide the open points in [docs/design.md](docs/design.md), which brings the ADRs together.
 2. **Stage 4, UI/UX:** screens, user flows and wording.
 3. **Stage 5, roadmap:** split the work into small tasks.
 4. **Stage 6, implementation:** build the MVP and record the demo video.
@@ -102,6 +102,7 @@ Not by downloading it. The app uses Spotify's Personal tier, which allows only t
 - [Requirements](docs/requirements.md): what the app must do
 - [Architecture decision records](docs/adr/): how it will work, and why
 - [Architecture principles](docs/architecture-principles.md): the design principles and how they are checked
+- [Design](docs/design.md): modules, interfaces, patterns and coding conventions (proposed)
 - [Spotify API notes](docs/spotify-api-notes.md): what the API allows, with sources and probe results
 
 ---
