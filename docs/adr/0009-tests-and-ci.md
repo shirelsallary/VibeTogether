@@ -1,9 +1,9 @@
 # ADR 0009: Tests and CI
 
 **Status:** Accepted (decided by the project owner on 2026-12-29, CLAUDE.md rule 9). §8 records the decisions; §5.2 is kept as it was proposed, so the reasoning stays visible.
-**Date:** 2026-12-24 (accepted 2026-12-29: §8 filled in; §2, §4, §6, §7 and §9–§11 updated to the decisions, including the combinations that weren't among the options; points 4 and 10 changed and points 24–25 added in §5.1; five facts added in §1.3)
+**Date:** 2026-12-24 (accepted 2026-12-29: §8 filled in; §2, §4, §6, §7 and §9–§11 updated to the decisions, including the combinations that weren't among the options; points 4 and 10 changed and points 24–25 added in §5.1; five facts added in §1.3; 2026-12-30: §8.1 item 10 and CLAUDE.md rule 13 on merging, applied in §6.4, §7, §8.2, §9 and §11)
 **Stage:** 3 (Architecture & data model), ninth ADR
-**Inputs:** [`requirements.md`](../requirements.md) NFR-TEST-01, NFR-A11Y-01, NFR-SEC-01/03, NFR-PRIV-02, NFR-COST-01, §7 (TEST-01…03), SR-BUILD-42; [`project-definition.md`](../project-definition.md) §12, §13; [ADR 0002](0002-shared-clock-function.md) §6.3; [ADR 0004](0004-server-side-spotify-connection.md) §6; [ADR 0005](0005-session-concurrency.md) §6; [ADR 0006](0006-data-model-and-rls.md) §6.8, §9; [ADR 0007](0007-realtime.md) §6, §8.1 item 3, §9; [ADR 0008](0008-code-structure-and-di.md) §6.5, §9; [`architecture-principles.md`](../architecture-principles.md) §2, §3.2, §3.3, §6, §7 item 6; CLAUDE.md rules 1–5, 9–12.
+**Inputs:** [`requirements.md`](../requirements.md) NFR-TEST-01, NFR-A11Y-01, NFR-SEC-01/03, NFR-PRIV-02, NFR-COST-01, §7 (TEST-01…03), SR-BUILD-42; [`project-definition.md`](../project-definition.md) §12, §13; [ADR 0002](0002-shared-clock-function.md) §6.3; [ADR 0004](0004-server-side-spotify-connection.md) §6; [ADR 0005](0005-session-concurrency.md) §6; [ADR 0006](0006-data-model-and-rls.md) §6.8, §9; [ADR 0007](0007-realtime.md) §6, §8.1 item 3, §9; [ADR 0008](0008-code-structure-and-di.md) §6.5, §9; [`architecture-principles.md`](../architecture-principles.md) §2, §3.2, §3.3, §6, §7 item 6; CLAUDE.md rules 1–5, 9–13.
 
 In the format of CLAUDE.md rule 12: there is no §3, and each question in §5 ends with its recommendation on a line of its own.
 
@@ -345,7 +345,7 @@ It runs against the fake in every test run, and against the real implementation 
 
 - **Retries:** CI may start the local stack again when the start fails, a limited number of times. A failed test is never run again automatically (§5.1 point 14).
 - **A paused project** makes the settings check and a deployment fail with "couldn't reach the project", never pass. The project owner resumes it in the Dashboard.
-- **The ruleset on `main`:** changes only through a PR; every job of `ci.yml` must pass; the branch must be up to date; the bypass list is empty. The number of required approvals is 0, because PRs are opened through the project owner's account and GitHub doesn't accept an approval from a PR's own author. The merge itself stays the project owner's approval (CLAUDE.md rule 9). The checks can be marked as required once `ci.yml` exists.
+- **The ruleset on `main`:** changes only through a PR; every job of `ci.yml` must pass; the branch must be up to date; the bypass list is empty. The number of required approvals is 0, because PRs are opened through the project owner's account and GitHub doesn't accept an approval from a PR's own author. Merging is covered by CLAUDE.md rule 13: the project owner merges, and an agent does so only with her one-time permission for that PR. Agents never change this ruleset (§8.1 item 10). The checks can be marked as required once `ci.yml` exists.
 - **The Supabase token** is limited to this project and to what `deploy.yml` needs, starting from "Edge Functions: read and write". The workflow passes the project explicitly instead of using `supabase link`, which would also need to read the API key secrets (§1.3). The exact list is checked when the workflow is written.
 - **The database password** can't be narrowed: it gives access to the whole database of this project (§1.3). Both secrets sit in a GitHub environment that only `deploy.yml` uses and that only accepts `main`.
 
@@ -368,7 +368,7 @@ The path of a change, as decided.
 flowchart TD
     LOC["Agent runs the tests locally,<br/>with the local stack when needed"] --> PR["Pull request"]
     PR --> CI["ci.yml: app, server and database jobs<br/>reports: coverage, requirement IDs"]
-    CI -- "all jobs pass, branch up to date" --> REV["Project owner reviews and merges"]
+    CI -- "all jobs pass, branch up to date" --> REV["Project owner reviews and merges<br/>(CLAUDE.md rule 13)"]
     REV --> MAIN["ci.yml again on main"]
     MAIN -- "passed, during development" --> DEP["deploy.yml: migrations, then functions"]
     MAIN -- "passed, after the MVP" --> BTN["Project owner presses the button"]
@@ -396,12 +396,14 @@ flowchart TD
 7. **Deployment: a new combination.** C, automatic on merge, during development. After the MVP, a switch to B, a workflow the project owner starts with a button; the switch is a roadmap task. The Supabase access token is scoped to this project only, with only the permissions the deployment needs.
 8. **Derived points (§5.1): 1–23 approved, with two changes.** Point 4: the test that neither `anon` nor `authenticated` can call any write function. Point 10: at most three flashes per second, and how that is checked.
 9. **New points 24 and 25, approved:** branches must be up to date before merging, and a deployment waits for the tests on `main`; the dependency graph and Dependabot alerts are on, without automatic update PRs. The project owner has turned both on, and checked that secret protection and push protection are on (point 22).
+10. *(Decided 2026-12-30.)* **Merging: one GitHub account and 0 required approvals for now,** with CLAUDE.md rule 13 covering who merges: no agent merges without the project owner's one-time permission for that PR. **This is an instruction, not a technical block:** agents work through the project owner's account, so GitHub can't tell her merge from theirs. A separate machine account for the agents, with 1 required approval, will be reconsidered when the subagents are defined (stage 6).
 
 ### 8.2 Applied in this PR
 
+- **[`CLAUDE.md`](../../CLAUDE.md)** *(2026-12-30)*: new rule 13 (the agent never merges) and an addition to rule 10 (when an earlier decision may be raised again).
 - **[`architecture-principles.md`](../architecture-principles.md):** §3.2 (where contract tests run), §6 checklist item 13, §7 item 6 resolved.
 - **[`requirements.md`](../requirements.md):** NFR-TEST-01, NFR-A11Y-01, §7 (TEST-01…03).
-- **[`project-definition.md`](../project-definition.md):** §13, the data model row and the "Work breakdown" row (setup tasks, the two tasks after the MVP, the reviewer agent).
+- **[`project-definition.md`](../project-definition.md):** §13, the data model row and the "Work breakdown" row (setup tasks, the two tasks after the MVP, the reviewer agent, and the machine account to reconsider).
 - **[ADR 0007](0007-realtime.md) §1.3:** a dated note with the two `realtime.send` results of §1.3. Its decisions don't change.
 - **`README.md`:** Status and "What's next" (CLAUDE.md rule 11).
 
@@ -412,10 +414,10 @@ flowchart TD
 *For the options as decided (§8).*
 
 - **Positive:** the rules about other people's data are tested against a real Postgres on every PR that could break them; a fake can't drift from the real implementation unnoticed; `main` always passes its tests, and only tested code is deployed; a wrong Dashboard setting is noticed within a week; a requirement without a test shows up by itself.
-- **Negative:** four test tools to learn, and a real part of the implementation time goes into tests and fakes; PRs wait for the database job, and again after another PR was merged; when CI is down for a reason outside our code, nobody can merge until it recovers or the ruleset is switched off; until the MVP is done, a merge changes the real project at once, also during a session; the database password in GitHub can't be narrowed; Google sign-in, Spotify's real behaviour and live playback still need checks by hand.
+- **Negative:** four test tools to learn, and a real part of the implementation time goes into tests and fakes; PRs wait for the database job, and again after another PR was merged; when CI is down for a reason outside our code, nobody can merge until it recovers or the project owner switches the ruleset off; until the MVP is done, a merge changes the real project at once, also during a session; the database password in GitHub can't be narrowed; nothing technical stops an agent from merging, only rule 13 (§8.1 item 10); Google sign-in, Spotify's real behaviour and live playback still need checks by hand.
 - **Inputs for `docs/design.md`:** test naming and style (requirement IDs in names), the folder for shared fakes, how a contract test is written.
 - **Inputs for the roadmap** (recorded on definition §13, "Work breakdown"): CI together with the first code; the ruleset; the deployment and the settings check when the real project exists; the manual session script; **two tasks after the MVP works:** the emulator flow in CI, and the switch from automatic deployment to the button.
-- **Inputs for defining the subagents:** the reviewer agent of §6.5, separate from the author of the code; the agent's duties before a PR (local stack tests, the list of untested lines).
+- **Inputs for defining the subagents:** the reviewer agent of §6.5, separate from the author of the code; the agent's duties before a PR (local stack tests, the list of untested lines); whether the agents get a separate machine account, with 1 required approval (§8.1 item 10).
 - **Inputs for stage 4:** screens must work at 200% text; no animation above three flashes per second; whether to reconsider screenshot tests.
 
 ## 10. Principles applied
@@ -431,5 +433,6 @@ flowchart TD
 - **A stub instead of the real Spotify:** a change on Spotify's side isn't noticed by tests, in exchange for keeping Spotify data and tokens out of CI. The probe tool and the re-checks of the notes cover that part.
 - **No screenshot tests in the MVP (YAGNI):** a purely visual mistake is found by eye.
 - **No bypass, even for the owner:** a CI outage can delay a merge, in exchange for a rule that also holds on a red PR that looks harmless.
+- **One GitHub account for now:** the merge rule depends on agents following an instruction, in exchange for no second account to set up before the subagents exist.
 - **Automatic deployment before the button:** a merge can disturb a running session during development, in exchange for a real project that always matches `main` while it changes every day.
 - **Actions pinned to a SHA get no Dependabot alerts:** we accept looking at them by hand, in exchange for a workflow whose code can't change without a PR.
